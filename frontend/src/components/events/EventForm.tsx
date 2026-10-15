@@ -1,0 +1,231 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import Link from 'next/link';
+import { CalendarDays, CheckCircle2, LocateFixed, MapPin, Users } from 'lucide-react';
+import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
+import { EVENT_TYPE_LABEL } from '@/lib/events';
+import { DISTRICT_CENTER, emptyEventForm, toEventPayload, toIso, validateEvent, type EventForm as Form, type FormErrors } from '@/lib/event-form';
+import type { EventType, SportKey } from '@/lib/types';
+import { fid } from '@/lib/wizard';
+import { buttonClass } from '@/lib/ui';
+import { formatDate, formatRwf } from '@/lib/utils';
+import { Chip } from '@/components/ui/Chip';
+import { LocationPicker } from '@/components/geo/LocationPicker';
+import { Field, ariaErr } from '@/components/wizard/Field';
+import { LocationMapPicker } from './LocationMapPicker';
+
+export function EventForm() {
+  const [f, setF] = useState<Form>(emptyEventForm);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [focus, setFocus] = useState<[number, number] | null>(null);
+  const [done, setDone] = useState<ReturnType<typeof toEventPayload> | null>(null);
+  const [geoMsg, setGeoMsg] = useState('');
+  const summaryRef = useRef<HTMLDivElement>(null);
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+  const today = new Date().toISOString().slice(0, 10);
+
+  function onStartDate(v: string) {
+    // Keep the end date in step for one-day events
+    setF((p) => ({ ...p, startDate: v, endDate: !p.endDate || p.endDate < v ? v : p.endDate }));
+  }
+
+  function useMyLocation() {
+    setGeoMsg('');
+    if (!navigator.geolocation) return setGeoMsg('This browser cannot share your location. Tap the map instead.');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { set('lat', pos.coords.latitude); set('lng', pos.coords.longitude); setFocus([pos.coords.latitude, pos.coords.longitude]); },
+      () => setGeoMsg('Location was blocked. Tap the map to place the pin instead.'),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const errs = validateEvent(f);
+    setErrors(errs);
+    if (Object.keys(errs).length) { setTimeout(() => summaryRef.current?.focus(), 0); return; }
+    // Real flow: await fetch('/api/v1/events', { method: 'POST', body: JSON.stringify(toEventPayload(f)) })
+    setDone(toEventPayload(f));
+    window.scrollTo({ top: 0 });
+  }
+
+  function jump(ev: React.MouseEvent, key: string) {
+    ev.preventDefault();
+    const el = document.getElementById(fid(key));
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus();
+  }
+
+  if (done) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <div className="panel p-6 text-center">
+          <CheckCircle2 className="mx-auto h-12 w-12 text-pitch" aria-hidden="true" />
+          <h1 className="mt-3 text-3xl font-extrabold">Event published</h1>
+          <p className="mx-auto mt-2 max-w-md text-sm text-mute">Athletes can now find it on the events map and register. You will get a pass list and a check-in screen on the day.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link href="/dashboard" className={buttonClass('primary', 'md')}>Back to dashboard</Link>
+            <button type="button" onClick={() => { setDone(null); setF(emptyEventForm); setErrors({}); }} className={buttonClass('outline', 'md')}>Create another event</button>
+          </div>
+        </div>
+        <details className="panel p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">Developer view: data sent to POST /api/v1/events</summary>
+          <p className="mt-2 text-mute">Demo mode: nothing was actually sent anywhere yet.</p>
+          <pre className="mt-2 max-h-96 overflow-auto rounded-lg bg-ink p-3 text-xs text-white">{JSON.stringify(done, null, 2)}</pre>
+        </details>
+      </div>
+    );
+  }
+
+  const errorEntries = Object.entries(errors);
+  const startOk = f.startDate && !Number.isNaN(new Date(toIso(f.startDate, f.startTime)).getTime());
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <h1 className="text-3xl font-extrabold">Create an event</h1>
+      <p className="mb-6 mt-1 text-sm text-mute">Tryouts, camps, tournaments and workshops. The preview on the right shows how athletes will see it.</p>
+
+      <form noValidate onSubmit={submit} className="grid gap-8 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          {errorEntries.length > 0 && (
+            <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger/40 bg-red-50 p-3 text-sm outline-none">
+              <p className="font-semibold text-danger">Fix {errorEntries.length === 1 ? 'this' : `these ${errorEntries.length} things`} to publish:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {errorEntries.map(([k, msg]) => <li key={k}><a href={`#${fid(k)}`} onClick={(ev) => jump(ev, k)} className="underline">{msg}</a></li>)}
+              </ul>
+            </div>
+          )}
+
+          <fieldset className="panel space-y-4 p-4">
+            <legend className="px-1 text-lg font-bold">About the event</legend>
+            <Field id={fid('title')} label="Title" error={errors.title}>
+              <input id={fid('title')} className="field" maxLength={90} placeholder="Kigali U-17 open tryout" value={f.title} onChange={(e) => set('title', e.target.value)} {...ariaErr(fid('title'), errors.title)} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id={fid('type')} label="Event type" error={errors.type}>
+                <select id={fid('type')} className="field" value={f.type} onChange={(e) => set('type', e.target.value as EventType)} {...ariaErr(fid('type'), errors.type)}>
+                  <option value="">Select</option>
+                  {(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((k) => <option key={k} value={k}>{EVENT_TYPE_LABEL[k]}</option>)}
+                </select>
+              </Field>
+              <Field id={fid('sport')} label="Sport" error={errors.sport}>
+                <select id={fid('sport')} className="field" value={f.sport} onChange={(e) => set('sport', e.target.value as SportKey)} {...ariaErr(fid('sport'), errors.sport)}>
+                  <option value="">Select</option>
+                  {SPORT_KEYS.map((k) => <option key={k} value={k}>{SPORT_CONFIG[k].label}</option>)}
+                </select>
+              </Field>
+            </div>
+            <Field id={fid('description')} label="Description" error={errors.description} hint={`${f.description.length}/600. What will happen, what to bring, who will be watching.`}>
+              <textarea id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
+            </Field>
+            <Field id={fid('host')} label="Hosted by" error={errors.host}>
+              <input id={fid('host')} className="field" placeholder="Academy, club or organiser name" value={f.host} onChange={(e) => set('host', e.target.value)} {...ariaErr(fid('host'), errors.host)} />
+            </Field>
+          </fieldset>
+
+          <fieldset className="panel space-y-4 p-4">
+            <legend className="px-1 text-lg font-bold">When</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id={fid('startDate')} label="Starts on" error={errors.startDate}>
+                <input id={fid('startDate')} type="date" min={today} className="field" value={f.startDate} onChange={(e) => onStartDate(e.target.value)} {...ariaErr(fid('startDate'), errors.startDate)} />
+              </Field>
+              <Field id={fid('startTime')} label="Start time">
+                <input id={fid('startTime')} type="time" className="field" value={f.startTime} onChange={(e) => set('startTime', e.target.value)} />
+              </Field>
+              <Field id={fid('endDate')} label="Ends on" error={errors.endDate}>
+                <input id={fid('endDate')} type="date" min={f.startDate || today} className="field" value={f.endDate} onChange={(e) => set('endDate', e.target.value)} {...ariaErr(fid('endDate'), errors.endDate)} />
+              </Field>
+              <Field id={fid('endTime')} label="End time">
+                <input id={fid('endTime')} type="time" className="field" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} />
+              </Field>
+              <Field id={fid('deadline')} label="Registration closes (optional)" error={errors.deadline} className="sm:col-span-2">
+                <input id={fid('deadline')} type="date" max={f.startDate || undefined} className="field" value={f.deadline} onChange={(e) => set('deadline', e.target.value)} {...ariaErr(fid('deadline'), errors.deadline)} />
+              </Field>
+            </div>
+          </fieldset>
+
+          <fieldset className="panel space-y-4 p-4">
+            <legend className="px-1 text-lg font-bold">Who can join</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id={fid('minAge')} label="Youngest age" error={errors.minAge}>
+                <input id={fid('minAge')} type="number" inputMode="numeric" className="field" value={f.minAge} onChange={(e) => set('minAge', e.target.value)} {...ariaErr(fid('minAge'), errors.minAge)} />
+              </Field>
+              <Field id={fid('maxAge')} label="Oldest age" error={errors.maxAge}>
+                <input id={fid('maxAge')} type="number" inputMode="numeric" className="field" value={f.maxAge} onChange={(e) => set('maxAge', e.target.value)} {...ariaErr(fid('maxAge'), errors.maxAge)} />
+              </Field>
+              <Field id={fid('capacity')} label="Number of spots" error={errors.capacity}>
+                <input id={fid('capacity')} type="number" inputMode="numeric" className="field" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} {...ariaErr(fid('capacity'), errors.capacity)} />
+              </Field>
+              <Field id={fid('feeRwf')} label="Fee (RWF)" error={errors.feeRwf} hint="Enter 0 for a free event. Mobile money payment comes in a later phase.">
+                <input id={fid('feeRwf')} type="number" inputMode="numeric" className="field" value={f.feeRwf} onChange={(e) => set('feeRwf', e.target.value)} {...ariaErr(fid('feeRwf'), errors.feeRwf)} />
+              </Field>
+              <Field id={fid('gender')} label="Open to">
+                <select id={fid('gender')} className="field" value={f.gender} onChange={(e) => set('gender', e.target.value as Form['gender'])}>
+                  <option value="">Everyone</option>
+                  <option value="FEMALE">Girls and women only</option>
+                  <option value="MALE">Boys and men only</option>
+                </select>
+              </Field>
+              <Field id={fid('visibility')} label="Visibility">
+                <select id={fid('visibility')} className="field" value={f.visibility} onChange={(e) => set('visibility', e.target.value as Form['visibility'])}>
+                  <option value="PUBLIC">Public, listed on the map</option>
+                  <option value="INVITE_ONLY">Invite only, scouts send invites</option>
+                </select>
+              </Field>
+            </div>
+          </fieldset>
+
+          <fieldset className="panel space-y-4 p-4">
+            <legend className="px-1 text-lg font-bold">Where</legend>
+            <LocationPicker
+              idPrefix="ev-loc"
+              allowAny={false}
+              value={{ province: f.province, district: f.district, sector: f.sector }}
+              onChange={(v) => { setF((p) => ({ ...p, ...v })); if (v.district && DISTRICT_CENTER[v.district]) setFocus(DISTRICT_CENTER[v.district]); }}
+            />
+            {(errors.province || errors.district) && <p role="alert" className="text-sm font-medium text-danger">{errors.province ?? errors.district}</p>}
+            <Field id={fid('venue')} label="Venue name" error={errors.venue}>
+              <input id={fid('venue')} className="field" placeholder="Remera Community Pitch" value={f.venue} onChange={(e) => set('venue', e.target.value)} {...ariaErr(fid('venue'), errors.venue)} />
+            </Field>
+
+            <div>
+              <p className="label">Exact location</p>
+              <p className="mb-2 text-sm text-mute">Tap the map to drop the pin, then drag it to fine-tune. Zoom in so the pin sits on the pitch, court or pool.</p>
+              <div className="h-72 overflow-hidden rounded-xl border border-line">
+                <LocationMapPicker value={f.lat !== null && f.lng !== null ? { lat: f.lat, lng: f.lng } : null} onChange={(lat, lng) => { set('lat', lat); set('lng', lng); }} focus={focus} />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <button type="button" onClick={useMyLocation} className={buttonClass('outline', 'sm')}><LocateFixed className="h-4 w-4" aria-hidden="true" />I am at the venue</button>
+                {f.lat !== null && f.lng !== null && <span className="text-xs text-mute">Pin at {f.lat.toFixed(5)}, {f.lng.toFixed(5)}</span>}
+              </div>
+              {geoMsg && <p role="status" className="mt-1 text-sm text-mute">{geoMsg}</p>}
+              <div id={fid('pin')} tabIndex={-1} />
+              {errors.pin && <p role="alert" className="mt-1 text-sm font-medium text-danger">{errors.pin}</p>}
+            </div>
+          </fieldset>
+
+          <button type="submit" className={buttonClass('primary', 'lg', 'w-full sm:w-auto')}>Publish event</button>
+        </div>
+
+        <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Preview">
+          <p className="mb-2 text-sm font-semibold text-mute">Preview</p>
+          <article className="panel p-4">
+            <div className="mb-2 flex flex-wrap gap-2">
+              {f.sport ? <Chip tone="green">{SPORT_CONFIG[f.sport].label}</Chip> : <Chip>Sport</Chip>}
+              {f.type ? <Chip tone={f.type === 'TOURNAMENT' ? 'sun' : 'neutral'}>{EVENT_TYPE_LABEL[f.type]}</Chip> : <Chip>Event type</Chip>}
+            </div>
+            <h2 className="text-lg font-bold leading-snug">{f.title.trim() || 'Event title'}</h2>
+            <ul className="mt-3 space-y-1.5 text-sm text-mute">
+              <li className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />{startOk ? formatDate(toIso(f.startDate, f.startTime), true) : 'Date and time'}</li>
+              <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />{f.venue.trim() || 'Venue'}{f.district ? `, ${f.district}` : ''}</li>
+              <li className="flex items-center gap-2"><Users className="h-4 w-4 shrink-0" aria-hidden="true" />{f.minAge && f.maxAge ? `Ages ${f.minAge} to ${f.maxAge}` : 'Age range'}{f.capacity ? `, ${f.capacity} spots` : ''}</li>
+            </ul>
+            <p className="mt-3 border-t border-line pt-3 font-display text-lg font-bold">{f.feeRwf !== '' && /^\d+$/.test(f.feeRwf) ? formatRwf(Number(f.feeRwf)) : 'Fee'}</p>
+          </article>
+        </aside>
+      </form>
+    </div>
+  );
+}

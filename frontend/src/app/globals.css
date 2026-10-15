@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { @apply bg-chalk font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-display tracking-tight; }
+  :focus-visible { outline: 3px solid theme('colors.lake'); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-6xl px-4 md:px-6; }
+  .field {
+    @apply min-h-[44px] w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-mute;
+  }
+  .field:disabled { @apply bg-chalk text-mute; }
+  .label { @apply mb-1 block text-sm font-medium text-ink; }
+  .panel { @apply rounded-xl border border-line bg-white; }
+}
+
+/* Leaflet event pins (divIcon, so no image assets are needed) */
+.event-pin {
+  display: block; width: 22px; height: 22px; border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg); background: theme('colors.pitch.DEFAULT');
+  border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.event-pin[data-type='TOURNAMENT'] { background: theme('colors.sun.DEFAULT'); }
+.event-pin[data-type='TRAINING_CAMP'] { background: theme('colors.lake'); }
+.event-pin[data-type='WORKSHOP'] { background: theme('colors.ink'); }
+.leaflet-container { font-family: inherit; z-index: 0; }

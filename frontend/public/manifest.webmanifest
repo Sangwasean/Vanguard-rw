@@ -1,0 +1,12 @@
+{
+  "name": "Vanguard: Rwanda Youth Sports",
+  "short_name": "Vanguard",
+  "description": "Find tryouts, build a sports portfolio and get scouted across Rwanda.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F8F6",
+  "theme_color": "#1D6B45",
+  "icons": [
+    { "src": "/logo.svg", "sizes": "any", "type": "svg", "purpose": "any" }
+  ]
+}
