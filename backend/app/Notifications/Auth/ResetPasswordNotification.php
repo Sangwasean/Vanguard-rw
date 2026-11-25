@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Notifications\Auth;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+
+class ResetPasswordNotification extends Notification implements ShouldQueue
+{
+    use Queueable;
+    public int $tries = 3;
+
+    public function __construct(
+        private readonly string $token
+    ){}
+
+    public function backoff(): array
+    {
+        return [10, 60];
+    }
+
+
+    public function via($notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        return (new MailMessage)
+            ->subject('Reset your password')
+            ->view(
+                [
+                    'emails.reset-password.reset-password',
+                    'emails.reset-password.reset-password-text',
+                ],
+
+                [
+                    'resetUrl' => $this->resetUrl($notifiable),
+                    'expiresInMinutes' => (int) config("auth.passwords.users.expire"),
+                    'appName' => config('app.name'),
+                ]
+            );
+    }
+
+    public function toArray($notifiable): array
+    {
+        return [];
+    }
+
+    /**
+     * The token and email go after the "#" (the URL fragment).
+     * Browsers never send the fragment to a server and never include it in
+     * the Referer header, so it cannot end up in access logs.
+     */
+    private function resetUrl(object $notifiable): string
+    {
+        $fragment = http_build_query([
+            'token' => $this->token,
+            'email' => $notifiable->getEmailForPasswordReset(),
+        ]);
+
+        return rtrim(config('app.frontend_url'), '/') . '/reset-password#' . $fragment;
+    }
+}
