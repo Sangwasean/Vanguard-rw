@@ -404,15 +404,21 @@ final class ApiExceptionHandler
     private function bearerTokenIsExpired(Request $request): bool
     {
         $plain = $request->bearerToken();
-
         if ($plain === null) {
             return false;
         }
 
         $token = PersonalAccessToken::findToken($plain);
+        if ($token === null) {
+            return false;
+        }
 
-        return $token !== null
-            && $token->expires_at !== null
-            && $token->expires_at->isPast();
+        if ($token->expires_at !== null && $token->expires_at->isPast()) {
+            return true;
+        }
+
+        $minutes = config('sanctum.expiration');
+
+        return $minutes && $token->created_at->lte(now()->subMinutes($minutes));
     }
 }

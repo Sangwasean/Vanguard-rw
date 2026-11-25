@@ -39,7 +39,7 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
 
                 [
                     'resetUrl' => $this->resetUrl($notifiable),
-                    'minutes' => (int) config("auth.passwords.users.expire"),
+                    'expiresInMinutes' => (int) config("auth.passwords.users.expire"),
                     'appName' => config('app.name'),
                 ]
             );

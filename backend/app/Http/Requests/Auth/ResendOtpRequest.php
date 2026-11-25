@@ -9,7 +9,7 @@ class ResendOtpRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email', 'exists:users,email']
+            'email' => ['required', 'email']
         ];
     }
 

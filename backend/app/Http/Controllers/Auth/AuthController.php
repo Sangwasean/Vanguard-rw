@@ -61,12 +61,12 @@ class AuthController extends Controller
 
     public function resendOtp(ResendOtpRequest $request)
     {
-        $validated = $request->validated();
+        $user = User::whereEmail($request->validated('email'))->first();
 
-        $user = User::whereEmail($validated['email'])->first();
-        $otp = $this->authService->generateAndSaveOtp($user);
-
-        $user->notify(new VerifyEmailNotification($otp));
+        if ($user && ! $user->hasVerifiedEmail()) {
+            $otp = $this->authService->generateAndSaveOtp($user);
+            $user->notify(new VerifyEmailNotification($otp));
+        }
 
         return response()->json([
             'message' => 'If the email address is registered, a new OTP will arrive shortly'
