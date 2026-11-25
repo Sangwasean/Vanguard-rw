@@ -1,0 +1,46 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: Vanguard
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: vanguard
+      DB_USERNAME: ${POSTGRES_USER:-vanguard}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-vanguard-local}
+      DB_SSLMODE: disable
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+    volumes:
+      - .:/var/www/html
+      - vanguard_vendor:/var/www/html/vendor
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: vanguard
+      POSTGRES_USER: ${POSTGRES_USER:-vanguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vanguard-local}
+    volumes:
+      - vanguard_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  vanguard_pgdata:
+  vanguard_vendor:

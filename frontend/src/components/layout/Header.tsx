@@ -1,7 +1,10 @@
+'use client';
+
 import Link from "next/link";
 import { buttonClass } from "@/lib/ui";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { Settings } from "lucide-react";
+import { useSession } from "@/lib/session";
 
 const NAV = [
   { href: "/scout", label: "Discover talent" },
@@ -13,6 +16,8 @@ const NAV = [
 ];
 
 export function Header() {
+  const { authenticated, apiUser, signOut, ready } = useSession();
+
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-chalk/95 backdrop-blur">
       <div className="container-page flex h-14 items-center justify-between gap-4">
@@ -55,12 +60,23 @@ export function Header() {
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
           </Link>
-          <Link href="/login" className={buttonClass("ghost", "sm")}>
-            Sign in
-          </Link>
-          <Link href="/register" className={buttonClass("primary", "sm")}>
-            Join free
-          </Link>
+          {!ready ? null : authenticated ? (
+            <>
+              <span className="hidden max-w-40 truncate text-sm text-mute lg:block">{apiUser?.email}</span>
+              <button type="button" onClick={() => void signOut()} className={buttonClass("ghost", "sm")}>
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className={buttonClass("ghost", "sm")}>
+                Sign in
+              </Link>
+              <Link href="/register" className={buttonClass("primary", "sm")}>
+                Join free
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

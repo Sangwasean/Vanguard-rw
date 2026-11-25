@@ -5,6 +5,8 @@ import { useSession } from '@/lib/session';
 import { useStoredState } from '@/lib/use-stored-state';
 import { buttonClass } from '@/lib/ui';
 import { Field, ariaErr } from '@/components/wizard/Field';
+import { changePassword } from '@/lib/auth';
+import { useRouter } from 'next/navigation';
 
 interface Account { fullName: string; phone: string; email: string; locale: 'en' | 'rw' | 'fr' }
 
@@ -12,11 +14,17 @@ const RW_PHONE = /^(\+?250|0)7[2389]\d{7}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function AccountSection() {
-  const { user } = useSession();
+  const router = useRouter();
+  const { user, authenticated, accessToken, clearSession, signOut } = useSession();
   const [saved, setSaved] = useStoredState<Account>(`impano:settings:account:${user.id}`, { fullName: user.name, phone: '', email: '', locale: 'en' });
   const [draft, setDraft] = useState<Account>(saved);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
   useEffect(() => { setDraft(saved); }, [saved]);
 
@@ -32,6 +40,27 @@ export function AccountSection() {
     if (Object.keys(errs).length) return;
     setSaved({ ...draft, fullName: draft.fullName.trim() }); // PATCH /me
     setStatus('Saved');
+  }
+
+  async function savePassword(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPasswordError('');
+    if (newPassword !== confirmPassword) {
+      setPasswordError('The new passwords do not match.');
+      return;
+    }
+    if (!accessToken) return;
+
+    setPasswordBusy(true);
+    try {
+      await changePassword(accessToken, currentPassword, newPassword);
+      clearSession();
+      router.replace('/login');
+    } catch (cause) {
+      setPasswordError(cause instanceof Error ? cause.message : 'Password change failed. Please try again.');
+    } finally {
+      setPasswordBusy(false);
+    }
   }
 
   return (
@@ -59,6 +88,34 @@ export function AccountSection() {
           <span role="status" className="text-sm font-medium text-pitch-dark">{status}</span>
         </div>
       </form>
+      {authenticated && (
+        <form onSubmit={savePassword} className="mt-6 border-t border-line pt-5">
+          <h3 className="text-lg font-bold">Change password</h3>
+          <p className="mt-1 text-sm text-mute">Changing your password signs you out on all devices.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field id="current-password" label="Current password">
+              <input id="current-password" className="field" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+            </Field>
+            <Field id="new-password" label="New password">
+              <input id="new-password" className="field" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+            </Field>
+            <Field id="confirm-new-password" label="Confirm new password">
+              <input id="confirm-new-password" className="field" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+            </Field>
+          </div>
+          {passwordError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-danger">{passwordError}</p>}
+          <button type="submit" disabled={passwordBusy} className={`${buttonClass('primary', 'md')} mt-4`}>
+            {passwordBusy ? 'Changing password…' : 'Change password'}
+          </button>
+          <div className="mt-5 border-t border-line pt-4">
+            <h3 className="font-bold">Sign out everywhere</h3>
+            <p className="mt-1 text-sm text-mute">Revoke all Vanguard sessions currently signed in with this account.</p>
+            <button type="button" onClick={() => void signOut(true)} className={`${buttonClass('outline', 'md')} mt-3`}>
+              Sign out all devices
+            </button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

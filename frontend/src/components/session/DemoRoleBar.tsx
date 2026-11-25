@@ -5,7 +5,8 @@ import { ROLE_LABEL, useSession, type RoleKey } from '@/lib/session';
 
 /** Temporary strip for demos. Delete it (and SessionProvider's demo users) once real sign-in exists. */
 export function DemoRoleBar() {
-  const { user, setRole } = useSession();
+  const { user, setRole, authenticated, ready } = useSession();
+  if (!ready || authenticated) return null;
   return (
     <div className="border-b border-sun bg-sun-soft text-sm">
       <div className="container-page flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
