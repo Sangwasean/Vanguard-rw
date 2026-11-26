@@ -404,11 +404,13 @@ final class ApiExceptionHandler
     private function bearerTokenIsExpired(Request $request): bool
     {
         $plain = $request->bearerToken();
+
         if ($plain === null) {
             return false;
         }
 
         $token = PersonalAccessToken::findToken($plain);
+
         if ($token === null) {
             return false;
         }
