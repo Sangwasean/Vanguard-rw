@@ -13,7 +13,7 @@ const GRACE_DAYS = 14;
 
 export function DataSection({ kids }: { kids: ChildOption[] }) {
   const { user } = useSession();
-  const [deletions, setDeletions] = useStoredState<Record<string, string>>(`impano:settings:deletions:${user.id}`, {});
+  const [deletions, setDeletions] = useStoredState<Record<string, string>>(`vanguard:settings:deletions:${user.id}`, {});
   const [accountRequested, setAccountRequested] = useState(false);
   const [target, setTarget] = useState<ChildOption | 'account' | null>(null);
 
@@ -21,13 +21,13 @@ export function DataSection({ kids }: { kids: ChildOption[] }) {
     // Real flow: GET /me/export returns everything stored on the server about this person.
     const data: Record<string, unknown> = { exportedAt: new Date().toISOString(), role: user.role };
     for (const k of Object.keys(localStorage)) {
-      if (!k.startsWith('impano:')) continue;
+      if (!k.startsWith('vanguard:')) continue;
       try { data[k] = JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { /* skip unreadable */ }
     }
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'impano-my-data.json';
+    a.download = 'vanguard-my-data.json';
     a.click();
     URL.revokeObjectURL(url);
   }

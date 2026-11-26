@@ -25,13 +25,14 @@ export class AuthApiError extends Error {
   }
 }
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localhost:8000').replace(/\/+$/, '');
 const AUTH_BASE_URL = `${API_BASE_URL}/api/v1/auth`;
 export const ACCESS_TOKEN_KEY = 'vanguard:access-token';
 export const PENDING_EMAIL_KEY = 'vanguard:pending-email';
 export const OTP_REQUESTED_AT_KEY = 'vanguard:otp-requested-at';
 
 interface ApiResponse {
+  title?: string;
   message?: string;
   detail?: string;
   code?: string;
@@ -43,7 +44,7 @@ interface ApiResponse {
 function apiErrorMessage(payload: ApiResponse, fieldErrors?: AuthApiErrorPayload): string {
   const firstFieldError = fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined;
   const nestedError = typeof payload.error === 'string' ? payload.error : payload.error?.message;
-  return firstFieldError ?? nestedError ?? payload.detail ?? payload.message ?? 'The request could not be completed.';
+  return firstFieldError ?? nestedError ?? payload.detail ?? payload.message ?? payload.title ?? 'The request could not be completed.';
 }
 
 function apiErrorCode(payload: ApiResponse): string | undefined {
@@ -66,7 +67,18 @@ async function request<T>(url: string, body?: Record<string, string>, token?: st
     throw new AuthApiError('Could not reach the Vanguard API. Check your connection and try again.', 0);
   }
 
-  const payload = await response.json().catch(() => ({})) as ApiResponse;
+  const responseText = await response.text();
+  let payload: ApiResponse = {};
+  if (responseText) {
+    try {
+      payload = JSON.parse(responseText) as ApiResponse;
+    } catch {
+      payload = response.headers.get('content-type')?.includes('text/plain')
+        ? { detail: responseText }
+        : {};
+    }
+  }
+
   if (!response.ok) {
     throw new AuthApiError(
       apiErrorMessage(payload, payload.errors),

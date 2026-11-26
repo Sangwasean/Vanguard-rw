@@ -52,7 +52,7 @@ export function resolveScan(raw: string, eventId: string, attendees: Attendee[])
   const text = raw.trim();
   if (!text) return { kind: 'invalid' };
 
-  if (text.startsWith('IMPANO.')) {
+  if (text.startsWith('VANGUARD.')) {
     const [, evId] = text.split('.');
     if (evId !== eventId) return { kind: 'wrong-event', otherEventId: evId ?? '' };
     const found = attendees.find((a) => a.token === text);

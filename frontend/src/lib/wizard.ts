@@ -94,7 +94,7 @@ export function validateStep(step: number, d: Draft): Errors {
     const age = ageFromDob(d.dob);
     if (!d.dob) e.dob = 'Enter the date of birth.';
     else if (age === null) e.dob = 'Enter a valid date of birth.';
-    else if (age < MIN_AGE || age > MAX_AGE) e.dob = `Impano is for athletes aged ${MIN_AGE} to ${MAX_AGE}.`;
+    else if (age < MIN_AGE || age > MAX_AGE) e.dob = `Vanguard is for athletes aged ${MIN_AGE} to ${MAX_AGE}.`;
     if (!d.gender) e.gender = 'Choose a category.';
     if (!d.province) e.province = 'Choose a province.';
     if (d.province && !d.district) e.district = 'Choose a district.';

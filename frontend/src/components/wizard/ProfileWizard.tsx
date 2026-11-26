@@ -16,7 +16,7 @@ import { StepMedia } from './StepMedia';
 import { StepVerify } from './StepVerify';
 import { StepReview } from './StepReview';
 
-const KEY = 'impano:profile-draft:v1';
+const KEY = 'vanguard:profile-draft:v1';
 
 /** Clip errors are keyed clip.N but the input id is clip-title-N. */
 const targetId = (key: string) => (key.startsWith('clip.') ? fid(`clip-title-${key.split('.')[1]}`) : fid(key));

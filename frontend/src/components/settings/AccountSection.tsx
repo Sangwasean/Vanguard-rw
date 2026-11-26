@@ -16,7 +16,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function AccountSection() {
   const router = useRouter();
   const { user, authenticated, accessToken, clearSession, signOut } = useSession();
-  const [saved, setSaved] = useStoredState<Account>(`impano:settings:account:${user.id}`, { fullName: user.name, phone: '', email: '', locale: 'en' });
+  const [saved, setSaved] = useStoredState<Account>(`vanguard:settings:account:${user.id}`, { fullName: user.name, phone: '', email: '', locale: 'en' });
   const [draft, setDraft] = useState<Account>(saved);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('');

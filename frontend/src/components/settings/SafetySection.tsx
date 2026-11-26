@@ -11,7 +11,7 @@ const SEED: Blocked[] = [{ id: 'b1', name: 'Tony Mugenzi', org: 'Independent', a
 
 export function SafetySection() {
   const { user } = useSession();
-  const [blocked, setBlocked] = useStoredState<Blocked[]>(`impano:settings:blocked:${user.id}`, SEED);
+  const [blocked, setBlocked] = useStoredState<Blocked[]>(`vanguard:settings:blocked:${user.id}`, SEED);
 
   return (
     <section id="blocked" aria-labelledby="blocked-h" className="panel p-4">

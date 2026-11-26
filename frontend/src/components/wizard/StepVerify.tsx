@@ -51,7 +51,7 @@ export function StepVerify({ d, errors, update }: StepProps) {
             {d.docName && <p className="mt-1 text-xs text-mute">{d.docName}</p>}
           </div>
         </div>
-        <p className="text-xs text-mute">The document is only seen by Impano verifiers and is deleted after the check. Only the result is kept.</p>
+        <p className="text-xs text-mute">The document is only seen by Vanguard verifiers and is deleted after the check. Only the result is kept.</p>
       </section>
 
       <section className="panel space-y-3 p-4" aria-labelledby="privacy-h">

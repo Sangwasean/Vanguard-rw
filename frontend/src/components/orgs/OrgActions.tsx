@@ -11,7 +11,7 @@ import { buttonClass } from '@/lib/ui';
 
 export function OrgActions({ org, kids }: { org: Pick<Org, 'slug' | 'name' | 'type' | 'followers'>; kids: ChildOption[] }) {
   const { user, ready } = useSession();
-  const [following, setFollowing] = useStoredState<boolean>(`impano:follow:${org.slug}`, false);
+  const [following, setFollowing] = useStoredState<boolean>(`vanguard:follow:${org.slug}`, false);
   const [athleteId, setAthleteId] = useState('');
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState('');

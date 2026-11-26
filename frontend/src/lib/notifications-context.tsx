@@ -21,8 +21,8 @@ interface Value {
 }
 
 const Ctx = createContext<Value | null>(null);
-const storeKey = (r: RoleKey) => `impano:notif:${r}`;
-const PREFS_KEY = 'impano:notif-prefs';
+const storeKey = (r: RoleKey) => `vanguard:notif:${r}`;
+const PREFS_KEY = 'vanguard:notif-prefs';
 
 /**
  * Keeps notification state per role. In production, replace the seed with

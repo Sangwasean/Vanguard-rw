@@ -11,7 +11,7 @@ const DEFAULT_ATHLETE: AthletePrivacy = { discoverable: true, allowRequests: tru
 
 function GuardianPrivacy({ kids }: { kids: ChildOption[] }) {
   const { user } = useSession();
-  const [map, setMap] = useStoredState<Record<string, AthletePrivacy>>(`impano:settings:privacy:${user.id}`, {});
+  const [map, setMap] = useStoredState<Record<string, AthletePrivacy>>(`vanguard:settings:privacy:${user.id}`, {});
   const get = (id: string) => ({ ...DEFAULT_ATHLETE, ...map[id] });
   const set = (id: string, patch: Partial<AthletePrivacy>) => setMap((m) => ({ ...m, [id]: { ...get(id), ...patch } })); // PATCH /athletes/:id privacy
 
@@ -55,7 +55,7 @@ function GuardianPrivacy({ kids }: { kids: ChildOption[] }) {
 
 function ScoutPrivacy() {
   const { user } = useSession();
-  const [s, setS] = useStoredState(`impano:settings:scout:${user.id}`, { showOrg: true });
+  const [s, setS] = useStoredState(`vanguard:settings:scout:${user.id}`, { showOrg: true });
   return (
     <div className="divide-y divide-line">
       <Toggle label="Show my organisation on requests" description={`Guardians see "${user.org ?? 'your organisation'}" next to your name. Most guardians say yes faster when they can see this.`} checked={s.showOrg} onChange={(v) => setS({ showOrg: v })} />

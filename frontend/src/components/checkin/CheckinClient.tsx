@@ -23,7 +23,7 @@ const OUTCOME_STYLE = {
 } as const;
 
 export function CheckinClient({ event, attendees }: { event: EventItem; attendees: Attendee[] }) {
-  const storeKey = `impano:checkins:${event.id}`;
+  const storeKey = `vanguard:checkins:${event.id}`;
   const [records, setRecords] = useState<Record<string, CheckinRecord>>({});
   const [loaded, setLoaded] = useState(false);
   const [online, setOnline] = useState(true);

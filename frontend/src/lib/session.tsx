@@ -22,7 +22,7 @@ export const DEMO_USERS: Record<RoleKey, DemoUser> = {
   SCOUT: { id: 'u-patrick', name: 'Patrick Habyarimana', role: 'SCOUT', org: 'Remera Football Academy' },
   ORG_ADMIN: { id: 'u-claudine', name: 'Claudine Mutesi', role: 'ORG_ADMIN', org: 'Kicukiro Aquatics' },
   EVENT_ORGANIZER: { id: 'u-eric', name: 'Eric Ndayisaba', role: 'EVENT_ORGANIZER', org: 'Lake Kivu Youth Sports Association' },
-  SUPER_ADMIN: { id: 'u-admin', name: 'Impano Admin', role: 'SUPER_ADMIN' },
+  SUPER_ADMIN: { id: 'u-admin', name: 'Vanguard Admin', role: 'SUPER_ADMIN' },
 };
 
 interface SessionValue {
@@ -37,7 +37,7 @@ interface SessionValue {
   ready: boolean;
 }
 
-const ROLE_KEY = 'impano:demo-role';
+const ROLE_KEY = 'vanguard:demo-role';
 const Ctx = createContext<SessionValue | null>(null);
 
 function roleFromAccountType(accountType: string | null): RoleKey {

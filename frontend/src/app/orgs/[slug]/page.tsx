@@ -116,7 +116,7 @@ export default async function OrgPage({ params }: Props) {
 
         <aside>
           <OrgActions org={{ slug: org.slug, name: org.name, type: org.type, followers: org.followers }} kids={kids} />
-          <p className="mt-4 text-xs text-mute">Phone numbers and addresses are not shown. Verified coaches and scouts contact organisations through Impano messages.</p>
+          <p className="mt-4 text-xs text-mute">Phone numbers and addresses are not shown. Verified coaches and scouts contact organisations through Vanguard messages.</p>
         </aside>
       </div>
     </>

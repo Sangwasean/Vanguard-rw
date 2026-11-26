@@ -31,7 +31,7 @@ export function OrgDirectory({ orgs, athletes, events }: { orgs: Org[]; athletes
   return (
     <div className="container-page py-6 pb-10">
       <h1 className="text-3xl font-extrabold">Academies, clubs and federations</h1>
-      <p className="mt-1 max-w-prose text-sm text-mute">Find a place to train. Verified organisations have been checked by Impano.</p>
+      <p className="mt-1 max-w-prose text-sm text-mute">Find a place to train. Verified organisations have been checked by Vanguard.</p>
 
       <form className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => e.preventDefault()} aria-label="Filter organisations">
         <div>
