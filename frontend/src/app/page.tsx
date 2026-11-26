@@ -1,113 +1,261 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, BadgeCheck, MapPinned, ShieldCheck, WifiOff } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowRight, ArrowUpRight, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { FaqSection } from '@/components/home/FaqSection';
+import { FAQ_ENTRIES } from '@/lib/faq';
+import { ProfileExampleCard } from '@/components/home/ProfileExampleCard';
+import { HomeProfileLink } from '@/components/layout/HomeProfileLink';
 import { getAthletes, getEvents } from '@/lib/api';
-import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { EVENT_TYPE_LABEL } from '@/lib/events';
-import { buttonClass } from '@/lib/ui';
+import { getOrgs } from '@/lib/orgs';
+import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { formatDate, formatRwf } from '@/lib/utils';
-import { PitchLines } from '@/components/ui/PitchLines';
+import styles from './home.module.css';
+
+export const metadata: Metadata = {
+  description:
+    'Youth sports in Rwanda: find tryouts, clubs, and verified athlete profiles, or start a private athlete draft.',
+};
+
+const dateParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Africa/Kigali',
+  day: '2-digit',
+  month: 'short',
+});
+
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQ_ENTRIES.map((entry) => ({
+    '@type': 'Question',
+    name: entry.question,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: `${entry.summary} ${entry.details.join(' ')}`,
+    },
+  })),
+};
 
 export default async function HomePage() {
-  const [athletes, events] = await Promise.all([getAthletes(), getEvents()]);
-  const upcoming = [...events].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 4);
+  const [events, orgs, athletes] = await Promise.all([getEvents(), getOrgs(), getAthletes()]);
+  const featuredEvents = [...events]
+    .filter((event) => Date.parse(event.startsAt) >= Date.now())
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+    .slice(0, 3);
+  const featuredClubs = orgs
+    .filter((org) => org.type === 'ACADEMY' || org.type === 'CLUB')
+    .slice(0, 4);
+
+  const sampleSlugs = ['aline-uwase', 'eric-niyonzima', 'david-mugisha'];
+  const sampleAthletes = sampleSlugs
+    .map((slug) => athletes.find((a) => a.slug === slug))
+    .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
   return (
-    <>
-      <section className="relative overflow-hidden bg-ink text-white">
-        <PitchLines className="pointer-events-none absolute inset-0 h-full w-full text-white/[0.07]" />
-        <div className="container-page relative grid gap-10 py-12 md:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-          <div>
-            <h1 className="text-4xl font-extrabold leading-[1.05] sm:text-5xl lg:text-6xl">
-              The next great Rwandan athlete is playing on a pitch no scout has visited yet.
-            </h1>
-            <p className="mt-5 max-w-xl text-lg text-white/80">
-              Vanguard puts young players, coaches and tryouts on one national map, from Gisenyi to Kirehe, with ID-checked ages and guardians in control.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/register" className={buttonClass('sun', 'lg')}>Build an athlete portfolio</Link>
-              <Link href="/scout" className={buttonClass('light', 'lg')}>Find talent <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-            </div>
-          </div>
+    <div className={styles.home}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
 
-          <div className="rounded-2xl bg-white p-4 text-ink shadow-xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Coming up near you</h2>
-              <Link href="/events" className="text-sm font-semibold text-pitch-dark hover:underline">All events</Link>
+      <section className={styles.hero} aria-labelledby="home-title">
+        <div className={styles.heroPhoto}>
+          <Image
+            src="/community-pitch.webp"
+            alt="Three footballers practising on a grass pitch with Kigali's hills in the distance"
+            fill
+            preload
+            sizes="(min-width: 900px) 61vw, 100vw"
+            className="object-cover object-[64%_55%]"
+          />
+        </div>
+        <div className="container-page relative">
+          <div className={styles.heroCopy}>
+            <p className="flex items-center gap-3 text-sm font-bold text-sun">
+              <span aria-hidden="true" className="h-0.5 w-7 bg-current" />
+              Youth sport · Rwanda
+            </p>
+            <h1 id="home-title" className={styles.heroTitle}>
+              Find your place<br className="hidden sm:block" /> in the game.
+            </h1>
+            <p className="mt-5 max-w-[34ch] text-base leading-relaxed text-pitch-soft sm:text-lg">
+              Tryouts, training clubs, and verified athlete profiles across Rwanda.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Link href="/events" className={styles.heroAction}>
+                Explore events <ArrowRight size={19} aria-hidden="true" />
+              </Link>
+              <HomeProfileLink className={styles.heroSecondary} label="Start a profile" />
             </div>
-            <ul className="divide-y divide-line">
-              {upcoming.map((e) => (
-                <li key={e.id}>
-                  <Link href={`/events/${e.id}`} className="flex items-start gap-3 py-3 hover:bg-pitch-soft">
-                    <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-pitch text-white">
-                      <span className="font-display text-lg font-bold leading-none">{new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kigali', day: 'numeric' }).format(new Date(e.startsAt))}</span>
-                      <span className="text-[11px] leading-none">{new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Kigali', month: 'short' }).format(new Date(e.startsAt))}</span>
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-semibold leading-snug">{e.title}</span>
-                      <span className="block text-sm text-mute">{SPORT_CONFIG[e.sport].label} {EVENT_TYPE_LABEL[e.type].toLowerCase()}, {e.district}</span>
-                      <span className="block text-sm text-mute">{formatRwf(e.feeRwf)}, {formatDate(e.startsAt)}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       </section>
 
-      <section className="container-page py-12" aria-labelledby="sports-heading">
-        <h2 id="sports-heading" className="text-2xl font-bold">Seven sports, one national database</h2>
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {SPORT_KEYS.map((k) => {
-            const n = athletes.filter((a) => a.sports.some((s) => s.sport === k)).length;
-            return (
-              <li key={k}>
-                <Link href={`/scout?sport=${k}`} className="panel flex h-full min-h-[88px] flex-col justify-between p-3 hover:border-pitch hover:bg-pitch-soft">
-                  <span className="font-display text-lg font-bold">{SPORT_CONFIG[k].label}</span>
-                  <span className="text-xs text-mute">{n} {n === 1 ? 'athlete' : 'athletes'} listed</span>
+      <nav className="border-b border-line bg-white" aria-label="Find athletes by sport">
+        <div className="container-page flex flex-wrap items-center gap-x-6 py-3 lg:flex-nowrap">
+          <p className="shrink-0 py-2 font-display text-lg font-extrabold text-pitch-dark">
+            Browse by sport
+          </p>
+          <ul className="flex w-full flex-wrap items-center gap-x-5 lg:w-auto lg:gap-x-6">
+            {SPORT_KEYS.map((sport) => (
+              <li key={sport}>
+                <Link href={`/scout?sport=${sport}`} className={styles.sportLink}>
+                  {SPORT_CONFIG[sport].label}
                 </Link>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        </div>
+      </nav>
+
+      <div className="container-page grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-12 lg:py-20">
+        <section aria-labelledby="events-heading">
+          <h2 id="events-heading" className={styles.sectionTitle}>
+            Tryouts, camps and clinics
+          </h2>
+          <ul className="mt-6 divide-y divide-line border-y border-line">
+            {featuredEvents.length === 0 && (
+              <li className="py-6 text-sm text-mute">No upcoming events are listed right now.</li>
+            )}
+            {featuredEvents.map((event) => {
+              const date = dateParts.formatToParts(new Date(event.startsAt));
+              const day = date.find((part) => part.type === 'day')?.value;
+              const month = date.find((part) => part.type === 'month')?.value;
+
+              return (
+                <li key={event.id}>
+                  <Link href={`/events/${event.id}`} className={`group ${styles.fixture}`}>
+                    <time dateTime={event.startsAt} className={styles.fixtureDate}>
+                      <span className="sr-only">{formatDate(event.startsAt)}</span>
+                      <span aria-hidden="true" className="font-display text-3xl font-extrabold leading-none">
+                        {day}
+                      </span>
+                      <span aria-hidden="true" className="text-xs font-bold uppercase tracking-wider">
+                        {month}
+                      </span>
+                    </time>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-pitch-dark">
+                        {SPORT_CONFIG[event.sport].label} · {EVENT_TYPE_LABEL[event.type]}
+                      </p>
+                      <h3 className="mt-1 text-lg font-extrabold leading-tight group-hover:underline sm:text-xl">
+                        {event.title}
+                      </h3>
+                      <p className="mt-1.5 text-sm text-mute">
+                        {event.venue}, {event.district}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-pitch-dark">
+                        Ages {event.minAge}–{event.maxAge} · {formatRwf(event.feeRwf)}
+                      </p>
+                    </div>
+                    <ArrowUpRight size={18} className="mt-1 shrink-0 text-pitch-dark" aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <Link href="/events" className={styles.textLink}>
+            View all events <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+
+        <section className={styles.directory} aria-labelledby="directory-heading">
+          <h2 id="directory-heading" className={styles.sectionTitle}>
+            Where to train
+          </h2>
+          <ul className="mt-4 divide-y divide-line">
+            {featuredClubs.map((org) => (
+              <li key={org.slug}>
+                <Link
+                  href={`/orgs/${org.slug}`}
+                  className="group flex min-h-14 items-center justify-between gap-3 py-3"
+                >
+                  <div>
+                    <h3 className="font-bold leading-snug group-hover:underline">{org.name}</h3>
+                    <p className="mt-0.5 text-sm text-mute">
+                      {org.district} · {org.sports.map((sport) => SPORT_CONFIG[sport].label).join(', ')}
+                    </p>
+                  </div>
+                  <ArrowUpRight size={16} className="shrink-0 text-pitch-dark" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link href="/orgs" className={styles.textLink}>
+            Browse club directory <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
+
+      <section className={styles.profileSection} aria-labelledby="profile-heading">
+        <div className="container-page grid items-center gap-8 py-12 sm:py-16 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16 lg:py-20">
+          <div>
+            <h2 id="profile-heading" className={styles.sectionTitle}>
+              Build an athlete profile
+            </h2>
+            <p className="mt-3 max-w-md leading-relaxed text-pitch-dark">
+              Track your positions, sport-specific stats, highlight clips, and verified milestones in one place.
+            </p>
+            <div className="mt-5 space-y-3 border-t border-pitch/20 pt-4 text-sm leading-relaxed text-pitch-dark">
+              <div className="flex max-w-md items-start gap-3">
+                <LockKeyhole size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <p>Drafts stay private to your account until you publish.</p>
+              </div>
+              <div className="flex max-w-md items-start gap-3">
+                <ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <p>Athletes under 18 require parent or legal guardian consent.</p>
+              </div>
+            </div>
+          </div>
+
+          <ProfileExampleCard athletes={sampleAthletes} />
+        </div>
       </section>
 
-      <section className="border-y border-line bg-white py-12" aria-labelledby="audience-heading">
-        <div className="container-page">
-          <h2 id="audience-heading" className="text-2xl font-bold">Built for everyone around a young athlete</h2>
-          <div className="mt-6 grid gap-8 md:grid-cols-3">
-            {[
-              { t: 'Athletes and guardians', d: 'Show stats, highlight videos and milestones for your sport. Register for a tryout from your phone and get a QR pass for the gate.', href: '/register', cta: 'Create a portfolio' },
-              { t: 'Coaches and scouts', d: 'Filter by sport, age, district, position and physical profile. Save a shortlist, keep private notes and invite players to a trial.', href: '/scout', cta: 'Start searching' },
-              { t: 'Academies and organisers', d: 'Publish tryouts, camps and tournaments on the map, manage your roster and scan passes, even when the signal drops.', href: '/events', cta: 'See events' },
-            ].map((c) => (
-              <div key={c.t} className="border-t-4 border-pitch pt-4">
-                <h3 className="text-lg font-bold">{c.t}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-mute">{c.d}</p>
-                <Link href={c.href} className="mt-3 inline-flex min-h-[44px] items-center gap-1 font-semibold text-pitch-dark hover:underline">{c.cta} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-              </div>
-            ))}
+      <section className="border-b border-line bg-white" aria-labelledby="roles-heading">
+        <div className="container-page grid gap-6 py-10 sm:py-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
+          <h2 id="roles-heading" className={styles.sectionTitle}>
+            For coaches, scouts and clubs
+          </h2>
+          <div className="grid gap-5 sm:grid-cols-2 sm:gap-8">
+            <div className="border-t border-line pt-4">
+              <h3 className="text-lg font-extrabold">Coaches and scouts</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-mute">
+                Filter athletes by sport, position, age, and district. Save prospects to shortlists.
+              </p>
+              <Link href="/scout" className={styles.textLink}>
+                Find athletes <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="border-t border-line pt-4">
+              <h3 className="text-lg font-extrabold">Clubs and event organisers</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-mute">
+                Publish training schedules, run open tryouts, and scan QR passes on event day.
+              </p>
+              <Link href="/orgs" className={styles.textLink}>
+                Explore clubs <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="container-page py-12" aria-labelledby="trust-heading">
-        <h2 id="trust-heading" className="text-2xl font-bold">Safe for children, fair for everyone</h2>
-        <ul className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {[
-            { i: BadgeCheck, t: 'Ages that can be trusted', d: 'A National ID, birth certificate or school ID check earns the verified badge and stops age cheating in youth categories.' },
-            { i: ShieldCheck, t: 'Guardians stay in control', d: 'Under-18 profiles belong to a guardian, who approves every contact request and can read every message.' },
-            { i: MapPinned, t: 'Mapped to Rwanda', d: 'Province, district, sector and cell, with exact pitch and court locations on an OpenStreetMap map.' },
-            { i: WifiOff, t: 'Works on weak networks', d: 'Light pages, video that starts only when tapped, and passes that open offline.' },
-          ].map(({ i: Icon, t, d }) => (
-            <li key={t}>
-              <Icon className="h-6 w-6 text-pitch" aria-hidden="true" />
-              <h3 className="mt-2 font-bold">{t}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-mute">{d}</p>
-            </li>
-          ))}
-        </ul>
+      <FaqSection />
+
+      <section className="bg-pitch-dark text-white" aria-labelledby="start-heading">
+        <div className="container-page flex flex-col items-start justify-between gap-6 py-10 sm:py-12 md:flex-row md:items-center">
+          <div className="border-l-4 border-sun pl-4 sm:pl-6">
+            <h2 id="start-heading" className={styles.sectionTitle}>
+              Start your athlete profile
+            </h2>
+            <p className="mt-2 max-w-lg text-pitch-soft">
+              Create a private draft for yourself or an athlete you support.
+            </p>
+          </div>
+          <HomeProfileLink className={`${styles.heroAction} shrink-0`} label="Start a profile" />
+        </div>
       </section>
-    </>
+    </div>
   );
 }

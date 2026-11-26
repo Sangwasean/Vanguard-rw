@@ -1,12 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
-import { Header } from "@/components/layout/Header";
-import { BottomNav } from "@/components/layout/BottomNav";
-import { Footer } from "@/components/layout/Footer";
+import { HomeChrome } from "@/components/layout/HomeChrome";
 import { SwRegister } from "@/components/layout/SwRegister";
 import { SessionProvider } from "@/lib/session";
-import { DemoRoleBar } from "@/components/session/DemoRoleBar";
 import { NotificationsProvider } from "@/lib/notifications-context";
 
 const display = Bricolage_Grotesque({
@@ -21,6 +18,7 @@ const body = Figtree({
 });
 
 export const metadata: Metadata = {
+  referrer: "no-referrer",
   title: {
     default: "Vanguard: Rwanda youth sports talent platform",
     template: "%s | Vanguard",
@@ -56,13 +54,7 @@ export default function RootLayout({
             >
               Skip to content
             </a>
-            <Header />
-            <DemoRoleBar />
-            <main id="main" className="min-h-[70vh] pb-20 md:pb-0">
-              {children}
-            </main>
-            <Footer />
-            <BottomNav />
+            <HomeChrome>{children}</HomeChrome>
             <SwRegister />
           </NotificationsProvider>
         </SessionProvider>
