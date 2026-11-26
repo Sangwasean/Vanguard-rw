@@ -16,6 +16,9 @@ return [
 
     'default' => env('MAIL_MAILER', 'log'),
 
+    // A local-only copy of verification messages can be inspected in Mailpit.
+    'mailpit_copy_enabled' => (bool) env('MAILPIT_COPY_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Mailer Configurations
@@ -45,7 +48,21 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
+            'require_tls' => env('MAIL_REQUIRE_TLS', false),
             'timeout' => null,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
+        'mailpit' => [
+            'transport' => 'smtp',
+            'scheme' => env('MAILPIT_SCHEME'),
+            'url' => env('MAILPIT_URL'),
+            'host' => env('MAILPIT_HOST', '127.0.0.1'),
+            'port' => env('MAILPIT_PORT', 1025),
+            'username' => env('MAILPIT_USERNAME'),
+            'password' => env('MAILPIT_PASSWORD'),
+            'require_tls' => env('MAILPIT_REQUIRE_TLS', false),
+            'timeout' => 5,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 

@@ -18,8 +18,10 @@ The first start creates a local `.env` file and application key, then runs datab
 - OpenAPI UI: `http://localhost:8000/docs/api`
 - OpenAPI JSON: `http://localhost:8000/docs/api.json`
 - Scramble restricts the docs UI to the `local` environment by default.
-- PostgreSQL is available to local database tools at `localhost:5432` (database/user `vanguard`; the default password is for local development only).
-- The database starts empty. Register through `POST /api/v1/auth/register`; verification mail is written to the Laravel log (`docker compose logs app`).
+- The primary `compose.yaml` keeps PostgreSQL on the Docker network. To run SQL locally, use `docker compose exec postgres psql -U vanguard -d vanguard`.
+- The queue worker sends one-time email verification links and password reset links to the account email address. Verification links contain a 256-bit random token, expire after `EMAIL_VERIFICATION_TOKEN_EXPIRES` minutes, and can only be used once; the database stores only the token hash. For Gmail, set `MAIL_MAILER=smtp`, `MAIL_SCHEME=smtp`, `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, and `MAIL_REQUIRE_TLS=true` in the ignored backend `.env`. Set `MAIL_USERNAME` and `MAIL_FROM_ADDRESS` to the Gmail address, `MAIL_PASSWORD` to its app password, and `MAIL_FROM_NAME=Vanguard`. In local Compose, a verification copy is also captured by Mailpit at `http://localhost:8025`.
+- For local-only email capture, set `MAIL_MAILER=log`, leave the Mailpit copy enabled, and run the regular Compose stack. Mailpit is part of the default stack at `http://localhost:8025`. If you route the primary mailer to Mailpit directly (`MAIL_MAILER=smtp`, `MAIL_HOST=mailpit`, `MAIL_PORT=1025`, `MAIL_REQUIRE_TLS=false`), set `MAILPIT_COPY_ENABLED=false` to avoid duplicate messages.
+- Recreate the API and worker after changing mail settings with `docker compose up -d app queue`.
 
 ## After pulling new code
 ```bash
