@@ -2,6 +2,7 @@ x-app-environment: &app-environment
   APP_NAME: Vanguard
   APP_ENV: local
   APP_DEBUG: "true"
+  APP_KEY: ${APP_KEY:-}
   APP_URL: http://localhost:8000
   FRONTEND_URL: http://localhost:3000
   DB_CONNECTION: pgsql
@@ -14,12 +15,18 @@ x-app-environment: &app-environment
   SESSION_DRIVER: database
   CACHE_STORE: database
   QUEUE_CONNECTION: database
-  MAIL_MAILER: smtp
-  MAIL_SCHEME: smtp
-  MAIL_HOST: mailpit
-  MAIL_PORT: 1025
-  MAIL_USERNAME: ""
-  MAIL_PASSWORD: ""
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+  MAIL_HOST: ${MAIL_HOST:-mailpit}
+  MAIL_PORT: ${MAIL_PORT:-1025}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_REQUIRE_TLS: ${MAIL_REQUIRE_TLS:-false}
+  MAILPIT_COPY_ENABLED: ${MAILPIT_COPY_ENABLED:-true}
+  MAILPIT_HOST: ${MAILPIT_HOST:-mailpit}
+  MAILPIT_PORT: ${MAILPIT_PORT:-1025}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Vanguard}
 
 services:
   app:
@@ -35,6 +42,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8000/up || exit 1"]
       interval: 5s
@@ -54,8 +63,6 @@ services:
     depends_on:
       app:
         condition: service_healthy
-      mailpit:
-        condition: service_started
 
   postgres:
     image: postgres:16-alpine
@@ -74,7 +81,7 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "8025:8025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   vanguard_pgdata:

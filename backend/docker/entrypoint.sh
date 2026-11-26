@@ -23,6 +23,4 @@ fi
 echo "[entrypoint] Applying database migrations ..."
 php artisan migrate --force
 
-# 4. Start the API (--no-reload so Docker env vars reach the server)
-echo "[entrypoint] API starting on http://localhost:8000"
-exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload
+exec "$@"

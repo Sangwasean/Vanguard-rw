@@ -16,7 +16,7 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
      * Create a new notification instance.
      */
     public function __construct(
-        private readonly string $otp
+        private readonly string $verificationToken
     ) {}
 
     public function backoff(): array
@@ -33,7 +33,13 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
      */
     public function via($notifiable): array
     {
-        return ['mail'];
+        $channels = ['mail'];
+
+        if (config('mail.mailpit_copy_enabled')) {
+            $channels[] = \App\Notifications\Channels\MailpitChannel::class;
+        }
+
+        return $channels;
     }
 
     /**
@@ -44,10 +50,13 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
     public function toMail($notifiable): MailMessage
     {
         $appName = config('app.name');
-        $expiresInMinutes = config('auth.email-verification_code_expires');
+        $expiresInMinutes = config('auth.email_verification_token_expires');
+        $verificationUrl = rtrim(config('auth.frontend_url'), '/')
+            . '/verify-email#token='
+            . rawurlencode($this->verificationToken);
 
         return (new MailMessage)
-            ->subject('Verify your email address')
+            ->subject('Confirm your Vanguard email address')
             ->view(
                 [
                     'emails.verify-email.verify-email',
@@ -55,11 +64,17 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
                 ],
 
                 [
-                    'code' => $this->otp,
+                    'verificationUrl' => $verificationUrl,
                     'expiresInMinutes' => $expiresInMinutes,
                     'appName' => $appName
                 ]
             );
+    }
+
+    /** Build the local inspection copy using the dedicated Mailpit transport. */
+    public function toMailpit($notifiable): MailMessage
+    {
+        return $this->toMail($notifiable)->mailer('mailpit');
     }
 
     /**
