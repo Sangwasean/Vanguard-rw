@@ -22,12 +22,14 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
     }
 
 
+    /** @param object $notifiable */
     public function via($notifiable): array
     {
         return ['mail'];
     }
 
-    public function toMail(object $notifiable): MailMessage
+    /** @param object $notifiable */
+    public function toMail($notifiable): MailMessage
     {
         return (new MailMessage)
             ->subject('Reset your password')
@@ -45,6 +47,7 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
             );
     }
 
+    /** @param object $notifiable */
     public function toArray($notifiable): array
     {
         return [];

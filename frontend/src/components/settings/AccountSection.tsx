@@ -5,7 +5,7 @@ import { useSession } from '@/lib/session';
 import { useStoredState } from '@/lib/use-stored-state';
 import { buttonClass } from '@/lib/ui';
 import { Field, ariaErr } from '@/components/wizard/Field';
-import { changePassword } from '@/lib/auth';
+import { changePassword, meetsPasswordPolicy } from '@/lib/auth';
 import { useRouter } from 'next/navigation';
 
 interface Account { fullName: string; phone: string; email: string; locale: 'en' | 'rw' | 'fr' }
@@ -47,6 +47,10 @@ export function AccountSection() {
     setPasswordError('');
     if (newPassword !== confirmPassword) {
       setPasswordError('The new passwords do not match.');
+      return;
+    }
+    if (!meetsPasswordPolicy(newPassword)) {
+      setPasswordError('Use at least 6 characters with uppercase and lowercase letters, a number, and a symbol.');
       return;
     }
     if (!accessToken) return;
@@ -98,6 +102,7 @@ export function AccountSection() {
             </Field>
             <Field id="new-password" label="New password">
               <input id="new-password" className="field" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+              <p className="mt-1 text-xs text-mute">At least 6 characters, uppercase and lowercase letters, a number, and a symbol.</p>
             </Field>
             <Field id="confirm-new-password" label="Confirm new password">
               <input id="confirm-new-password" className="field" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />

@@ -4,17 +4,13 @@ namespace App\Services\Auth;
 
 use App\Exceptions\OtpException;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Random\RandomException;
 use RuntimeException;
 
 class AuthService
 {
-
-    public function __construct(
-        //
-    ) {}
-
     public function generateAndSaveOtp(User $user): string
     {
         $expirationMinutes = config('auth.email-verification_code_expires');
@@ -36,21 +32,27 @@ class AuthService
 
     public function verifyEmailAndReturnAccessToken(string $email, string $otp): string
     {
-        $user = User::where('email', $email)->first();
+        return DB::transaction(function () use ($email, $otp): string {
+            $user = User::query()
+                ->where('email', $email)
+                ->lockForUpdate()
+                ->first();
 
-        if (! $user || ! Hash::check($otp, $user->email_verification_code_hash)) {
-            throw new OtpException("Invalid Email or OTP");
-        }
-        if ($user->email_verification_expires_at->isPast()) {
-            throw new OtpException("OTP has expired, request for a new one");
-        }
+            if (! $user || ! $user->email_verification_code_hash || ! Hash::check($otp, $user->email_verification_code_hash)) {
+                throw new OtpException('Invalid Email or OTP');
+            }
 
-        $user->update([
-            'email_verified_at' => now(),
-            'email_verification_code_hash' => null,
-            'email_verification_expires_at' => null,
-        ]);
+            if (! $user->email_verification_expires_at || $user->email_verification_expires_at->isPast()) {
+                throw new OtpException('OTP has expired, request for a new one');
+            }
 
-        return $user->createToken('access_token')->plainTextToken;
+            $user->update([
+                'email_verified_at' => now(),
+                'email_verification_code_hash' => null,
+                'email_verification_expires_at' => null,
+            ]);
+
+            return $user->createToken('access_token')->plainTextToken;
+        });
     }
 }

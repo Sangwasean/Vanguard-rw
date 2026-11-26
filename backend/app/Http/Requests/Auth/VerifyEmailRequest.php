@@ -24,7 +24,7 @@ class VerifyEmailRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email'],
-            'otp' => ['required', 'string']
+            'otp' => ['required', 'string', 'regex:/^\d{6}$/'],
         ];
     }
 }

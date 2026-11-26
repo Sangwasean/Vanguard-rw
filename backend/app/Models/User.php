@@ -4,15 +4,24 @@ namespace App\Models;
 
 use App\Notifications\Auth\ResetPasswordNotification;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Guarded([''])]
-#[Hidden(['password', 'email_verification_code_hash'])]
+#[Fillable([
+    'email',
+    'password',
+    'email_verified_at',
+    'email_verification_code_hash',
+    'email_verification_expires_at',
+    'account_type',
+    'is_onboarded',
+    'onboarding_step',
+])]
+#[Hidden(['password', 'email_verification_code_hash', 'email_verification_expires_at'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -33,6 +42,7 @@ class User extends Authenticatable
         ];
     }
 
+    /** @param string $token */
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new ResetPasswordNotification($token));

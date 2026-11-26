@@ -16,6 +16,7 @@ use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Models\User;
 use App\Notifications\Auth\VerifyEmailNotification;
 use App\Services\Auth\AuthService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -29,7 +30,7 @@ class AuthController extends Controller
         private readonly AuthService $authService,
     ) {}
 
-    public function register(RegisterNewUserRequest $request)
+    public function register(RegisterNewUserRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
@@ -45,7 +46,7 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function verifyEmail(VerifyEmailRequest $request)
+    public function verifyEmail(VerifyEmailRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
@@ -59,7 +60,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function resendOtp(ResendOtpRequest $request)
+    public function resendOtp(ResendOtpRequest $request): JsonResponse
     {
         $user = User::whereEmail($request->validated('email'))->first();
 
@@ -73,16 +74,19 @@ class AuthController extends Controller
         ], 202);
     }
 
-    public function login(LoginRequest $request)
+    public function login(LoginRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
         $user = User::whereEmail($validated['email'])->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password))
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
             throw new InvalidCredentialsException();
-        if (! $user->hasVerifiedEmail())
+        }
+
+        if (! $user->hasVerifiedEmail()) {
             throw new EmailNotVerifiedException();
+        }
 
         $accessToken = $user->createToken('access_token')->plainTextToken;
 
@@ -94,7 +98,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function forgotPassword(ForgotPasswordRequest $request)
+    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
@@ -107,26 +111,27 @@ class AuthController extends Controller
         ], 202);
     }
 
-    public function resetPassword(ResetPasswordRequest $request)
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
-        $status = Password::broker()->reset($validated, function ($user, $password) {
-            DB::transaction(function () use ($user, $password) {
+        $status = Password::broker()->reset($validated, function (User $user, string $password): void {
+            DB::transaction(function () use ($user, $password): void {
                 $user->update(['password' => $password]);
                 $user->tokens()->delete();
             });
         });
 
-        if ($status !== Password::PASSWORD_RESET)
+        if ($status !== Password::PASSWORD_RESET) {
             throw new PasswordResetException();
+        }
 
         return response()->json([
             'message' => 'Password reset was successful, proceed to login.',
         ]);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         $user = $request->user();
         $token = $user->currentAccessToken();
@@ -140,7 +145,7 @@ class AuthController extends Controller
         return response()->json(['message' => 'Logged out']);
     }
 
-    public function logoutAll(Request $request)
+    public function logoutAll(Request $request): JsonResponse
     {
         $request->user()->tokens()->delete();
 
@@ -149,7 +154,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function changePassword(ChangePasswordRequest $request)
+    public function changePassword(ChangePasswordRequest $request): JsonResponse
     {
         $validated = $request->validated();
         $user = $request->user();

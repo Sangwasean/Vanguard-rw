@@ -27,17 +27,21 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
     /**
      * Get the notification's delivery channels.
      *
+     * @param object $notifiable
+     *
      * @return array<int, string>
      */
-    public function via(object $notifiable): array
+    public function via($notifiable): array
     {
         return ['mail'];
     }
 
     /**
      * Get the mail representation of the notification.
+     *
+     * @param object $notifiable
      */
-    public function toMail(object $notifiable): MailMessage
+    public function toMail($notifiable): MailMessage
     {
         $appName = config('app.name');
         $expiresInMinutes = config('auth.email-verification_code_expires');
@@ -61,9 +65,11 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
     /**
      * Get the array representation of the notification.
      *
+     * @param object $notifiable
+     *
      * @return array<string, mixed>
      */
-    public function toArray(object $notifiable): array
+    public function toArray($notifiable): array
     {
         return [
             //

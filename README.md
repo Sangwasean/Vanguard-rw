@@ -192,9 +192,10 @@ Installation
 
 🔌 Connecting to a Production Backend
 
-The frontend is built with a strictly decoupled data layer. All view layers
-source data exclusively through src/lib/api.ts. Connecting a live API (NestJS,
-Supabase, Django, Go, etc.) requires modifying only that file:
+The frontend keeps mock product data in `frontend/src/lib/api.ts`. Authentication
+is connected separately through `frontend/src/lib/auth.ts` to the Laravel API.
+Start that API with the PostgreSQL Docker Compose stack in `backend/` and set
+`NEXT_PUBLIC_API_URL=http://localhost:8000` in the frontend environment.
 
 // src/lib/api.ts
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -205,15 +206,13 @@ export async function getEvents(): Promise<EventItem[]> {
   return res.json();
 }
 
-Integration Roadmap
+Remaining Integration Roadmap
 
-1.  Authentication (@supabase/ssr): Connect login/page.tsx and register/page.tsx
-    to OTP phone authentication (preferred for Rwanda) or email credentials.
-2.  Video & Highlights (Cloudinary / Mux): Request upload signatures via POST
+1.  Video & Highlights (Cloudinary / Mux): Request upload signatures via POST
     /media/upload-signature in StepMedia.tsx and store HLS playback URLs.
-3.  Pass Signing: Replace makePassToken in src/lib/events.ts with server-signed
+2.  Pass Signing: Replace makePassToken in src/lib/events.ts with server-signed
     HMAC-SHA256 tokens.
-4.  Geo Expansion: Connect LocationPicker to query all 416 sectors and 2,148
+3.  Geo Expansion: Connect LocationPicker to query all 416 sectors and 2,148
     cells from your database.
 
 🔒 Safety & Child Protection Architecture

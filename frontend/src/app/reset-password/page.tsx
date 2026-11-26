@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { resetPassword } from '@/lib/auth';
+import { meetsPasswordPolicy, resetPassword } from '@/lib/auth';
 import { buttonClass } from '@/lib/ui';
 
 export default function ResetPasswordPage() {
@@ -33,6 +33,10 @@ export default function ResetPasswordPage() {
       setError('The passwords do not match.');
       return;
     }
+    if (!meetsPasswordPolicy(password)) {
+      setError('Use at least 6 characters with uppercase and lowercase letters, a number, and a symbol.');
+      return;
+    }
     setBusy(true);
     try {
       await resetPassword(email, token, password);
@@ -57,6 +61,7 @@ export default function ResetPasswordPage() {
           <div>
             <label htmlFor="password" className="label">New password</label>
             <input id="password" className="field" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <p className="mt-1 text-xs text-mute">At least 6 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
           </div>
           <div>
             <label htmlFor="confirm-password" className="label">Confirm new password</label>

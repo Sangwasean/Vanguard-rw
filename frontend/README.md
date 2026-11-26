@@ -26,7 +26,8 @@ Requires Node 18.17+ (Node 20 LTS recommended). The first run needs internet for
 | `/me/passes` | QR pass wallet (cached for offline use) |
 | `/feed` | Social feed with composer, likes, comments |
 | `/inbox` | Chat with guardian visibility banner and trial request template |
-| `/login`, `/register` | Phone/email sign-in and role-based sign-up (forms only, not connected) |
+| `/login`, `/register`, `/verify-email` | Email/password sign-in and registration with email OTP verification |
+| `/forgot-password`, `/reset-password` | Email-based password recovery |
 | `/admin/verifications` | ID/age verification queue with date-of-birth mismatch warning |
 
 ## Folder map
@@ -51,9 +52,9 @@ public/
 
 ## Connecting the backend
 
-1. Set `NEXT_PUBLIC_API_URL` and replace each function body in `src/lib/api.ts` with a `fetch` to the matching endpoint (comments show which one).
-2. Authentication: add `@supabase/ssr`, create `src/lib/auth.ts`, then wire `/login` and `/register`. Add a `middleware.ts` that protects `/scout`, `/me`, `/inbox` and `/admin`.
-3. Gate the scout actions in `ActionBar` and the `/admin` routes by role.
+1. Set `NEXT_PUBLIC_API_URL=http://localhost:8000` for local development. Authentication is connected to the Laravel API in `src/lib/auth.ts`; start it with `docker compose up -d --build` from `../backend`.
+2. Product data still comes from `src/lib/mock-data.ts` through `src/lib/api.ts`; replace each mock implementation when its backend endpoint is available.
+3. Add server-side route protection and role checks for scout actions and admin routes.
 4. Videos: upload straight to Cloudinary using a signed request from `POST /media/upload-signature`, then set `Clip.src` to the HLS URL.
 5. QR passes: replace `makePassToken` in `src/lib/events.ts` with the server-signed token returned at registration.
 6. Load the full geography (416 sectors, ~2,148 cells) from the API and pass it to `LocationPicker`.

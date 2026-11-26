@@ -1,3 +1,26 @@
+x-app-environment: &app-environment
+  APP_NAME: Vanguard
+  APP_ENV: local
+  APP_DEBUG: "true"
+  APP_URL: http://localhost:8000
+  FRONTEND_URL: http://localhost:3000
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_DATABASE: vanguard
+  DB_USERNAME: ${POSTGRES_USER:-vanguard}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-vanguard-local}
+  DB_SSLMODE: disable
+  SESSION_DRIVER: database
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  MAIL_MAILER: smtp
+  MAIL_SCHEME: smtp
+  MAIL_HOST: mailpit
+  MAIL_PORT: 1025
+  MAIL_USERNAME: ""
+  MAIL_PASSWORD: ""
+
 services:
   app:
     build:
@@ -5,27 +28,34 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
-    environment:
-      APP_NAME: Vanguard
-      APP_ENV: local
-      APP_DEBUG: "true"
-      APP_URL: http://localhost:8000
-      DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_DATABASE: vanguard
-      DB_USERNAME: ${POSTGRES_USER:-vanguard}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-vanguard-local}
-      DB_SSLMODE: disable
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
+    environment: *app-environment
     volumes:
       - .:/var/www/html
       - vanguard_vendor:/var/www/html/vendor
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8000/up || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90"]
+    environment: *app-environment
+    volumes:
+      - .:/var/www/html
+      - vanguard_vendor:/var/www/html/vendor
+    depends_on:
+      app:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
 
   postgres:
     image: postgres:16-alpine
@@ -40,6 +70,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
 
 volumes:
   vanguard_pgdata:

@@ -33,10 +33,21 @@ export const OTP_REQUESTED_AT_KEY = 'vanguard:otp-requested-at';
 
 interface ApiResponse {
   message?: string;
+  detail?: string;
   code?: string;
-  error?: { code?: string; message?: string };
+  error?: string | { code?: string; message?: string };
   errors?: AuthApiErrorPayload;
   data?: { access_token?: string };
+}
+
+function apiErrorMessage(payload: ApiResponse, fieldErrors?: AuthApiErrorPayload): string {
+  const firstFieldError = fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined;
+  const nestedError = typeof payload.error === 'string' ? payload.error : payload.error?.message;
+  return firstFieldError ?? nestedError ?? payload.detail ?? payload.message ?? 'The request could not be completed.';
+}
+
+function apiErrorCode(payload: ApiResponse): string | undefined {
+  return payload.code ?? (typeof payload.error === 'object' ? payload.error.code : undefined);
 }
 
 async function request<T>(url: string, body?: Record<string, string>, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
@@ -57,13 +68,11 @@ async function request<T>(url: string, body?: Record<string, string>, token?: st
 
   const payload = await response.json().catch(() => ({})) as ApiResponse;
   if (!response.ok) {
-    const fieldErrors = payload.errors;
-    const firstFieldError = fieldErrors ? Object.values(fieldErrors).flat()[0] : undefined;
     throw new AuthApiError(
-      firstFieldError ?? payload.error?.message ?? payload.message ?? 'The request could not be completed.',
+      apiErrorMessage(payload, payload.errors),
       response.status,
-      payload.error?.code ?? payload.code,
-      fieldErrors,
+      apiErrorCode(payload),
+      payload.errors,
     );
   }
 
@@ -115,24 +124,16 @@ export async function logout(token: string, allDevices = false): Promise<void> {
 }
 
 export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetch(`${AUTH_BASE_URL}/change-password`, {
-      method: 'PUT',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-    });
-  } catch {
-    throw new AuthApiError('Could not reach the Vanguard API. Check your connection and try again.', 0);
-  }
+  await request<void>(`${AUTH_BASE_URL}/change-password`, {
+    current_password: currentPassword,
+    new_password: newPassword,
+  }, token, 'PUT');
+}
 
-  const payload = await response.json().catch(() => ({})) as ApiResponse;
-  if (!response.ok) {
-    const firstFieldError = payload.errors ? Object.values(payload.errors).flat()[0] : undefined;
-    throw new AuthApiError(firstFieldError ?? payload.error?.message ?? payload.message ?? 'The request could not be completed.', response.status, payload.error?.code ?? payload.code, payload.errors);
-  }
+export function meetsPasswordPolicy(password: string): boolean {
+  return password.length >= 6
+    && /[a-z]/.test(password)
+    && /[A-Z]/.test(password)
+    && /\d/.test(password)
+    && /[^A-Za-z0-9]/.test(password);
 }

@@ -1,7 +1,7 @@
 FROM php:8.3-cli-alpine
 
-# Official PHP images already ship pdo_sqlite, mbstring, tokenizer, ctype, fileinfo...
-RUN apk add --no-cache git unzip
+RUN apk add --no-cache git unzip postgresql-dev \
+    && docker-php-ext-install pdo_pgsql
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -13,7 +13,7 @@ RUN composer install --no-dev --no-scripts --no-autoload --prefer-dist --no-inte
 
 # Copy the app and build the optimized autoloader
 COPY . .
-RUN composer dump-autoload --optimize --no-dev --no-scripts \
+RUN composer dump-autoload --optimize --no-dev \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chmod -R 777 storage bootstrap/cache
 
@@ -25,3 +25,4 @@ ENV PHP_CLI_SERVER_WORKERS=4
 EXPOSE 8000
 
 ENTRYPOINT ["entrypoint.sh"]
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]

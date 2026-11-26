@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AuthApiError, OTP_REQUESTED_AT_KEY, PENDING_EMAIL_KEY, register } from '@/lib/auth';
+import { AuthApiError, meetsPasswordPolicy, OTP_REQUESTED_AT_KEY, PENDING_EMAIL_KEY, register } from '@/lib/auth';
 import { buttonClass } from '@/lib/ui';
 
 export default function RegisterPage() {
@@ -19,6 +19,10 @@ export default function RegisterPage() {
     setError('');
     if (password !== confirmPassword) {
       setError('The passwords do not match.');
+      return;
+    }
+    if (!meetsPasswordPolicy(password)) {
+      setError('Use at least 6 characters with uppercase and lowercase letters, a number, and a symbol.');
       return;
     }
 
@@ -42,7 +46,7 @@ export default function RegisterPage() {
     <div className="container-page max-w-md py-10">
       <h1 className="text-3xl font-extrabold">Create your account</h1>
       <p className="mt-1 text-sm text-mute">Already registered? <Link href="/login" className="font-semibold text-lake hover:underline">Sign in</Link></p>
-      <p className="mt-4 rounded-lg bg-pitch-soft p-3 text-sm">We’ll email you a 6-digit verification code. You can choose your account type after signing in.</p>
+      <p className="mt-4 rounded-lg bg-pitch-soft p-3 text-sm">We’ll email you a 6-digit verification code. It expires after 30 minutes.</p>
 
       <form className="panel mt-4 space-y-4 p-4" onSubmit={submit}>
         <div>
@@ -52,6 +56,7 @@ export default function RegisterPage() {
         <div>
           <label htmlFor="password" className="label">Password</label>
           <input id="password" className="field" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <p className="mt-1 text-xs text-mute">At least 6 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
         </div>
         <div>
           <label htmlFor="confirm-password" className="label">Confirm password</label>
