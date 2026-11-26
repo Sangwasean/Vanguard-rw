@@ -100,7 +100,7 @@ These are thrown on purpose by our own code. Each one is a class in `app/Excepti
 |---|---|---|---|---|---|
 | `INVALID_CREDENTIALS` | 401 | `InvalidCredentialsException` | Invalid email or password. | Email or password is wrong at login. | Show the message on the login form. Do not say which one was wrong. |
 | `EMAIL_NOT_VERIFIED` | 403 | `EmailNotVerifiedException` | Your email address is not verified. | The account exists and the login details are right, but the email is not confirmed yet. | Show "Please verify your email" with a resend option. Do not log the user out. |
-| `INVALID_VERIFICATION_CODE` | 422 | `OtpException` | Invalid OTP | The OTP or verification code is wrong or expired. The `detail` can be customised when thrown. | Let the user retry or request a new code. |
+| `INVALID_VERIFICATION_TOKEN` | 422 | `EmailVerificationException` | This verification link is invalid, expired, or already used. Request a new link to continue. | The one-time verification link is malformed, expired, or already consumed. | Offer to send a fresh verification link. |
 | `INVALID_RESET_TOKEN` | 422 | `PasswordResetException` | The password reset link is invalid or has expired. | The password reset link or token cannot be used. | Tell the user to request a new reset link. |
 | `RESOURCE_NOT_FOUND` | 404 | `ResourceNotFoundException` | This resource was not found. | A specific record was not found. Also returned when a route-bound model is missing (see below). | Show a "not found" view for that item. |
 
@@ -171,7 +171,7 @@ Every code the API can send, in one place:
 | `RESOURCE_NOT_FOUND` | 404 |
 | `NOT_FOUND` | 404 |
 | `VALIDATION_FAILED` | 422 |
-| `INVALID_VERIFICATION_CODE` | 422 |
+| `INVALID_VERIFICATION_TOKEN` | 422 |
 | `INVALID_RESET_TOKEN` | 422 |
 | `UNPROCESSABLE_CONTENT` | 422 |
 | `BAD_REQUEST` | 400 |

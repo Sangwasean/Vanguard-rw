@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AthleteDraftController;
 use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -9,20 +10,28 @@ Route::prefix('v1')->group(function () {
     // Health Endpoint
     Route::get('/health', function () {
         return response()->json([
-            'message' => 'Vanguard API-v1 up and running...'
+            'message' => 'Vanguard API-v1 up and running...',
         ]);
+    });
+
+    Route::put('/onboarding', [AuthController::class, 'completeOnboarding'])
+        ->middleware('auth:sanctum');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/athlete-draft', [AthleteDraftController::class, 'show']);
+        Route::put('/athlete-draft', [AthleteDraftController::class, 'update']);
     });
 
     // Auth endpoints
     Route::prefix('auth')->group(function () {
-       Route::post('/register', [AuthController::class, 'register'])
-           ->middleware('throttle:signup');
+        Route::post('/register', [AuthController::class, 'register'])
+            ->middleware('throttle:signup');
 
-       Route::post('/verify-email', [AuthController::class, 'verifyEmail'])
-           ->middleware('throttle:otp-verify');
+        Route::post('/verify-email', [AuthController::class, 'verifyEmail'])
+            ->middleware('throttle:email-verification');
 
-        Route::post('/resend-otp', [AuthController::class, 'resendOtp'])
-            ->middleware('throttle:otp-resend');
+        Route::post('/resend-verification-link', [AuthController::class, 'resendVerificationLink'])
+            ->middleware('throttle:email-verification-resend');
 
         Route::post('/login', [AuthController::class, 'login'])
             ->middleware('throttle:login');
@@ -41,7 +50,6 @@ Route::prefix('v1')->group(function () {
                 ->middleware('throttle:password-change');
         });
     });
-
 
 });
 

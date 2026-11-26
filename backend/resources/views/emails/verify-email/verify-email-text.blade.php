@@ -1,12 +1,13 @@
 {{ $appName }}
 
-Here is the email confirmation code to finish signing up for {{ $appName }}:
+Confirm your email address to finish setting up your {{ $appName }} account.
 
-{{ $code }}
+Verify your email address using this link:
+{{ $verificationUrl }}
 
-This code will expire in {{ $expiresInMinutes }} minutes.
+This link expires in {{ $expiresInMinutes }} minutes and can be used once.
 
-Do not share this code with anyone. {{ $appName }} staff will never ask for it.
+If you did not create a {{ $appName }} account, you can ignore this email.
 
 (c) {{ date('Y') }} {{ $appName }}. All rights reserved.
 

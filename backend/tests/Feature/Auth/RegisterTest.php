@@ -23,7 +23,7 @@ it('creates an unverified user with a hashed password', function () {
         ->and(Hash::check('Str0ng!Pass', $user->password))->toBeTrue();
 });
 
-it('emails an OTP that matches the stored hash', function () {
+it('emails a secure link token whose hash alone is stored', function () {
     Notification::fake();
 
     $this->postJson('/api/v1/auth/register', $this->payload)->assertCreated();
@@ -31,11 +31,14 @@ it('emails an OTP that matches the stored hash', function () {
     $user = User::firstWhere('email', 'jane@example.com');
     Notification::assertSentTo($user, VerifyEmailNotification::class);
 
-    $code = Notification::sent($user, VerifyEmailNotification::class)
-        ->first()->toMail($user)->viewData['code'];
+    $url = Notification::sent($user, VerifyEmailNotification::class)
+        ->first()->toMail($user)->viewData['verificationUrl'];
+    parse_str((string) parse_url($url, PHP_URL_FRAGMENT), $fragment);
+    $token = $fragment['token'] ?? '';
 
-    expect(Hash::check($code, $user->email_verification_code_hash))->toBeTrue()
-        ->and($user->email_verification_expires_at->isFuture())->toBeTrue();
+    expect($token)->toMatch('/\A[a-f0-9]{64}\z/')
+        ->and($user->email_verification_token_hash)->toBe(hash('sha256', $token))
+        ->and($user->email_verification_token_expires_at->isFuture())->toBeTrue();
 });
 
 it('does not issue a token before the email is verified', function () {

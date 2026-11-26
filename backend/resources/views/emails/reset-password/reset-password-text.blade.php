@@ -2,7 +2,9 @@
 
 We received a request to reset the password for your {{ $appName }} account.
 
-To choose a new password, use the reset password button in this email.
+Choose a new password:
+
+{!! $resetUrl !!}
 
 This link will expire in {{ $expiresInMinutes }} minutes.
 

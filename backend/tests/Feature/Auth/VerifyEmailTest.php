@@ -3,94 +3,55 @@
 use App\Models\User;
 
 beforeEach(function () {
-    $this->user = User::factory()->unverified()->withOtp('123456')->create();
+    $this->token = str_repeat('a', 64);
+    $this->user = User::factory()->unverified()->withVerificationToken($this->token)->create();
 });
 
-it('verifies the email and returns a token that works', function () {
-    $response = $this->postJson('/api/v1/auth/verify-email', [
-        'email' => $this->user->email,
-        'otp' => '123456',
-    ])
+it('verifies the email without issuing a session token', function () {
+    $this->postJson('/api/v1/auth/verify-email', ['token' => $this->token])
         ->assertOk()
-        ->assertJsonPath('message', 'Email verification was successful')
-        ->assertJsonStructure(['data' => ['access_token']]);
+        ->assertJsonPath('message', 'Email verification was successful. You can now sign in.')
+        ->assertJsonMissingPath('data.access_token');
 
-    expect($this->user->fresh()->hasVerifiedEmail())->toBeTrue();
-
-    $this->app['auth']->forgetGuards();
-    $this->withToken($response->json('data.access_token'))
-        ->getJson('/api/user')
-        ->assertOk()
-        ->assertJsonPath('email', $this->user->email);
+    expect($this->user->fresh()->hasVerifiedEmail())->toBeTrue()
+        ->and($this->user->fresh()->email_verification_token_hash)->toBeNull()
+        ->and($this->user->tokens()->count())->toBe(0);
 });
 
-it('rejects a wrong OTP', function () {
-    $this->postJson('/api/v1/auth/verify-email', [
-        'email' => $this->user->email,
-        'otp' => '000000',
-    ])
+it('rejects an unknown token', function () {
+    $this->postJson('/api/v1/auth/verify-email', ['token' => str_repeat('b', 64)])
         ->assertStatus(422)
-        ->assertJsonPath('code', 'INVALID_VERIFICATION_CODE');
+        ->assertJsonPath('code', 'INVALID_VERIFICATION_TOKEN');
 
     expect($this->user->fresh()->hasVerifiedEmail())->toBeFalse()
         ->and($this->user->tokens()->count())->toBe(0);
 });
 
-it('rejects an expired OTP', function () {
-    $this->travel(31)->minutes();
+it('rejects an expired token', function () {
+    $this->travel(61)->minutes();
 
-    $this->postJson('/api/v1/auth/verify-email', [
-        'email' => $this->user->email,
-        'otp' => '123456',
-    ])
+    $this->postJson('/api/v1/auth/verify-email', ['token' => $this->token])
         ->assertStatus(422)
-        ->assertJsonPath('detail', 'OTP has expired, request for a new one');
+        ->assertJsonPath('code', 'INVALID_VERIFICATION_TOKEN');
 });
 
-it('answers an unknown email exactly like a wrong OTP', function () {
-    $unknown = $this->postJson('/api/v1/auth/verify-email', [
-        'email' => 'nobody@example.com',
-        'otp' => '123456',
-    ]);
-    $wrong = $this->postJson('/api/v1/auth/verify-email', [
-        'email' => $this->user->email,
-        'otp' => '000000',
-    ]);
-
-    expect($unknown->status())->toBe($wrong->status())
-        ->and($unknown->json('code'))->toBe($wrong->json('code'))
-        ->and($unknown->json('detail'))->toBe($wrong->json('detail'));
-});
-
-it('does not accept another user\'s OTP', function () {
-    User::factory()->unverified()->withOtp('654321')->create();
-
-    $this->postJson('/api/v1/auth/verify-email', [
-        'email' => $this->user->email,
-        'otp' => '654321',
-    ])->assertStatus(422);
-});
-
-it('does not let an OTP be used twice', function () {
-    $payload = ['email' => $this->user->email, 'otp' => '123456'];
+it('does not let a token be used twice', function () {
+    $payload = ['token' => $this->token];
 
     $this->postJson('/api/v1/auth/verify-email', $payload)->assertOk();
     $this->postJson('/api/v1/auth/verify-email', $payload)
         ->assertStatus(422)
-        ->assertJsonPath('code', 'INVALID_VERIFICATION_CODE');
+        ->assertJsonPath('code', 'INVALID_VERIFICATION_TOKEN');
 });
 
-it('rejects an already-verified user who has no OTP', function () {
-    $verified = User::factory()->create();
+it('rejects an already-verified account with no pending token', function () {
+    User::factory()->create();
 
-    $this->postJson('/api/v1/auth/verify-email', [
-        'email' => $verified->email,
-        'otp' => '123456',
-    ])->assertStatus(422);
+    $this->postJson('/api/v1/auth/verify-email', ['token' => $this->token])->assertStatus(422);
 });
 
-it('rejects an empty payload', function () {
+it('rejects a missing token', function () {
     $this->postJson('/api/v1/auth/verify-email', [])
         ->assertStatus(422)
-        ->assertJsonValidationErrors(['email', 'otp']);
+        ->assertJsonValidationErrors(['token']);
 });

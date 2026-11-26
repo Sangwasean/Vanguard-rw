@@ -4,8 +4,8 @@ use App\Models\User;
 
 dataset('limited endpoints', [
     'register (5 per minute)' => ['/api/v1/auth/register', [], 5],
-    'verify-email (5 per 10 min per email)' => ['/api/v1/auth/verify-email', ['email' => 'a@example.com', 'otp' => '000000'], 5],
-    'resend-otp (1 per minute per email)' => ['/api/v1/auth/resend-otp', ['email' => 'a@example.com'], 1],
+    'verify-email (5 per 10 min per token)' => ['/api/v1/auth/verify-email', ['token' => str_repeat('a', 64)], 5],
+    'resend verification link (1 per minute per email)' => ['/api/v1/auth/resend-verification-link', ['email' => 'a@example.com'], 1],
     'login (5 per minute per email)' => ['/api/v1/auth/login', ['email' => 'a@example.com', 'password' => 'wrong'], 5],
     'forgot-password (1 per minute per email)' => ['/api/v1/auth/forgot-password', ['email' => 'a@example.com'], 1],
     'reset-password (10 per minute per IP)' => ['/api/v1/auth/reset-password', ['email' => 'a@example.com', 'token' => 'x', 'password' => 'N3w!Password'], 10],

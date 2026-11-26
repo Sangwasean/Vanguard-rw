@@ -2,57 +2,49 @@
 
 namespace App\Services\Auth;
 
-use App\Exceptions\OtpException;
+use App\Exceptions\EmailVerificationException;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Random\RandomException;
 use RuntimeException;
 
 class AuthService
 {
-    public function generateAndSaveOtp(User $user): string
+    public function generateEmailVerificationToken(User $user): string
     {
-        $expirationMinutes = config('auth.email-verification_code_expires');
         try {
-            $number = random_int(0, 999999);
+            $token = bin2hex(random_bytes(32));
         } catch (RandomException $e) {
-            throw new RuntimeException('Unable to generate a secure OTP.', 0, $e);
+            throw new RuntimeException('Unable to generate a secure email verification token.', 0, $e);
         }
 
-        $otp = str_pad((string) $number, 6, '0', STR_PAD_LEFT);
+        $user->forceFill([
+            'email_verification_token_hash' => hash('sha256', $token),
+            'email_verification_token_expires_at' => now()->addMinutes(config('auth.email_verification_token_expires')),
+        ])->save();
 
-        $user->email_verification_code_hash = Hash::make($otp);
-        $user->email_verification_expires_at = now()->addMinutes($expirationMinutes);
-
-        $user->save();
-
-        return $otp;
+        return $token;
     }
 
-    public function verifyEmailAndReturnAccessToken(string $email, string $otp): string
+    public function verifyEmailToken(string $token): void
     {
-        return DB::transaction(function () use ($email, $otp): string {
+        $tokenHash = hash('sha256', $token);
+
+        DB::transaction(function () use ($tokenHash): void {
             $user = User::query()
-                ->where('email', $email)
+                ->where('email_verification_token_hash', $tokenHash)
                 ->lockForUpdate()
                 ->first();
 
-            if (! $user || ! $user->email_verification_code_hash || ! Hash::check($otp, $user->email_verification_code_hash)) {
-                throw new OtpException('Invalid Email or OTP');
-            }
-
-            if (! $user->email_verification_expires_at || $user->email_verification_expires_at->isPast()) {
-                throw new OtpException('OTP has expired, request for a new one');
+            if (! $user || ! $user->email_verification_token_expires_at || $user->email_verification_token_expires_at->isPast()) {
+                throw new EmailVerificationException;
             }
 
             $user->update([
                 'email_verified_at' => now(),
-                'email_verification_code_hash' => null,
-                'email_verification_expires_at' => null,
+                'email_verification_token_hash' => null,
+                'email_verification_token_expires_at' => null,
             ]);
-
-            return $user->createToken('access_token')->plainTextToken;
         });
     }
 }

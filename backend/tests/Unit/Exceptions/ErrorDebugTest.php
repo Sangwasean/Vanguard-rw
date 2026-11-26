@@ -1,6 +1,6 @@
 <?php
 
-use App\Exceptions\OtpException;
+use App\Exceptions\EmailVerificationException;
 use App\Exceptions\utils\ErrorDebug;
 use App\Services\Auth\AuthService;
 
@@ -19,8 +19,8 @@ it('keeps only frames from app/ and routes/', function () {
     $frames = [];
 
     try {
-        (new AuthService())->verifyEmailAndReturnAccessToken('nobody@example.com', '000000');
-    } catch (OtpException $e) {
+        (new AuthService())->verifyEmailToken(str_repeat('a', 64));
+    } catch (EmailVerificationException $e) {
         $frames = ErrorDebug::describe($e)['app_trace'];
     }
 

@@ -1,8 +1,15 @@
+import type { AthleteDraftPayload } from './wizard';
+
 export interface AuthUser {
   id: number | string;
   email: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  phone?: string | null;
+  gender?: string | null;
   email_verified_at: string | null;
   account_type: string | null;
+  onboarding_goal?: OnboardingGoal | null;
   is_onboarded: boolean;
   onboarding_step: string | null;
   created_at: string;
@@ -29,7 +36,8 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localho
 const AUTH_BASE_URL = `${API_BASE_URL}/api/v1/auth`;
 export const ACCESS_TOKEN_KEY = 'vanguard:access-token';
 export const PENDING_EMAIL_KEY = 'vanguard:pending-email';
-export const OTP_REQUESTED_AT_KEY = 'vanguard:otp-requested-at';
+export const VERIFICATION_LINK_REQUESTED_AT_KEY = 'vanguard:verification-link-requested-at';
+export const VERIFICATION_COMPLETED_KEY = 'vanguard:verification-completed';
 
 interface ApiResponse {
   title?: string;
@@ -51,7 +59,7 @@ function apiErrorCode(payload: ApiResponse): string | undefined {
   return payload.code ?? (typeof payload.error === 'object' ? payload.error.code : undefined);
 }
 
-async function request<T>(url: string, body?: Record<string, string>, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
+async function request<T>(url: string, body?: Record<string, unknown>, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -95,20 +103,32 @@ function authRequest<T>(path: string, body?: Record<string, string>, token?: str
   return request<T>(`${AUTH_BASE_URL}/${path}`, body, token);
 }
 
-export async function register(email: string, password: string): Promise<void> {
-  await authRequest('register', { email, password });
+export async function register(details: {
+  first_name: string; last_name: string; phone: string; gender: string; email: string; password: string;
+}): Promise<void> {
+  await authRequest('register', details);
 }
 
-export async function verifyEmail(email: string, otp: string): Promise<string> {
-  const response = await authRequest<{ data?: { access_token?: string } }>('verify-email', { email, otp });
-  if (!response.data?.access_token) {
-    throw new AuthApiError('The API did not return an access token after verification.', 200);
-  }
-  return response.data.access_token;
+export type OnboardingGoal = 'my_profile' | 'manage_athlete' | 'discover' | 'organize';
+
+export function completeOnboarding(token: string, goal: OnboardingGoal): Promise<AuthUser> {
+  return request<AuthUser>(`${API_BASE_URL}/api/v1/onboarding`, { goal }, token, 'PUT');
 }
 
-export async function resendOtp(email: string): Promise<void> {
-  await authRequest('resend-otp', { email });
+export function getAthleteDraft(token: string): Promise<{ data: AthleteDraftPayload | null }> {
+  return request(`${API_BASE_URL}/api/v1/athlete-draft`, undefined, token);
+}
+
+export function saveAthleteDraft(token: string, draft: AthleteDraftPayload): Promise<{ data: AthleteDraftPayload }> {
+  return request(`${API_BASE_URL}/api/v1/athlete-draft`, { ...draft }, token, 'PUT');
+}
+
+export async function verifyEmail(token: string): Promise<void> {
+  await authRequest('verify-email', { token });
+}
+
+export async function resendVerificationLink(email: string): Promise<void> {
+  await authRequest('resend-verification-link', { email });
 }
 
 export async function login(email: string, password: string): Promise<string> {
@@ -148,4 +168,16 @@ export function meetsPasswordPolicy(password: string): boolean {
     && /[A-Z]/.test(password)
     && /\d/.test(password)
     && /[^A-Za-z0-9]/.test(password);
+}
+
+export function normalizeRwandanMobilePhone(input: string): string | null {
+  const compact = input.trim().replace(/[\s().-]/g, '');
+  const national = compact.startsWith('+250')
+    ? `0${compact.slice(4)}`
+    : compact.startsWith('250')
+      ? `0${compact.slice(3)}`
+      : compact;
+
+  if (!/^07[2389]\d{7}$/.test(national)) return null;
+  return `+250${national.slice(1)}`;
 }

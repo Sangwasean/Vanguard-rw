@@ -26,10 +26,10 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="container-page max-w-md py-10">
-      <h1 className="text-3xl font-extrabold">Reset your password</h1>
-      <p className="mt-1 text-sm text-mute">We’ll email a reset link if an account matches that address.</p>
-      <form className="panel mt-6 space-y-4 p-4" onSubmit={submit}>
+    <div className="w-full">
+      <h1 className="text-4xl font-extrabold sm:text-5xl">Reset your password</h1>
+      <p className="mt-2 text-base text-mute">Enter the email you use to sign in.</p>
+      <form className="mt-8 space-y-5" onSubmit={submit}>
         <div>
           <label htmlFor="email" className="label">Email</label>
           <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
           {busy ? 'Sending…' : 'Send reset link'}
         </button>
       </form>
-      <Link href="/login" className="mt-4 inline-block text-sm font-semibold text-lake hover:underline">Back to sign in</Link>
+      <Link href="/login" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-pitch-dark underline-offset-4 hover:underline">Back to sign in</Link>
     </div>
   );
 }

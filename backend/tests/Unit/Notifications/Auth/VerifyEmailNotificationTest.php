@@ -5,29 +5,48 @@ use App\Notifications\Auth\VerifyEmailNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 it('is queued and sent by mail', function () {
-    $notification = new VerifyEmailNotification('123456');
+    $notification = new VerifyEmailNotification(str_repeat('a', 64));
 
     expect($notification)->toBeInstanceOf(ShouldQueue::class)
         ->and($notification->via(new User()))->toBe(['mail']);
 });
 
-it('builds the mail with the code, app name and expiry', function () {
-    config(['app.name' => 'Vanguard', 'auth.email-verification_code_expires' => 20]);
+it('adds a Mailpit copy when local mail capture is enabled', function () {
+    config(['mail.mailpit_copy_enabled' => true]);
 
-    $mail = (new VerifyEmailNotification('123456'))->toMail(new User());
+    $notification = new VerifyEmailNotification(str_repeat('a', 64));
+    $mailpitCopy = $notification->toMailpit(new User());
 
-    expect($mail->subject)->toBe('Verify your email address')
+    expect($notification->via(new User()))
+        ->toBe(['mail', App\Notifications\Channels\MailpitChannel::class])
+        ->and($mailpitCopy->mailer)->toBe('mailpit');
+});
+
+it('builds the verification link with an expiring token', function () {
+    config([
+        'app.name' => 'Vanguard',
+        'auth.frontend_url' => 'https://vanguard.example',
+        'auth.email_verification_token_expires' => 60,
+    ]);
+    $token = str_repeat('a', 64);
+
+    $mail = (new VerifyEmailNotification($token))->toMail(new User());
+
+    expect($mail->subject)->toBe('Confirm your Vanguard email address')
         ->and($mail->viewData)->toBe([
-            'code' => '123456',
-            'expiresInMinutes' => 20,
+            'verificationUrl' => 'https://vanguard.example/verify-email#token=' . $token,
+            'expiresInMinutes' => 60,
             'appName' => 'Vanguard',
         ]);
 });
 
-it('renders the html and text emails with the code', function () {
-    $mail = (new VerifyEmailNotification('123456'))->toMail(new User());
+it('renders the link and never renders a verification code', function () {
+    $mail = (new VerifyEmailNotification(str_repeat('b', 64)))->toMail(new User());
 
     foreach ($mail->view as $view) {
-        expect(view($view, $mail->viewData)->render())->toContain('123456');
+        $rendered = view($view, $mail->viewData)->render();
+        expect($rendered)->toContain('/verify-email#token=')
+            ->and($rendered)->toContain('Verify your email address')
+            ->and($rendered)->not->toContain('verification code');
     }
 });

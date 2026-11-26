@@ -114,7 +114,7 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
-    // New custom configs
-    'email-verification_code_expires' => (int) env('EMAIL_VERIFICATION_CODE_EXPIRES', 30),
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+    'email_verification_token_expires' => (int) env('EMAIL_VERIFICATION_TOKEN_EXPIRES', 60),
 
 ];

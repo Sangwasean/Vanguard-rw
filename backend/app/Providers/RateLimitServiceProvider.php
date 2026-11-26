@@ -13,8 +13,8 @@ class RateLimitServiceProvider extends ServiceProvider
     {
         $this->registerApiLimiter();
         $this->registerSignupLimiter();
-        $this->registerOtpVerifyLimiter();
-        $this->registerOtpResendLimiter();
+        $this->registerEmailVerificationLimiter();
+        $this->registerEmailVerificationResendLimiter();
         $this->registerLoginLimiter();
         $this->registerPasswordForgotLimiter();
         $this->registerPasswordResetLimiter();
@@ -41,21 +41,21 @@ class RateLimitServiceProvider extends ServiceProvider
         });
     }
 
-    private function registerOtpVerifyLimiter(): void
+    private function registerEmailVerificationLimiter(): void
     {
-        RateLimiter::for('otp-verify', function (Request $request) {
-            $emailKey = $this->emailKey($request);
+        RateLimiter::for('email-verification', function (Request $request) {
+            $tokenKey = hash('sha256', (string) $request->input('token', ''));
 
             return [
                 Limit::perMinute(30)->by('verify-ip:' . $request->ip()),
-                Limit::perMinutes(10, 5)->by('verify-email:' . $emailKey),
+                Limit::perMinutes(10, 5)->by('verify-token:' . $tokenKey),
             ];
         });
     }
 
-    private function registerOtpResendLimiter(): void
+    private function registerEmailVerificationResendLimiter(): void
     {
-        RateLimiter::for('otp-resend', function (Request $request) {
+        RateLimiter::for('email-verification-resend', function (Request $request) {
             $emailKey = $this->emailKey($request);
 
             return [

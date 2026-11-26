@@ -24,8 +24,12 @@ class RegisterNewUserRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'first_name' => ['sometimes', 'required', 'string', 'max:80'],
+            'last_name' => ['sometimes', 'required', 'string', 'max:80'],
+            'phone' => ['sometimes', 'required', 'string', 'regex:/^\+2507[2389][0-9]{7}$/'],
+            'gender' => ['nullable', 'in:woman,man,another,prefer_not_to_say'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', Password::defaults()]
+            'password' => ['required', Password::defaults()],
         ];
     }
 }

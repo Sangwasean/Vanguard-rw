@@ -10,9 +10,9 @@ use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterNewUserRequest;
-use App\Http\Requests\Auth\ResendOtpRequest;
+use App\Http\Requests\Auth\ResendEmailVerificationRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
-use App\Http\Requests\Auth\VerifyEmailRequest;
+use App\Http\Requests\Auth\VerifyEmailTokenRequest;
 use App\Models\User;
 use App\Notifications\Auth\VerifyEmailNotification;
 use App\Services\Auth\AuthService;
@@ -25,7 +25,6 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-
     public function __construct(
         private readonly AuthService $authService,
     ) {}
@@ -36,41 +35,49 @@ class AuthController extends Controller
 
         $user = User::create($validated);
 
-        $otp = $this->authService->generateAndSaveOtp($user);
-        $user->notify(new VerifyEmailNotification($otp));
-
-        //TODO: Save the onboarding step to who-are-you
+        $verificationToken = $this->authService->generateEmailVerificationToken($user);
+        $user->notify(new VerifyEmailNotification($verificationToken));
 
         return response()->json([
-            'message' => 'Verify your email address'
+            'message' => 'Verify your email address',
         ], 201);
     }
 
-    public function verifyEmail(VerifyEmailRequest $request): JsonResponse
+    public function completeOnboarding(Request $request): JsonResponse
     {
-        $validated = $request->validated();
+        $validated = $request->validate([
+            'goal' => ['required', 'in:my_profile,manage_athlete,discover,organize'],
+        ]);
 
-        $accessToken = $this->authService->verifyEmailAndReturnAccessToken($validated['email'], $validated['otp']);
+        $user = $request->user();
+        $user->onboarding_goal = $validated['goal'];
+        $user->is_onboarded = true;
+        $user->onboarding_step = null;
+        $user->save();
+
+        return response()->json($user);
+    }
+
+    public function verifyEmail(VerifyEmailTokenRequest $request): JsonResponse
+    {
+        $this->authService->verifyEmailToken($request->validated('token'));
 
         return response()->json([
-            'message' => 'Email verification was successful',
-            'data' => [
-                'access_token' => $accessToken,
-            ],
+            'message' => 'Email verification was successful. You can now sign in.',
         ]);
     }
 
-    public function resendOtp(ResendOtpRequest $request): JsonResponse
+    public function resendVerificationLink(ResendEmailVerificationRequest $request): JsonResponse
     {
         $user = User::whereEmail($request->validated('email'))->first();
 
         if ($user && ! $user->hasVerifiedEmail()) {
-            $otp = $this->authService->generateAndSaveOtp($user);
-            $user->notify(new VerifyEmailNotification($otp));
+            $verificationToken = $this->authService->generateEmailVerificationToken($user);
+            $user->notify(new VerifyEmailNotification($verificationToken));
         }
 
         return response()->json([
-            'message' => 'If the email address is registered, a new OTP will arrive shortly'
+            'message' => 'If an unverified account exists for this email address, a new verification link will arrive shortly.',
         ], 202);
     }
 
@@ -81,20 +88,20 @@ class AuthController extends Controller
         $user = User::whereEmail($validated['email'])->first();
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
-            throw new InvalidCredentialsException();
+            throw new InvalidCredentialsException;
         }
 
         if (! $user->hasVerifiedEmail()) {
-            throw new EmailNotVerifiedException();
+            throw new EmailNotVerifiedException;
         }
 
         $accessToken = $user->createToken('access_token')->plainTextToken;
 
         return response()->json([
-           'message' => 'Login was successful',
-           'data' => [
-               'access_token' => $accessToken,
-           ],
+            'message' => 'Login was successful',
+            'data' => [
+                'access_token' => $accessToken,
+            ],
         ]);
     }
 
@@ -103,7 +110,7 @@ class AuthController extends Controller
         $validated = $request->validated();
 
         Password::sendResetLink([
-            'email' => $validated['email']
+            'email' => $validated['email'],
         ]);
 
         return response()->json([
@@ -123,7 +130,7 @@ class AuthController extends Controller
         });
 
         if ($status !== Password::PASSWORD_RESET) {
-            throw new PasswordResetException();
+            throw new PasswordResetException;
         }
 
         return response()->json([

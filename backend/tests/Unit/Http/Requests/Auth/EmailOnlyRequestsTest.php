@@ -1,10 +1,10 @@
 <?php
 
 use App\Http\Requests\Auth\ForgotPasswordRequest;
-use App\Http\Requests\Auth\ResendOtpRequest;
+use App\Http\Requests\Auth\ResendEmailVerificationRequest;
 
 dataset('email only requests', [
-    'resend otp' => [ResendOtpRequest::class],
+    'resend verification link' => [ResendEmailVerificationRequest::class],
     'forgot password' => [ForgotPasswordRequest::class],
 ]);
 

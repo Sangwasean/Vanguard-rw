@@ -27,11 +27,11 @@ class UserFactory extends Factory
         return $this->state(fn () => ['email_verified_at' => null]);
     }
 
-    public function withOtp(string $otp = '123456', int $minutes = 30): static
+    public function withVerificationToken(string $token, int $minutes = 60): static
     {
         return $this->state(fn () => [
-            'email_verification_code_hash' => Hash::make($otp),
-            'email_verification_expires_at' => now()->addMinutes($minutes),
+            'email_verification_token_hash' => hash('sha256', $token),
+            'email_verification_token_expires_at' => now()->addMinutes($minutes),
         ]);
     }
 }

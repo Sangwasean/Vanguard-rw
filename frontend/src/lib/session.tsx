@@ -31,7 +31,8 @@ interface SessionValue {
   authenticated: boolean;
   accessToken: string | null;
   setRole: (role: RoleKey) => void;
-  setAccessToken: (token: string) => Promise<void>;
+  setAccessToken: (token: string) => Promise<AuthUser>;
+  updateApiUser: (profile: AuthUser) => void;
   clearSession: () => void;
   signOut: (allDevices?: boolean) => Promise<void>;
   ready: boolean;
@@ -47,7 +48,8 @@ function roleFromAccountType(accountType: string | null): RoleKey {
 }
 
 function userFromApi(apiUser: AuthUser): DemoUser {
-  const name = apiUser.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const name = [apiUser.first_name, apiUser.last_name].filter(Boolean).join(' ')
+    || apiUser.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
   return { id: String(apiUser.id), name: name || apiUser.email, role: roleFromAccountType(apiUser.account_type) };
 }
 
@@ -69,6 +71,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try { localStorage.setItem(ACCESS_TOKEN_KEY, token); } catch { /* session lasts until this tab closes */ }
     setAccessTokenState(token);
     setApiUser(profile);
+    return profile;
   }, []);
 
   const signOut = useCallback(async (allDevices = false) => {
@@ -108,7 +111,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const user = useMemo(() => apiUser ? userFromApi(apiUser) : DEMO_USERS[demoRole], [apiUser, demoRole]);
   const value = useMemo(() => ({
-    user, apiUser, authenticated: Boolean(apiUser), accessToken, setRole, setAccessToken, clearSession, signOut, ready,
+    user, apiUser, authenticated: Boolean(apiUser), accessToken, setRole, setAccessToken, updateApiUser: setApiUser, clearSession, signOut, ready,
   }), [user, apiUser, accessToken, setRole, setAccessToken, clearSession, signOut, ready]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

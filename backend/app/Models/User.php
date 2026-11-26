@@ -12,20 +12,24 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable([
+    'first_name',
+    'last_name',
+    'phone',
+    'gender',
     'email',
     'password',
     'email_verified_at',
-    'email_verification_code_hash',
-    'email_verification_expires_at',
+    'email_verification_token_hash',
+    'email_verification_token_expires_at',
     'account_type',
     'is_onboarded',
     'onboarding_step',
 ])]
-#[Hidden(['password', 'email_verification_code_hash', 'email_verification_expires_at'])]
+#[Hidden(['password', 'email_verification_token_hash', 'email_verification_token_expires_at'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, HasApiTokens;
+    use HasApiTokens, HasFactory, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -36,7 +40,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'email_verification_expires_at' => 'datetime',
+            'email_verification_token_expires_at' => 'datetime',
             'password' => 'hashed',
             'is_onboarded' => 'boolean',
         ];

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="supported-color-schemes" content="light dark">
-    <title>{{ $appName }} verification code</title>
+    <title>{{ $appName }} email verification</title>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
     <style>
         :root { color-scheme: light dark; }
@@ -15,12 +15,10 @@
             .card { background:#12241B !important; border-color:#24402F !important; }
             .ink { color:#F5F8F6 !important; }
             .mute { color:#A9BDB1 !important; }
-            .codebox { background:#1B3427 !important; }
-            .code, .brand { color:#FFFFFF !important; }
+            .brand { color:#FFFFFF !important; }
         }
         @media (max-width: 620px) {
             .card { padding:28px 22px !important; }
-            .code { font-size:32px !important; letter-spacing:8px !important; }
         }
     </style>
 </head>
@@ -28,7 +26,7 @@
 
 {{-- Inbox preview text --}}
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#F5F8F6;">
-    {{ $code }} is your {{ $appName }} confirmation code.
+    Confirm your email address to finish creating your {{ $appName }} account.
 </div>
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="page" style="background:#F5F8F6;">
@@ -43,24 +41,29 @@
                         </div>
 
                         <p class="ink" style="margin:28px 0 0;font-size:16px;line-height:1.6;color:#12241B;">
-                            Here is the email confirmation code to finish signing up for {{ $appName }}:
+                            Confirm your email address to finish setting up your {{ $appName }} account.
                         </p>
 
-                        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;border-collapse:separate;">
-                            <tr>
-                                <td class="codebox" style="background:#E3F0E8;border-radius:12px;padding:18px 28px;">
-                                    <span class="code" style="font-family:'Bricolage Grotesque',Arial,sans-serif;font-size:38px;font-weight:800;letter-spacing:12px;line-height:1;color:#124A2F;">{{ $code }}</span>
-                                </td>
-                            </tr>
+                        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;border-collapse:separate;">
+                            <tr><td bgcolor="#1D6B45" style="border-radius:9px;">
+                                <a href="{{ $verificationUrl }}" style="display:inline-block;padding:14px 22px;border:1px solid #1D6B45;border-radius:9px;color:#FFFFFF;font-family:Figtree,Arial,sans-serif;font-size:15px;font-weight:700;text-decoration:none;">
+                                    Verify email address
+                                </a>
+                            </td></tr>
                         </table>
 
                         <p class="ink" style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#12241B;">
                             <span style="color:#1D6B45;font-size:17px;vertical-align:-1px;">&#9201;&#65038;</span>&nbsp;
-                            This code will expire in <strong>{{ $expiresInMinutes }} minutes</strong>.
+                            This link expires in <strong>{{ $expiresInMinutes }} minutes</strong> and can be used once.
                         </p>
 
                         <p class="mute" style="margin:0;font-size:15px;line-height:1.6;color:#5B6E64;">
-                            Do not share this code with anyone, {{ $appName }} staff will never ask for it.
+                            If you did not create a {{ $appName }} account, you can ignore this email.
+                        </p>
+
+                        <p class="mute" style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#5B6E64;">
+                            If the button does not work, copy this link into your browser:<br>
+                            <a href="{{ $verificationUrl }}" style="color:#124A2F;word-break:break-all;">{{ $verificationUrl }}</a>
                         </p>
 
                     </td>

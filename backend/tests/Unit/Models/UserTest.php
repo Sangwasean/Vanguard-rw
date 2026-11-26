@@ -12,19 +12,19 @@ it('hashes the password when it is set', function () {
         ->and(Hash::check('Str0ng!Pass', $user->password))->toBeTrue();
 });
 
-it('hides the password and the OTP hash when serialised', function () {
-    $user = User::factory()->unverified()->withOtp()->create();
+it('hides the password and verification token hash when serialised', function () {
+    $user = User::factory()->unverified()->withVerificationToken('secret-link-token')->create();
 
     expect($user->toArray())
         ->not->toHaveKey('password')
-        ->not->toHaveKey('email_verification_code_hash');
+        ->not->toHaveKey('email_verification_token_hash');
 });
 
 it('casts the verification fields', function () {
-    $user = User::factory()->withOtp()->create()->fresh();
+    $user = User::factory()->withVerificationToken('secret-link-token')->create()->fresh();
 
     expect($user->email_verified_at)->toBeInstanceOf(Carbon\CarbonInterface::class)
-        ->and($user->email_verification_expires_at)->toBeInstanceOf(Carbon\CarbonInterface::class)
+        ->and($user->email_verification_token_expires_at)->toBeInstanceOf(Carbon\CarbonInterface::class)
         ->and($user->is_onboarded)->toBeFalse();
 });
 
