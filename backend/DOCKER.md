@@ -1,19 +1,29 @@
-# Run the backend with Docker Compose
+# Running the API with Docker
 
-Docker Compose runs the Laravel API on port 8000, PostgreSQL 16, a queue worker for email notifications, and Mailpit for local email preview. No host PHP or Composer installation is needed.
+You only need **Docker** and **Git**. No PHP, Composer or SQLite required.
+The Compose stack includes PostgreSQL 18; the API connects to it over the private Docker network and the database is persisted in a named volume.
 
-From this directory, start the stack with:
-
-```powershell
-docker compose up -d --build
+## First time
+```bash
+git clone <repo-url>
+cd <repo>
+cp .env.example .env        # Windows PowerShell: copy .env.example .env
+docker compose up --build
 ```
 
 The first start creates a local `.env` file and application key, then runs database migrations. PostgreSQL data is kept in a named Docker volume between restarts.
 
 - API base URL: `http://localhost:8000/api/v1`
 - Health check: `http://localhost:8000/api/v1/health`
-- Local email inbox: `http://localhost:8025`
+- OpenAPI UI: `http://localhost:8000/docs/api`
+- OpenAPI JSON: `http://localhost:8000/docs/api.json`
+- Scramble restricts the docs UI to the `local` environment by default.
+- PostgreSQL is available to local database tools at `localhost:5432` (database/user `vanguard`; the default password is for local development only).
+- The database starts empty. Register through `POST /api/v1/auth/register`; verification mail is written to the Laravel log (`docker compose logs app`).
 
-Use `docker compose logs -f app queue` to follow the API and email worker logs. After pulling code changes, run `docker compose up -d --build` again. If `composer.lock` changed, refresh the mounted dependencies with `docker compose exec app composer install --no-dev --no-interaction`.
-
-The default database password is intended only for local development. Set `POSTGRES_PASSWORD` before starting the stack if you need a different local password.
+## After pulling new code
+```bash
+git pull
+docker compose up --build
+```
+The PostgreSQL database is stored in the `postgres_data` Docker volume. Container restarts apply pending migrations and preserve existing data. The former `sqlite_data` volume is left untouched; it is not copied into PostgreSQL automatically.

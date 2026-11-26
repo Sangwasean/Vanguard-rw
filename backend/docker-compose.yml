@@ -1,0 +1,35 @@
+services:
+    app:
+        build: .
+        ports:
+            - "8000:8000"
+        env_file: .env
+        environment:
+            DB_CONNECTION: pgsql
+            DB_HOST: postgres
+            DB_PORT: 5432
+            DB_DATABASE: ${POSTGRES_DB:-vanguard}
+            DB_USERNAME: ${POSTGRES_USER:-vanguard}
+            DB_PASSWORD: ${POSTGRES_PASSWORD:-vanguard-local}
+        depends_on:
+            postgres:
+                condition: service_healthy
+    postgres:
+        image: postgres:18.7-alpine3.24
+        restart: unless-stopped
+        ports:
+            - "127.0.0.1:5432:5432"
+        environment:
+            POSTGRES_DB: ${POSTGRES_DB:-vanguard}
+            POSTGRES_USER: ${POSTGRES_USER:-vanguard}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vanguard-local}
+        volumes:
+            - postgres_data:/var/lib/postgresql
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+volumes:
+    postgres_data:

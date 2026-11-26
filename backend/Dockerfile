@@ -1,15 +1,12 @@
-FROM php:8.3-cli-alpine
+FROM serversideup/php:8.4-cli-alpine3.24
 
-RUN apk add --no-cache git unzip postgresql-dev \
-    && docker-php-ext-install pdo_pgsql
-
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+USER root
 
 WORKDIR /var/www/html
 
 # Install dependencies first so Docker can cache this layer
 COPY composer.json composer.lock* ./
-RUN composer install --no-dev --no-scripts --no-autoload --prefer-dist --no-interaction
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
 
 # Copy the app and build the optimized autoloader
 COPY . .
@@ -20,6 +17,8 @@ RUN composer dump-autoload --optimize --no-dev \
 # Entrypoint (strip Windows line endings just in case)
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh && chmod +x /usr/local/bin/entrypoint.sh
+
+USER www-data
 
 ENV PHP_CLI_SERVER_WORKERS=4
 EXPOSE 8000
