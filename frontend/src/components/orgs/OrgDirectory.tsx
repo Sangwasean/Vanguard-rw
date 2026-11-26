@@ -7,6 +7,7 @@ import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { provinceNames } from '@/lib/geo';
 import { buttonClass } from '@/lib/ui';
 import { OrgCard } from './OrgCard';
+import { SelectField } from '@/components/ui/SelectField';
 
 export function OrgDirectory({ orgs, athletes, events }: { orgs: Org[]; athletes: Athlete[]; events: EventItem[] }) {
   const [q, setQ] = useState('');
@@ -38,27 +39,9 @@ export function OrgDirectory({ orgs, athletes, events }: { orgs: Org[]; athletes
           <label htmlFor="o-q" className="label">Name or district</label>
           <input id="o-q" type="search" className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" />
         </div>
-        <div>
-          <label htmlFor="o-type" className="label">Type</label>
-          <select id="o-type" className="field" value={type} onChange={(e) => setType(e.target.value as OrgType | '')}>
-            <option value="">All types</option>
-            {(Object.keys(ORG_TYPE_LABEL) as OrgType[]).map((t) => <option key={t} value={t}>{ORG_TYPE_LABEL[t]}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="o-sport" className="label">Sport</label>
-          <select id="o-sport" className="field" value={sport} onChange={(e) => setSport(e.target.value as SportKey | '')}>
-            <option value="">All sports</option>
-            {SPORT_KEYS.map((k) => <option key={k} value={k}>{SPORT_CONFIG[k].label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="o-prov" className="label">Province</label>
-          <select id="o-prov" className="field" value={province} onChange={(e) => setProvince(e.target.value)}>
-            <option value="">All of Rwanda</option>
-            {provinceNames.map((p) => <option key={p}>{p}</option>)}
-          </select>
-        </div>
+        <SelectField id="o-type" label="Type" placeholder="All types" value={type} onValueChange={(v) => setType(v as OrgType)} options={(Object.keys(ORG_TYPE_LABEL) as OrgType[]).map((t) => ({ value: t, label: ORG_TYPE_LABEL[t] }))} />
+        <SelectField id="o-sport" label="Sport" placeholder="All sports" value={sport} onValueChange={(v) => setSport(v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} />
+        <SelectField id="o-prov" label="Province" placeholder="All of Rwanda" value={province} onValueChange={setProvince} options={provinceNames.map((p) => ({ value: p, label: p }))} />
       </form>
 
       <p className="mt-4 text-sm font-medium text-mute" aria-live="polite">{rows.length} {rows.length === 1 ? 'organisation' : 'organisations'}</p>

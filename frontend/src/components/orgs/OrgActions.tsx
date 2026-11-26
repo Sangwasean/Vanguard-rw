@@ -8,6 +8,7 @@ import type { Org } from '@/lib/orgs';
 import { useSession } from '@/lib/session';
 import { useStoredState } from '@/lib/use-stored-state';
 import { buttonClass } from '@/lib/ui';
+import { SelectField } from '@/components/ui/SelectField';
 
 export function OrgActions({ org, kids }: { org: Pick<Org, 'slug' | 'name' | 'type' | 'followers'>; kids: ChildOption[] }) {
   const { user, ready } = useSession();
@@ -46,13 +47,7 @@ export function OrgActions({ org, kids }: { org: Pick<Org, 'slug' | 'name' | 'ty
             <p role="status" className="mt-2 rounded-lg bg-pitch-soft p-3 text-sm">Request sent for {sent}. {org.name} will review it and you will get a notification.</p>
           ) : (
             <form onSubmit={requestJoin} className="mt-2 space-y-3">
-              <div>
-                <label htmlFor="join-kid" className="label">Which athlete?</label>
-                <select id="join-kid" className="field" value={athleteId} onChange={(e) => setAthleteId(e.target.value)} required>
-                  <option value="">Select</option>
-                  {kids.map((k) => <option key={k.id} value={k.id}>{k.name}, age {k.age}</option>)}
-                </select>
-              </div>
+              <SelectField id="join-kid" label="Which athlete?" placeholder="Select an athlete" value={athleteId} onValueChange={setAthleteId} required options={kids.map((k) => ({ value: k.id, label: `${k.name}, age ${k.age}` }))} />
               <div>
                 <label htmlFor="join-msg" className="label">Message (optional)</label>
                 <textarea id="join-msg" rows={3} className="field py-2" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Experience, goals, training days that suit you" />

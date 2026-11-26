@@ -14,6 +14,8 @@ import { Chip } from '@/components/ui/Chip';
 import { LocationPicker } from '@/components/geo/LocationPicker';
 import { Field, ariaErr } from '@/components/wizard/Field';
 import { LocationMapPicker } from './LocationMapPicker';
+import { DatePicker, localDateString } from '@/components/ui/DatePicker';
+import { SelectField } from '@/components/ui/SelectField';
 
 export function EventForm() {
   const [f, setF] = useState<Form>(emptyEventForm);
@@ -24,7 +26,7 @@ export function EventForm() {
   const summaryRef = useRef<HTMLDivElement>(null);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateString();
 
   function onStartDate(v: string) {
     // Keep the end date in step for one-day events
@@ -104,18 +106,8 @@ export function EventForm() {
               <input id={fid('title')} className="field" maxLength={90} placeholder="Kigali U-17 open tryout" value={f.title} onChange={(e) => set('title', e.target.value)} {...ariaErr(fid('title'), errors.title)} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id={fid('type')} label="Event type" error={errors.type}>
-                <select id={fid('type')} className="field" value={f.type} onChange={(e) => set('type', e.target.value as EventType)} {...ariaErr(fid('type'), errors.type)}>
-                  <option value="">Select</option>
-                  {(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((k) => <option key={k} value={k}>{EVENT_TYPE_LABEL[k]}</option>)}
-                </select>
-              </Field>
-              <Field id={fid('sport')} label="Sport" error={errors.sport}>
-                <select id={fid('sport')} className="field" value={f.sport} onChange={(e) => set('sport', e.target.value as SportKey)} {...ariaErr(fid('sport'), errors.sport)}>
-                  <option value="">Select</option>
-                  {SPORT_KEYS.map((k) => <option key={k} value={k}>{SPORT_CONFIG[k].label}</option>)}
-                </select>
-              </Field>
+              <SelectField id={fid('type')} label="Event type" placeholder="Select event type" value={f.type} onValueChange={(v) => set('type', v as EventType)} options={(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((k) => ({ value: k, label: EVENT_TYPE_LABEL[k] }))} error={errors.type} />
+              <SelectField id={fid('sport')} label="Sport" placeholder="Select sport" value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
             </div>
             <Field id={fid('description')} label="Description" error={errors.description} hint={`${f.description.length}/600. What will happen, what to bring, who will be watching.`}>
               <textarea id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
@@ -129,19 +121,19 @@ export function EventForm() {
             <legend className="px-1 text-lg font-bold">When</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id={fid('startDate')} label="Starts on" error={errors.startDate}>
-                <input id={fid('startDate')} type="date" min={today} className="field" value={f.startDate} onChange={(e) => onStartDate(e.target.value)} {...ariaErr(fid('startDate'), errors.startDate)} />
+                <DatePicker id={fid('startDate')} label="Start date" min={today} value={f.startDate} onChange={onStartDate} {...ariaErr(fid('startDate'), errors.startDate)} />
               </Field>
               <Field id={fid('startTime')} label="Start time">
                 <input id={fid('startTime')} type="time" className="field" value={f.startTime} onChange={(e) => set('startTime', e.target.value)} />
               </Field>
               <Field id={fid('endDate')} label="Ends on" error={errors.endDate}>
-                <input id={fid('endDate')} type="date" min={f.startDate || today} className="field" value={f.endDate} onChange={(e) => set('endDate', e.target.value)} {...ariaErr(fid('endDate'), errors.endDate)} />
+                <DatePicker id={fid('endDate')} label="End date" min={f.startDate || today} value={f.endDate} onChange={(value) => set('endDate', value)} {...ariaErr(fid('endDate'), errors.endDate)} />
               </Field>
               <Field id={fid('endTime')} label="End time">
                 <input id={fid('endTime')} type="time" className="field" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} />
               </Field>
               <Field id={fid('deadline')} label="Registration closes (optional)" error={errors.deadline} className="sm:col-span-2">
-                <input id={fid('deadline')} type="date" max={f.startDate || undefined} className="field" value={f.deadline} onChange={(e) => set('deadline', e.target.value)} {...ariaErr(fid('deadline'), errors.deadline)} />
+                <DatePicker id={fid('deadline')} label="Registration deadline" max={f.startDate || undefined} value={f.deadline} onChange={(value) => set('deadline', value)} {...ariaErr(fid('deadline'), errors.deadline)} />
               </Field>
             </div>
           </fieldset>
@@ -161,19 +153,8 @@ export function EventForm() {
               <Field id={fid('feeRwf')} label="Fee (RWF)" error={errors.feeRwf} hint="Enter 0 for a free event. Mobile money payment comes in a later phase.">
                 <input id={fid('feeRwf')} type="number" inputMode="numeric" className="field" value={f.feeRwf} onChange={(e) => set('feeRwf', e.target.value)} {...ariaErr(fid('feeRwf'), errors.feeRwf)} />
               </Field>
-              <Field id={fid('gender')} label="Open to">
-                <select id={fid('gender')} className="field" value={f.gender} onChange={(e) => set('gender', e.target.value as Form['gender'])}>
-                  <option value="">Everyone</option>
-                  <option value="FEMALE">Girls and women only</option>
-                  <option value="MALE">Boys and men only</option>
-                </select>
-              </Field>
-              <Field id={fid('visibility')} label="Visibility">
-                <select id={fid('visibility')} className="field" value={f.visibility} onChange={(e) => set('visibility', e.target.value as Form['visibility'])}>
-                  <option value="PUBLIC">Public, listed on the map</option>
-                  <option value="INVITE_ONLY">Invite only, scouts send invites</option>
-                </select>
-              </Field>
+              <SelectField id={fid('gender')} label="Open to" placeholder="Everyone" value={f.gender} onValueChange={(v) => set('gender', v as Form['gender'])} options={[{ value: 'FEMALE', label: 'Female athletes only' }, { value: 'MALE', label: 'Male athletes only' }]} />
+              <SelectField id={fid('visibility')} label="Visibility" value={f.visibility} onValueChange={(v) => set('visibility', v as Form['visibility'])} options={[{ value: 'PUBLIC', label: 'Public, listed on the map' }, { value: 'INVITE_ONLY', label: 'Invite only, scouts send invites' }]} />
             </div>
           </fieldset>
 

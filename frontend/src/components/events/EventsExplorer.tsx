@@ -7,6 +7,7 @@ import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { EVENT_TYPE_LABEL } from '@/lib/events';
 import { cn } from '@/lib/utils';
 import { EventCard } from './EventCard';
+import { SelectField } from '@/components/ui/SelectField';
 
 const EventsMap = dynamic(() => import('./EventsMap'), {
   ssr: false,
@@ -29,20 +30,8 @@ export function EventsExplorer({ events }: { events: EventItem[] }) {
       <p className="mt-1 text-sm text-mute">Find tryouts, camps, tournaments and workshops across Rwanda.</p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-        <div>
-          <label htmlFor="ev-sport" className="label">Sport</label>
-          <select id="ev-sport" className="field" value={sport} onChange={(e) => setSport(e.target.value as SportKey | '')}>
-            <option value="">All sports</option>
-            {SPORT_KEYS.map((k) => <option key={k} value={k}>{SPORT_CONFIG[k].label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="ev-type" className="label">Event type</label>
-          <select id="ev-type" className="field" value={type} onChange={(e) => setType(e.target.value as EventType | '')}>
-            <option value="">All types</option>
-            {(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((k) => <option key={k} value={k}>{EVENT_TYPE_LABEL[k]}</option>)}
-          </select>
-        </div>
+        <SelectField id="ev-sport" label="Sport" placeholder="All sports" value={sport} onValueChange={(v) => setSport(v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} />
+        <SelectField id="ev-type" label="Event type" placeholder="All types" value={type} onValueChange={(v) => setType(v as EventType)} options={(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((k) => ({ value: k, label: EVENT_TYPE_LABEL[k] }))} />
         <div className="flex items-end lg:hidden" role="group" aria-label="Show as">
           {(['list', 'map'] as const).map((v) => (
             <button

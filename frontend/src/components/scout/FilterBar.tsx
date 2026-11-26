@@ -6,6 +6,7 @@ import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import type { SportKey } from '@/lib/types';
 import { LocationPicker } from '@/components/geo/LocationPicker';
 import { cn } from '@/lib/utils';
+import { SelectField } from '@/components/ui/SelectField';
 
 const num = (v: string): number | '' => (v === '' ? '' : Number(v));
 
@@ -20,18 +21,7 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
         <input id="f-query" className="field" type="search" placeholder="Search by name" value={filters.query} onChange={(e) => set('query', e.target.value)} />
       </div>
 
-      <div>
-        <label htmlFor="f-sport" className="label">Sport</label>
-        <select
-          id="f-sport"
-          className="field"
-          value={filters.sport}
-          onChange={(e) => onChange({ ...filters, sport: e.target.value as SportKey | '', positions: [] })}
-        >
-          <option value="">All sports</option>
-          {SPORT_KEYS.map((k) => <option key={k} value={k}>{SPORT_CONFIG[k].label}</option>)}
-        </select>
-      </div>
+      <SelectField id="f-sport" label="Sport" placeholder="All sports" value={filters.sport} onValueChange={(sport) => onChange({ ...filters, sport: sport as SportKey, positions: [] })} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} />
 
       {positions.length > 0 && (
         <fieldset>

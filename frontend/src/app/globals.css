@@ -6,7 +6,7 @@
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
   body { @apply bg-chalk font-sans text-ink antialiased; }
   h1, h2, h3 { @apply font-display tracking-tight; }
-  :focus-visible { outline: 3px solid theme('colors.lake'); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid theme('colors.pitch.DEFAULT'); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -17,6 +17,10 @@
   .container-page { @apply mx-auto w-full max-w-6xl px-4 md:px-6; }
   .field {
     @apply min-h-[44px] w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-mute;
+  }
+  .field:focus,
+  .field:focus-visible {
+    @apply border-pitch outline-none ring-2 ring-pitch/25 ring-offset-1;
   }
   .field:disabled { @apply bg-chalk text-mute; }
   .label { @apply mb-1 block text-sm font-medium text-ink; }

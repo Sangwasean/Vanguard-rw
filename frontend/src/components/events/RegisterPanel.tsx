@@ -5,6 +5,7 @@ import type { ChildOption, EventItem } from '@/lib/types';
 import { isEligible, makePassToken, spotsLeft } from '@/lib/events';
 import { buttonClass } from '@/lib/ui';
 import { QrPass } from './QrPass';
+import { SelectField } from '@/components/ui/SelectField';
 
 export function RegisterPanel({ event, kids }: { event: EventItem; kids: ChildOption[] }) {
   const firstEligible = kids.find((k) => isEligible(event, k.age));
@@ -33,20 +34,10 @@ export function RegisterPanel({ event, kids }: { event: EventItem; kids: ChildOp
       }}
     >
       <h2 className="text-lg font-bold">Register an athlete</h2>
-      <div>
-        <label htmlFor="reg-athlete" className="label">Athlete</label>
-        <select id="reg-athlete" className="field" value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>
-          <option value="">Choose athlete</option>
-          {kids.map((k) => {
-            const ok = isEligible(event, k.age);
-            return (
-              <option key={k.id} value={k.id} disabled={!ok}>
-                {k.name}, age {k.age}{ok ? '' : ` (event is for ages ${event.minAge} to ${event.maxAge})`}
-              </option>
-            );
-          })}
-        </select>
-      </div>
+      <SelectField id="reg-athlete" label="Athlete" placeholder="Choose athlete" value={athleteId} onValueChange={setAthleteId} options={kids.map((k) => {
+        const ok = isEligible(event, k.age);
+        return { value: k.id, disabled: !ok, label: `${k.name}, age ${k.age}${ok ? '' : ` (event is for ages ${event.minAge} to ${event.maxAge})`}` };
+      })} />
       <button type="submit" disabled={!selected} className={buttonClass(full ? 'outline' : 'primary', 'lg', 'w-full')}>
         {full ? 'Join waitlist' : event.feeRwf > 0 ? `Register and pay ${new Intl.NumberFormat('en-US').format(event.feeRwf)} RWF` : 'Register for free'}
       </button>

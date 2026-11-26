@@ -1,6 +1,7 @@
 'use client';
 
 import type { ChildOption } from '@/lib/types';
+import Link from 'next/link';
 import { useSession } from '@/lib/session';
 import { PreferencesPanel } from '@/components/notifications/PreferencesPanel';
 import { AccountSection } from './AccountSection';
@@ -9,9 +10,19 @@ import { SafetySection } from './SafetySection';
 import { DataSection } from './DataSection';
 
 export function SettingsView({ kids }: { kids: ChildOption[] }) {
-  const { user, ready } = useSession();
+  const { user, ready, authenticated } = useSession();
 
   if (!ready) return <div aria-busy="true" className="space-y-3"><div className="h-9 w-48 animate-pulse rounded bg-line" /><div className="h-40 animate-pulse rounded-xl bg-line" /></div>;
+
+  if (authenticated) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold text-pitch-dark hover:underline">Back to dashboard</Link>
+        <h1 className="mb-6 mt-3 text-4xl font-extrabold">Settings</h1>
+        <AccountSection />
+      </div>
+    );
+  }
 
   const links = [
     ['account', 'Account'],
