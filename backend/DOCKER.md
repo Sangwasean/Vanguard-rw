@@ -1,6 +1,7 @@
 # Running the API with Docker
 
 You only need **Docker** and **Git**. No PHP, Composer or SQLite required.
+The Compose stack includes PostgreSQL 18; the API connects to it over the private Docker network and the database is persisted in a named volume.
 
 ## First time
 ```bash
@@ -13,11 +14,15 @@ Wait for `API starting on http://localhost:8000`.
 
 - API base URL: `http://localhost:8000/api/v1`
 - Health check: `http://localhost:8000/api/v1/health`
-- Seeded user: `test@example.com` / `password` (already verified)
+- OpenAPI UI: `http://localhost:8000/docs/api`
+- OpenAPI JSON: `http://localhost:8000/docs/api.json`
+- Scramble restricts the docs UI to the `local` environment by default.
+- PostgreSQL is available to local database tools at `localhost:5432` (database/user `vanguard`; the default password is for local development only).
+- The database starts empty. Register through `POST /api/v1/auth/register`; verification mail is written to the Laravel log (`docker compose logs app`).
 
 ## After pulling new code
 ```bash
 git pull
 docker compose up --build
 ```
-Every start **wipes the database**, re-runs all migrations and re-seeds it.
+The PostgreSQL database is stored in the `postgres_data` Docker volume. Container restarts apply pending migrations and preserve existing data. The former `sqlite_data` volume is left untouched; it is not copied into PostgreSQL automatically.

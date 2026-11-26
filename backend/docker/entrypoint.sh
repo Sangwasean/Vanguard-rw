@@ -8,15 +8,19 @@ if [ -z "${APP_KEY:-}" ]; then
     echo "[entrypoint] APP_KEY was empty, generated a temporary one."
 fi
 
-# 2. Create the SQLite file (it is gitignored, so it never exists on a fresh clone)
-DB_FILE="${DB_DATABASE:-/data/database.sqlite}"
-mkdir -p "$(dirname "$DB_FILE")"
-touch "$DB_FILE"
-echo "[entrypoint] SQLite database: $DB_FILE"
+# 2. Create a SQLite file only when SQLite is configured.
+if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
+    DB_FILE="${DB_DATABASE:-/data/database.sqlite}"
+    mkdir -p "$(dirname "$DB_FILE")"
+    touch "$DB_FILE"
+    echo "[entrypoint] SQLite database: $DB_FILE"
+else
+    echo "[entrypoint] Database connection: ${DB_CONNECTION}"
+fi
 
-# 3. Wipe everything, re-run all migrations, seed
-echo "[entrypoint] Running migrate:fresh --seed ..."
-php artisan migrate:fresh --seed --force
+# 3. Apply pending migrations without deleting existing application data
+echo "[entrypoint] Applying database migrations ..."
+php artisan migrate --force
 
 # 4. Start the API (--no-reload so Docker env vars reach the server)
 echo "[entrypoint] API starting on http://localhost:8000"
