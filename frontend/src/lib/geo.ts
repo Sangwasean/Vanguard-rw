@@ -1,48 +1,12 @@
-/**
- * Rwanda administrative hierarchy: 5 provinces (incl. City of Kigali) and 30 districts.
- * Sectors below are a starter sample. In production, load the full list (416 sectors, ~2,148 cells)
- * from GET /api/v1/geo/* which is backed by the seeded Province/District/Sector/Cell tables.
- */
-export interface DistrictGeo { name: string; sectors: string[] }
+import rwandaLocations from './rwanda-locations.json';
+
+export interface CellGeo { name: string; villages: string[] }
+export interface SectorGeo { name: string; cells: CellGeo[] }
+export interface DistrictGeo { name: string; sectors: SectorGeo[] }
 export interface ProvinceGeo { name: string; districts: DistrictGeo[] }
 
-const d = (name: string, sectors: string[] = []): DistrictGeo => ({ name, sectors });
-
-export const GEO: ProvinceGeo[] = [
-  {
-    name: 'City of Kigali',
-    districts: [
-      d('Gasabo', ['Bumbogo', 'Gatsata', 'Gisozi', 'Jabana', 'Jali', 'Kacyiru', 'Kimihurura', 'Kimironko', 'Kinyinya', 'Ndera', 'Nduba', 'Remera', 'Rusororo', 'Rutunga']),
-      d('Kicukiro', ['Gahanga', 'Gatenga', 'Gikondo', 'Kagarama', 'Kanombe', 'Kicukiro', 'Kigarama', 'Masaka', 'Niboye', 'Nyarugunga']),
-      d('Nyarugenge', ['Gitega', 'Kanyinya', 'Kigali', 'Kimisagara', 'Mageragere', 'Muhima', 'Nyakabanda', 'Nyamirambo', 'Nyarugenge', 'Rwezamenyo']),
-    ],
-  },
-  {
-    name: 'Northern Province',
-    districts: [d('Burera'), d('Gakenke'), d('Gicumbi'), d('Musanze', ['Cyuve', 'Gataraga', 'Kimonyi', 'Muhoza', 'Nyange']), d('Rulindo')],
-  },
-  {
-    name: 'Southern Province',
-    districts: [
-      d('Gisagara'),
-      d('Huye', ['Gishamvu', 'Karama', 'Kigoma', 'Kinazi', 'Maraba', 'Mbazi', 'Mukura', 'Ngoma', 'Ruhashya', 'Rusatira', 'Rwaniro', 'Simbi', 'Tumba']),
-      d('Kamonyi'), d('Muhanga'), d('Nyamagabe'), d('Nyanza'), d('Nyaruguru'), d('Ruhango'),
-    ],
-  },
-  {
-    name: 'Eastern Province',
-    districts: [d('Bugesera'), d('Gatsibo'), d('Kayonza'), d('Kirehe'), d('Ngoma'), d('Nyagatare'), d('Rwamagana')],
-  },
-  {
-    name: 'Western Province',
-    districts: [
-      d('Karongi'), d('Ngororero'), d('Nyabihu'), d('Nyamasheke'),
-      d('Rubavu', ['Gisenyi', 'Nyamyumba', 'Rubavu']),
-      d('Rusizi', ['Kamembe', 'Gihundwe', 'Nkanka']),
-      d('Rutsiro'),
-    ],
-  },
-];
+// Rwanda's province, district, sector, cell, and village hierarchy. Kept in sync with backend/resources/data/rwanda-locations.json.
+export const GEO: ProvinceGeo[] = rwandaLocations as ProvinceGeo[];
 
 export const provinceNames = GEO.map((p) => p.name);
 
@@ -50,6 +14,22 @@ export function districtsOf(province: string): DistrictGeo[] {
   return GEO.find((p) => p.name === province)?.districts ?? [];
 }
 
-export function sectorsOf(province: string, district: string): string[] {
+function sectorObjsOf(province: string, district: string): SectorGeo[] {
   return districtsOf(province).find((x) => x.name === district)?.sectors ?? [];
+}
+
+export function sectorsOf(province: string, district: string): string[] {
+  return sectorObjsOf(province, district).map((s) => s.name);
+}
+
+function cellObjsOf(province: string, district: string, sector: string): CellGeo[] {
+  return sectorObjsOf(province, district).find((s) => s.name === sector)?.cells ?? [];
+}
+
+export function cellsOf(province: string, district: string, sector: string): string[] {
+  return cellObjsOf(province, district, sector).map((c) => c.name);
+}
+
+export function villagesOf(province: string, district: string, sector: string, cell: string): string[] {
+  return cellObjsOf(province, district, sector).find((c) => c.name === cell)?.villages ?? [];
 }

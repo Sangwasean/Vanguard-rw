@@ -26,7 +26,7 @@ Requires Node 18.17+ (Node 20 LTS recommended). The first run needs internet for
 | `/me/passes` | QR pass wallet (cached for offline use) |
 | `/feed` | Social feed with composer, likes, comments |
 | `/inbox` | Chat with guardian visibility banner and trial request template |
-| `/login`, `/register`, `/verify-email` | Email/password sign-in and registration with email OTP verification |
+| `/login`, `/register`, `/verify-email` | Email/password sign-in and registration with one-time email verification links |
 | `/forgot-password`, `/reset-password` | Email-based password recovery |
 | `/admin/verifications` | ID/age verification queue with date-of-birth mismatch warning |
 
