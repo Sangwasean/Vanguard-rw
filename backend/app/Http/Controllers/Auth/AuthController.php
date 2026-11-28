@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\Role;
 use App\Exceptions\EmailNotVerifiedException;
 use App\Exceptions\InvalidCredentialsException;
 use App\Exceptions\PasswordResetException;
@@ -13,6 +14,7 @@ use App\Http\Requests\Auth\RegisterNewUserRequest;
 use App\Http\Requests\Auth\ResendEmailVerificationRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\VerifyEmailTokenRequest;
+use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Notifications\Auth\VerifyEmailNotification;
 use App\Services\Auth\AuthService;
@@ -43,7 +45,12 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function completeOnboarding(Request $request): JsonResponse
+    public function me(Request $request): UserResource
+    {
+        return new UserResource($request->user());
+    }
+
+    public function completeOnboarding(Request $request): UserResource
     {
         $validated = $request->validate([
             'goal' => ['required', 'in:my_profile,manage_athlete,discover,organize'],
@@ -51,11 +58,12 @@ class AuthController extends Controller
 
         $user = $request->user();
         $user->onboarding_goal = $validated['goal'];
+        $user->assignSelfSelectedRole(Role::fromOnboardingGoal($validated['goal']));
         $user->is_onboarded = true;
         $user->onboarding_step = null;
         $user->save();
 
-        return response()->json($user);
+        return new UserResource($user);
     }
 
     public function verifyEmail(VerifyEmailTokenRequest $request): JsonResponse

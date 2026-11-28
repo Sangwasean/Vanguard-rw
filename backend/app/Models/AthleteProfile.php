@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Models;
+
+use App\Services\Athletes\AthleteVerificationService;
+use Database\Factories\AthleteProfileFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+#[Fillable([
+    'first_name',
+    'last_name',
+    'date_of_birth',
+    'gender',
+    'province',
+    'district',
+    'sector',
+    'cell',
+    'village',
+    'bio',
+    'guardian_relationship',
+])]
+class AthleteProfile extends Model
+{
+    /** @use HasFactory<AthleteProfileFactory> */
+    use HasFactory;
+
+    public const TIMEZONE = 'Africa/Kigali';
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'date_of_birth' => 'date',
+            'verified_at' => 'datetime',
+            'published_at' => 'datetime',
+        ];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    /**
+     * Stored ID documents are files, not rows, so remove them before the cascade deletes their records.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (AthleteProfile $profile): void {
+            app(AthleteVerificationService::class)->purgeDocuments($profile);
+        });
+    }
+
+    /** @return HasMany<AthleteVerification, $this> */
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(AthleteVerification::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /** @return HasMany<AthleteSport, $this> */
+    public function sports(): HasMany
+    {
+        return $this->hasMany(AthleteSport::class)->orderByDesc('is_primary')->orderBy('id');
+    }
+
+    /** @return HasMany<AthleteMilestone, $this> */
+    public function milestones(): HasMany
+    {
+        return $this->hasMany(AthleteMilestone::class)->orderByDesc('achieved_on');
+    }
+
+    /**
+     * @param  Builder<AthleteProfile>  $query
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->whereNotNull('published_at');
+    }
+
+    public function age(): int
+    {
+        return (int) $this->date_of_birth->diffInYears(Carbon::today(self::TIMEZONE));
+    }
+
+    public function isMinor(): bool
+    {
+        return $this->age() < 18;
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->published_at !== null;
+    }
+
+    public function isVerified(): bool
+    {
+        return $this->verified_at !== null;
+    }
+}

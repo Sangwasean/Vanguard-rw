@@ -1,8 +1,9 @@
 <?php
 
 use App\Http\Controllers\AthleteDraftController;
+use App\Http\Controllers\AthleteProfileController;
 use App\Http\Controllers\Auth\AuthController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\DiscoverAthletesController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -18,9 +19,25 @@ Route::prefix('v1')->group(function () {
         ->middleware('auth:sanctum');
 
     Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/me', [AuthController::class, 'me']);
+
         Route::get('/athlete-draft', [AthleteDraftController::class, 'show']);
         Route::put('/athlete-draft', [AthleteDraftController::class, 'update']);
+
+        Route::get('/me/athletes', [AthleteProfileController::class, 'mine']);
+        Route::post('/athletes', [AthleteProfileController::class, 'store']);
+        Route::get('/athletes/{athlete}', [AthleteProfileController::class, 'show']);
+        Route::put('/athletes/{athlete}', [AthleteProfileController::class, 'update']);
+        Route::delete('/athletes/{athlete}', [AthleteProfileController::class, 'destroy']);
+
+        Route::get('/discover/athletes', DiscoverAthletesController::class)
+            ->middleware(['role:SCOUT,ORG_ADMIN,SUPER_ADMIN', 'throttle:discover']);
     });
+
+    // Feature route files
+    foreach (['scouts', 'events', 'messaging', 'organizations', 'verifications', 'admin', 'public', 'account'] as $featureRoutes) {
+        require __DIR__."/api/{$featureRoutes}.php";
+    }
 
     // Auth endpoints
     Route::prefix('auth')->group(function () {
@@ -52,7 +69,3 @@ Route::prefix('v1')->group(function () {
     });
 
 });
-
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');

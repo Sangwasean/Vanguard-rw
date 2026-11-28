@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Enums;
+
+/**
+ * What a notification is about. Values match the NotifKind union in frontend/src/lib/notifications.ts.
+ */
+enum NotificationKind: string
+{
+    case ContactRequest = 'CONTACT_REQUEST';
+    case RequestApproved = 'REQUEST_APPROVED';
+    case RequestDenied = 'REQUEST_DENIED';
+    case TrialInvite = 'TRIAL_INVITE';
+    case TrialResponse = 'TRIAL_RESPONSE';
+    case RosterInvite = 'ROSTER_INVITE';
+    case RosterRequest = 'ROSTER_REQUEST';
+    case RosterConfirm = 'ROSTER_CONFIRM';
+    case RosterDeclined = 'ROSTER_DECLINED';
+    case RegistrationConfirmed = 'REGISTRATION_CONFIRMED';
+    case RegistrationNew = 'REGISTRATION_NEW';
+    case EventFull = 'EVENT_FULL';
+    case NewMessage = 'NEW_MESSAGE';
+    case VerificationApproved = 'VERIFICATION_APPROVED';
+    case VerificationRejected = 'VERIFICATION_REJECTED';
+    case ScoutApproved = 'SCOUT_APPROVED';
+    case ScoutRejected = 'SCOUT_REJECTED';
+    case IdQueue = 'ID_QUEUE';
+    case ScoutApproval = 'SCOUT_APPROVAL';
+
+    public function category(): NotificationCategory
+    {
+        return match ($this) {
+            self::ContactRequest, self::RequestApproved, self::RequestDenied, self::TrialInvite, self::TrialResponse,
+            self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined => NotificationCategory::Requests,
+            self::RegistrationConfirmed, self::RegistrationNew, self::EventFull => NotificationCategory::Events,
+            self::NewMessage => NotificationCategory::Messages,
+            self::VerificationApproved, self::VerificationRejected, self::ScoutApproved, self::ScoutRejected,
+            self::IdQueue, self::ScoutApproval => NotificationCategory::Account,
+        };
+    }
+}

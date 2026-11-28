@@ -9,7 +9,7 @@ use Illuminate\Validation\Validator;
 
 class SaveAthleteDraftRequest extends FormRequest
 {
-    private const POSITIONS = [
+    public const POSITIONS = [
         'SOCCER' => ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'],
         'BASKETBALL' => ['PG', 'SG', 'SF', 'PF', 'C'],
         'VOLLEYBALL' => ['SETTER', 'OUTSIDE', 'MIDDLE', 'OPPOSITE', 'LIBERO'],

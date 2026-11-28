@@ -24,7 +24,7 @@ it('makes the old token unusable and the new password work', function () {
     $this->withToken($this->token)->putJson('/api/v1/auth/change-password', $this->valid)->assertOk();
 
     $this->app['auth']->forgetGuards();
-    $this->withToken($this->token)->getJson('/api/user')->assertUnauthorized();
+    $this->withToken($this->token)->getJson('/api/v1/me')->assertUnauthorized();
 
     $this->postJson('/api/v1/auth/login', [
         'email' => $this->user->email,
