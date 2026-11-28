@@ -94,7 +94,7 @@ export function OrgDetailsForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={id('name')} className="label">Name</label>
-          <input id={id('name')} className="field" maxLength={120} value={details.name} onChange={(e) => set('name', e.target.value)} />
+          <input placeholder="e.g. Remera Football Academy" id={id('name')} className="field" maxLength={120} value={details.name} onChange={(e) => set('name', e.target.value)} />
           {error('name')}
         </div>
         <SelectField
@@ -140,7 +140,7 @@ export function OrgDetailsForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={id('founded')} className="label">Founded (optional)</label>
-          <input
+          <input placeholder="e.g. 2014"
             id={id('founded')}
             className="field"
             type="number"
@@ -160,24 +160,24 @@ export function OrgDetailsForm({
 
       <div>
         <label htmlFor={id('description')} className="label">About (optional)</label>
-        <textarea id={id('description')} className="field min-h-24 py-2" maxLength={1000} value={details.description} onChange={(e) => set('description', e.target.value)} />
+        <textarea placeholder="What the club offers, who it is for, and its achievements." id={id('description')} className="field min-h-24 py-2" maxLength={1000} value={details.description} onChange={(e) => set('description', e.target.value)} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={id('schedule')} className="label">Training schedule (optional)</label>
-          <input id={id('schedule')} className="field" maxLength={120} value={details.schedule} onChange={(e) => set('schedule', e.target.value)} />
+          <input placeholder="e.g. Mon, Wed, Fri 15:30 to 17:30" id={id('schedule')} className="field" maxLength={120} value={details.schedule} onChange={(e) => set('schedule', e.target.value)} />
         </div>
         <div>
           <label htmlFor={id('facilities')} className="label">Facilities (optional)</label>
-          <input id={id('facilities')} className="field" maxLength={160} value={details.facilities} onChange={(e) => set('facilities', e.target.value)} />
+          <input placeholder="e.g. Full-size grass pitch, gym" id={id('facilities')} className="field" maxLength={160} value={details.facilities} onChange={(e) => set('facilities', e.target.value)} />
         </div>
       </div>
 
       {withAdminEmail && (
         <div>
           <label htmlFor={id('admin')} className="label">Administrator’s email</label>
-          <input id={id('admin')} className="field" type="email" autoComplete="off" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
+          <input placeholder="admin@club.rw" id={id('admin')} className="field" type="email" autoComplete="off" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
           <p className="mt-1 text-xs text-mute">They must already have a Vanguard account. Their account becomes a club admin account.</p>
           {error('adminEmail')}
         </div>

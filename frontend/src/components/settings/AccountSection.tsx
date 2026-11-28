@@ -67,14 +67,14 @@ export function AccountSection() {
         <p className="mt-1 text-sm text-mute">Changing your password signs you out on all devices.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field id="current-password" label="Current password">
-            <PasswordField id="current-password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
+            <PasswordField placeholder="Your current password" id="current-password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
           </Field>
           <Field id="new-password" label="New password">
-            <PasswordField id="new-password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+            <PasswordField placeholder="Create a new password" id="new-password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
             <p className="mt-1 text-xs text-mute">At least 6 characters, uppercase and lowercase letters, a number, and a symbol.</p>
           </Field>
           <Field id="confirm-new-password" label="Confirm new password">
-            <PasswordField id="confirm-new-password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+            <PasswordField placeholder="Type the new password again" id="confirm-new-password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
           </Field>
         </div>
         {passwordError && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-danger">{passwordError}</p>}

@@ -9,7 +9,7 @@ import { AppShell } from './AppShell';
 const PUBLIC_PAGES = ['/', '/contact'];
 
 /** Full-screen flows that draw their own frame (sign-in, onboarding, the profile wizard, offline). */
-const STANDALONE_PREFIXES = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/onboarding', '/athletes/new', '/offline'];
+const STANDALONE_PREFIXES = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/onboarding', '/offline'];
 
 export function HomeChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

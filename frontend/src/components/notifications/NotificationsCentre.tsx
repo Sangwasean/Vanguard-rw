@@ -18,6 +18,7 @@ const ICONS: Record<NotifKind, LucideIcon> = {
   NEW_MESSAGE: MessageCircle,
   VERIFICATION_APPROVED: BadgeCheck, VERIFICATION_REJECTED: ShieldAlert, SCOUT_APPROVED: BadgeCheck, SCOUT_REJECTED: ShieldAlert,
   ID_QUEUE: ShieldCheck, SCOUT_APPROVAL: AlertTriangle,
+  ATHLETE_CLAIM: ShieldCheck,
 };
 
 function Item({ n, now }: { n: Notification; now: number }) {

@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
       <form className="mt-8 space-y-5" onSubmit={submit}>
         <div>
           <label htmlFor="email" className="label">Email</label>
-          <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <input placeholder="you@example.com" id="email" className="field" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
         </div>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{error}</p>}
         {sent && <p role="status" className="rounded-lg bg-pitch-soft p-3 text-sm">If an account exists for this email address, a password reset link will arrive shortly.</p>}

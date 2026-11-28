@@ -3,18 +3,30 @@ import { SPORT_CONFIG } from './sports';
 import { SPORT_FIELDS } from './sport-fields';
 import { cellsOf, districtsOf, sectorsOf, villagesOf } from './geo';
 
-export const ATHLETE_STEPS = [
-  'Athlete details',
-  'Sports',
-  'Sport details',
-  'Milestones',
-  'Consent',
-  'Review',
-] as const;
+/** Every step the athlete form can show. Families see a short subset; registrars see them all. */
+export type StepKey = 'basics' | 'sports' | 'details' | 'milestones' | 'consent' | 'review';
+
+export const STEP_LABEL: Record<StepKey, string> = {
+  basics: 'Athlete details',
+  sports: 'Sports',
+  details: 'Sport details',
+  milestones: 'Milestones',
+  consent: 'Consent',
+  review: 'Review',
+};
+
+/**
+ * Families and adult athletes enter only the basics. Positions, sport details and milestones come from a club
+ * registrar, so the details scouts rely on are checked by the club rather than self-reported.
+ */
+export const FAMILY_STEP_KEYS: readonly StepKey[] = ['basics', 'sports', 'consent', 'review'];
+export const REGISTRAR_STEP_KEYS: readonly StepKey[] = ['basics', 'sports', 'details', 'milestones', 'consent', 'review'];
+
+export const ATHLETE_STEPS = FAMILY_STEP_KEYS.map((key) => STEP_LABEL[key]);
 
 export const STEPS = ATHLETE_STEPS;
 export const LAST_STEP = STEPS.length - 1;
-export const ONBOARDING_ATHLETE_STEPS = ['Your goal', ...ATHLETE_STEPS] as const;
+export const ONBOARDING_ATHLETE_STEPS = ['Your goal', ...ATHLETE_STEPS];
 export const ONBOARDING_QUICK_STEPS = ['Your goal', 'Review & launch'] as const;
 
 export const MIN_AGE = 8;
@@ -61,6 +73,13 @@ export interface StepProps {
   d: Draft;
   errors: Errors;
   update: (patch: Partial<Draft>) => void;
+}
+
+export interface ValidateOptions {
+  /** Registrars must give positions, sides and styles; families may leave them for the club to enter. */
+  registrar?: boolean;
+  /** Athlete accounts are for adults managing their own profile, so they never name a guardian. */
+  isAthlete?: boolean;
 }
 
 export const emptyDraft: Draft = {
@@ -120,16 +139,18 @@ export function profileStyle(sport: SportKey) {
   return SPORT_FIELDS[sport].fields.find((field) => field.key === key);
 }
 
-export function validateStep(step: number, draft: Draft): Errors {
+export function validateStep(step: StepKey, draft: Draft, options: ValidateOptions = {}): Errors {
   const errors: Errors = {};
   const age = ageFromDob(draft.dob);
 
-  if (step === 0) {
+  if (step === 'basics') {
     if (!draft.firstName.trim()) errors.firstName = 'Enter a first name.';
     if (!draft.lastName.trim()) errors.lastName = 'Enter a last name.';
     if (age === null) errors.dob = 'Enter a valid date of birth.';
     else if (age < MIN_AGE || age > MAX_AGE) {
       errors.dob = `Enter a date of birth for an athlete aged ${MIN_AGE} to ${MAX_AGE}.`;
+    } else if (options.isAthlete && age < 18) {
+      errors.dob = 'Athlete accounts are for athletes aged 18 or over. Ask a parent or guardian to create the profile.';
     }
     if (!draft.gender) errors.gender = 'Choose a competition category.';
     if (!draft.province) {
@@ -151,14 +172,14 @@ export function validateStep(step: number, draft: Draft): Errors {
     }
   }
 
-  if (step === 1) {
+  if (step === 'sports') {
     if (!draft.sports.length) errors.sports = 'Choose at least one sport.';
     else if (!draft.primary || !draft.sports.includes(draft.primary)) {
       errors.primary = 'Choose the athlete’s main sport.';
     }
   }
 
-  if (step === 2) {
+  if (step === 'details') {
     for (const sport of draft.sports) {
       const details = draft.details[sport] ?? emptySportDraft();
       const config = SPORT_CONFIG[sport];
@@ -180,8 +201,8 @@ export function validateStep(step: number, draft: Draft): Errors {
     }
   }
 
-  if (step === 4) {
-    if (age !== null && age < 18 && !draft.guardianRelationship) {
+  if (step === 'consent') {
+    if (!options.registrar && !options.isAthlete && age !== null && age < 18 && !draft.guardianRelationship) {
       errors.guardianRelationship = 'Choose your relationship to the athlete.';
     }
     if (!draft.consent) errors.consent = 'Confirm before saving the draft.';
@@ -211,13 +232,18 @@ export interface AthleteDraftPayload {
     yearsPlaying?: number | null;
     style?: string | null;
   }[];
-  milestones: MilestoneDraft[];
+  milestones?: MilestoneDraft[];
   guardianRelationship?: Relationship | null;
   consent: boolean;
 }
 
-export function toPayload(draft: Draft): AthleteDraftPayload {
+/**
+ * The API payload for the draft. Family submissions leave out sport details and milestones (a registrar enters those);
+ * registrar submissions include everything except the guardian relationship, which the family adds on confirmation.
+ */
+export function toPayload(draft: Draft, options: { registrar?: boolean } = {}): AthleteDraftPayload {
   const age = ageFromDob(draft.dob);
+  const full = options.registrar === true;
   return {
     firstName: draft.firstName.trim(),
     lastName: draft.lastName.trim(),
@@ -236,15 +262,15 @@ export function toPayload(draft: Draft): AthleteDraftPayload {
       return {
         sport,
         isPrimary: sport === draft.primary,
-        position: details.position || undefined,
-        dominantSide: details.dominantSide || undefined,
-        yearsPlaying: details.yearsPlaying === '' ? undefined : Number(details.yearsPlaying),
-        style: details.style || undefined,
+        position: full ? details.position || undefined : undefined,
+        dominantSide: full ? details.dominantSide || undefined : undefined,
+        yearsPlaying: full && details.yearsPlaying !== '' ? Number(details.yearsPlaying) : undefined,
+        style: full ? details.style || undefined : undefined,
       };
     }),
-    milestones: draft.milestones,
+    milestones: full ? draft.milestones : undefined,
     guardianRelationship:
-      age !== null && age < 18 ? draft.guardianRelationship || undefined : undefined,
+      !full && age !== null && age < 18 ? draft.guardianRelationship || undefined : undefined,
     consent: draft.consent,
   };
 }
@@ -274,7 +300,7 @@ export function fromPayload(profile: AthleteDraftPayload): Draft {
         },
       ]),
     ),
-    milestones: profile.milestones,
+    milestones: profile.milestones ?? [],
     guardianRelationship: profile.guardianRelationship ?? '',
     consent: profile.consent,
   };

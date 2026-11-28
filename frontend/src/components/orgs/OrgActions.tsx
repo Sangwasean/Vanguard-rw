@@ -26,7 +26,7 @@ export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 
   const [sent, setSent] = useState('');
   const [error, setError] = useState('');
 
-  const canJoin = role === 'GUARDIAN' && org.type !== 'FEDERATION';
+  const canJoin = (role === 'GUARDIAN' || role === 'ATHLETE') && org.type !== 'FEDERATION';
 
   useEffect(() => {
     if (!accessToken) return;
@@ -117,7 +117,7 @@ export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 
             <p role="status" className="mt-2 text-sm text-mute">Loading your athletes…</p>
           ) : athletes.length === 0 ? (
             <p className="mt-2 text-sm text-mute">
-              Publish an athlete profile first. <Link href="/athletes/new" className="font-semibold text-lake underline">Create a profile</Link>
+              Publish an athlete profile first. <Link href="/dashboard?add=athlete" className="font-semibold text-lake underline">Create a profile</Link>
             </p>
           ) : (
             <form onSubmit={(e) => void sendJoinRequest(e)} className="mt-2 space-y-3">

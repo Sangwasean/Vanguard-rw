@@ -6,6 +6,8 @@ import { SPORT_CONFIG, positionLabel, topStats } from '@/lib/sports';
 import { Avatar } from '@/components/ui/Avatar';
 import { Chip } from '@/components/ui/Chip';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { RankBadge } from '@/components/rankings/RankBadge';
+import type { RankSummary } from '@/lib/api-rankings';
 
 export function AthleteCard({
   athlete, sport, shortlisted, onToggleShortlist,
@@ -16,6 +18,7 @@ export function AthleteCard({
   onToggleShortlist: (id: string) => void;
 }) {
   const name = fullName(athlete);
+  const bestRank = (athlete as { bestRank?: RankSummary | null }).bestRank ?? null;
   const stats = topStats(athlete, sport || undefined);
   const clipCount = athlete.clips.filter((c) => !sport || c.sport === sport).length;
 
@@ -44,6 +47,7 @@ export function AthleteCard({
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
+        {bestRank && <RankBadge rank={bestRank} />}
         {athlete.verified && <VerifiedBadge compact />}
         {athlete.sports
           .filter((s) => !sport || s.sport === sport)

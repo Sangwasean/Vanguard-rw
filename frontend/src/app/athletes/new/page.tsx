@@ -1,8 +1,6 @@
-import type { Metadata } from 'next';
-import { ProfileWizard } from '@/components/wizard/ProfileWizard';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Create an athlete profile' };
-
+/** Adding an athlete now happens in a modal on the dashboard; old links and bookmarks land there. */
 export default function NewAthletePage() {
-  return <ProfileWizard />;
+  redirect('/dashboard?add=athlete');
 }

@@ -179,7 +179,7 @@ function ApplicationCard({
           {rejecting && (
             <div className="mb-3">
               <label htmlFor={reasonId} className="label">Reason shown to the scout</label>
-              <textarea id={reasonId} className="field min-h-20" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+              <textarea placeholder="e.g. We could not confirm your role with the club." id={reasonId} className="field min-h-20" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
             </div>
           )}
           {error && <p role="alert" className="mb-3 text-sm font-medium text-danger">{error}</p>}

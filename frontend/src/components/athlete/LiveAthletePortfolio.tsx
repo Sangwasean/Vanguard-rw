@@ -9,6 +9,7 @@ import type { AthleteProfile } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
 import { AthletePortfolio } from './AthletePortfolio';
 import { VerifyAthletePanel } from './VerifyAthletePanel';
+import { AthleteHistory } from '@/components/registrar/AthleteHistory';
 
 type State =
   | { status: 'loading' }
@@ -64,6 +65,11 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
           <VerifyAthletePanel token={accessToken} slug={state.athlete.slug} verified={state.athlete.verified} />
         )}
         <AthletePortfolio athlete={state.athlete} />
+        {state.athlete.isOwner && (
+          <div className="container-page -mt-24 pb-32">
+            <AthleteHistory token={accessToken} slug={state.athlete.slug} />
+          </div>
+        )}
       </>
     );
   }

@@ -187,21 +187,21 @@ export function ScoutApplicationForm() {
       )}
 
       <Field id="sa-organisation" label="Club, academy or organisation" error={errors.organisation}>
-        <input id="sa-organisation" className="field" maxLength={120} value={form.organisation} onChange={(e) => set('organisation', e.target.value)} {...ariaErr('sa-organisation', errors.organisation)} />
+        <input placeholder="e.g. Remera Football Academy" id="sa-organisation" className="field" maxLength={120} value={form.organisation} onChange={(e) => set('organisation', e.target.value)} {...ariaErr('sa-organisation', errors.organisation)} />
       </Field>
 
       <SelectField id="sa-role" label="Your role" placeholder="Choose your role" value={form.scoutRole} options={ROLE_OPTIONS} onValueChange={(value) => set('scoutRole', value)} error={errors.scoutRole} />
 
       <Field id="sa-phone" label="Work phone" error={errors.phone} hint="A Rwandan mobile number we can call to confirm your role.">
-        <input id="sa-phone" className="field" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} {...ariaErr('sa-phone', errors.phone)} />
+        <input placeholder="0788 123 456" id="sa-phone" className="field" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} {...ariaErr('sa-phone', errors.phone)} />
       </Field>
 
       <Field id="sa-reference" label="Coaching licence or federation reference (optional)" error={errors.reference} hint="For example a FERWAFA or CAF licence number.">
-        <input id="sa-reference" className="field" maxLength={80} value={form.reference} onChange={(e) => set('reference', e.target.value)} {...ariaErr('sa-reference', errors.reference)} />
+        <input placeholder="e.g. FERWAFA-2026-114" id="sa-reference" className="field" maxLength={80} value={form.reference} onChange={(e) => set('reference', e.target.value)} {...ariaErr('sa-reference', errors.reference)} />
       </Field>
 
       <Field id="sa-reason" label="How you will use Vanguard" error={errors.reason} hint={`${form.reason.length}/500 characters`}>
-        <textarea id="sa-reason" className="field min-h-28" maxLength={500} value={form.reason} onChange={(e) => set('reason', e.target.value)} {...ariaErr('sa-reason', errors.reason)} />
+        <textarea placeholder="Which teams you coach or scout for, and the age groups you recruit." id="sa-reason" className="field min-h-28" maxLength={500} value={form.reason} onChange={(e) => set('reason', e.target.value)} {...ariaErr('sa-reason', errors.reason)} />
       </Field>
 
       {failure && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{failure}</p>}

@@ -28,24 +28,24 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   {
     id: 'browsing-vs-account',
     category: 'Athletes & Profiles',
-    question: 'Do I need an account to browse athletes, clubs, or tryouts?',
+    question: 'Do I need an account to use Vanguard?',
     summary:
-      'No. Anyone can browse the public athlete directory, club listings, and event calendar without signing in.',
+      'Not to browse events and clubs: they are public. You need an account to create an athlete profile, register for events, or contact families, and only approved scouts, coaches and clubs can view athlete portfolios.',
     details: [
-      'Creating an account is only required when you want to build and save an athlete profile draft, register for a tryout, bookmark scout shortlists, or message clubs.',
-      'Your saved profile draft stays private to your account and never appears in public scout search until you choose to publish it.',
+      'Scouts and coaches apply for verification after signing up. A Vanguard admin checks their club and credentials before they can search athletes.',
+      'A profile draft stays private to your account until you choose to publish it.',
     ],
-    link: { href: '/scout', label: 'Browse athlete directory' },
+    link: { href: '/events', label: 'Browse events' },
   },
   {
     id: 'multi-sport-profiles',
     category: 'Athletes & Profiles',
     question: 'Which sports are supported, and can one athlete list multiple sports?',
     summary:
-      'Vanguard supports seven sports: Soccer, Basketball, Volleyball, Handball, Tennis, Swimming, and Netball—each with its own position and stat model.',
+      'Vanguard supports seven sports: Soccer, Basketball, Volleyball, Handball, Tennis, Swimming, and Netball, each with its own positions.',
     details: [
-      'A single athlete profile can hold multiple sport tabs with distinct positions, dominant side, and sport-specific metrics.',
-      'Each sport uses tailored fields: pace and pass accuracy for Soccer, wingspan and shooting percentages for Basketball, 50m/100m/200m personal bests by stroke for Swimming, and circle shooting for Netball.',
+      'One profile can list several sports, with one marked as the main sport. Each sport has its own position, dominant side or style, and years playing.',
+      'Swimmers choose their main stroke, and tennis players their backhand style.',
     ],
   },
   {
@@ -53,12 +53,12 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     category: 'Athletes & Profiles',
     question: 'What information is needed to start an athlete profile?',
     summary:
-      'Basic identity and location details, at least one sport profile, optional highlight clips or milestones, and consent confirmation.',
+      'Basic details and location, at least one sport, optional milestones, and consent confirmation.',
     details: [
-      'Step 1 (Basics): Name, date of birth, gender, province/district/sector in Rwanda, and optional height/weight.',
-      'Step 2 (Sports & Metrics): Select one or more sports, primary position, years playing, and sport-specific attributes.',
-      'Step 3 (Media & Milestones): Add short training or match clips and milestones like school team selections or tournament awards.',
-      'Step 4 (Consent & Save): Confirm whether the profile is yours or for a minor under your legal care.',
+      'Athlete details: name, date of birth, competition category, and location in Rwanda down to the village if you wish.',
+      'Sports: choose one or more sports and the main one, then add position, dominant side or style, and years playing.',
+      'Milestones: achievements such as a school team selection or a tournament award.',
+      'Consent: for athletes under 18, confirm you are their parent or legal guardian. Then review, save the private draft, and publish when ready.',
     ],
     link: { href: '/register', label: 'Create an account' },
   },
@@ -78,7 +78,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     category: 'Parents & Safeguarding',
     question: 'Can a parent or guardian manage profiles for more than one child?',
     summary:
-      'Yes. A single parent or guardian account can create, edit, and register multiple youth athlete profiles from one dashboard.',
+      'Yes. One parent or guardian account can publish and manage several athlete profiles from one dashboard.',
     details: [
       'Each child keeps an independent sport portfolio, milestone timeline, and event registration history.',
       'When registering for an event, you can select which child profile you are enrolling and manage their QR entry pass from your Passes page.',
@@ -134,9 +134,9 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     category: 'Coaches & Clubs',
     question: 'How do coaches and scouts find and track players on Vanguard?',
     summary:
-      'Scouts can filter the directory by sport, position, age range, province/district, and verification status, then save players to shortlists.',
+      'Approved scouts and coaches filter published portfolios by sport, position, age range, location and ID verification, then send a contact request that the family approves.',
     details: [
-      'Each athlete card surfaces the top three sport-relevant metrics immediately so scouts can compare players without opening dozens of tabs.',
+      'Families see every request and decide who can message them. Conversations open only after approval.',
       'Clubs and academies can also publish their training locations, supported sports, and age groups in the club directory.',
     ],
     link: { href: '/orgs', label: 'View club directory' },

@@ -183,7 +183,7 @@ function LiveItem({ item, token, decision, onDecided }: {
           {rejecting && (
             <div className="mt-3">
               <label htmlFor={`${idPrefix}-reason`} className="label">Reason the guardian will see</label>
-              <textarea
+              <textarea placeholder="e.g. The photo is blurred. Please upload a clearer copy."
                 id={`${idPrefix}-reason`}
                 className="field"
                 rows={2}

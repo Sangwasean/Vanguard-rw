@@ -24,6 +24,7 @@ import { formatDate, fullName } from '@/lib/utils';
 import { Chip } from '@/components/ui/Chip';
 import { OrgDetailsForm } from '@/components/orgs/OrgDetailsForm';
 import { Empty, Section } from './parts';
+import { RegistrarsSection } from '@/components/registrar/RegistrarsSection';
 
 const STATUS_LABEL: Record<RosterStatus, string> = {
   PENDING: 'Waiting for guardian',
@@ -261,11 +262,17 @@ function OrgTools({ org, token, onUpdated }: { org: Org; token: string; onUpdate
         </div>
       )}
 
+      {keepsRoster && (
+        <div className="mt-6 border-t border-line pt-4">
+          <RegistrarsSection token={token} orgSlug={org.slug} orgName={org.name} />
+        </div>
+      )}
+
       <div className={keepsRoster ? 'mt-6 border-t border-line pt-4' : ''}>
         <h3 className="mb-2 font-bold">Announcements</h3>
         <form onSubmit={(e) => void publishAnnouncement(e)}>
           <label htmlFor={`${headingId}-announcement`} className="label">New announcement</label>
-          <textarea
+          <textarea placeholder="e.g. Training moves to 16:00 on Friday this week."
             id={`${headingId}-announcement`}
             className="field min-h-20"
             maxLength={500}

@@ -26,7 +26,7 @@ export function LiveRegisterPanel({ event, onRegistered }: { event: ApiEvent; on
   const [pass, setPass] = useState<EventPass | null>(null);
 
   useEffect(() => {
-    if (!accessToken || role !== 'GUARDIAN') return;
+    if (!accessToken || (role !== 'GUARDIAN' && role !== 'ATHLETE')) return;
     let active = true;
     getMyAthleteProfiles(accessToken)
       .then((profiles) => {
@@ -63,7 +63,7 @@ export function LiveRegisterPanel({ event, onRegistered }: { event: ApiEvent; on
     );
   }
 
-  if (role !== 'GUARDIAN') {
+  if (role !== 'GUARDIAN' && role !== 'ATHLETE') {
     return <p className="panel p-4 text-sm text-mute">Only parent, guardian and athlete accounts can register athletes for events.</p>;
   }
 
@@ -87,7 +87,7 @@ export function LiveRegisterPanel({ event, onRegistered }: { event: ApiEvent; on
       <div className="panel space-y-3 p-4">
         <h2 className="text-lg font-bold">Register an athlete</h2>
         <p className="text-sm text-mute">Publish an athlete profile first, then come back to register.</p>
-        <Link href="/athletes/new" className={buttonClass('primary', 'md', 'w-full')}>Create a profile</Link>
+        <Link href="/dashboard?add=athlete" className={buttonClass('primary', 'md', 'w-full')}>Create a profile</Link>
       </div>
     );
   }

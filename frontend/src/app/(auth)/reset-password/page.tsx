@@ -65,12 +65,12 @@ export default function ResetPasswordPage() {
         <form className="mt-8 space-y-5" onSubmit={submit}>
           <div>
             <label htmlFor="password" className="label">New password</label>
-            <PasswordField id="password"  autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <PasswordField placeholder="Create a new password" id="password"  autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             <p className="mt-1 text-xs text-mute">At least 6 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
           </div>
           <div>
             <label htmlFor="confirm-password" className="label">Confirm new password</label>
-            <PasswordField id="confirm-password"  autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+            <PasswordField placeholder="Type the new password again" id="confirm-password"  autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
           </div>
           {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{error}</p>}
           <button type="submit" disabled={busy} className={buttonClass('primary', 'lg', 'w-full')}>

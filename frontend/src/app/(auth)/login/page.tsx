@@ -44,22 +44,24 @@ export default function LoginPage() {
   return (
     <div className="w-full">
       <h1 className="text-4xl font-extrabold sm:text-5xl">Sign in</h1>
-      <p className="mt-1 text-sm text-mute">New here? <Link href="/register" className="font-semibold text-pitch-dark underline-offset-4 hover:underline">Create an account</Link></p>
 
       <form className="mt-8 space-y-5" onSubmit={submit}>
         <div>
           <label htmlFor="email" className="label">Email</label>
-          <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <input id="email" className="field" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} required />
         </div>
         <div>
           <label htmlFor="password" className="label">Password</label>
-          <PasswordField id="password"  autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <PasswordField id="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <Link href="/forgot-password" className="mt-2 inline-block text-sm font-semibold text-pitch-dark underline-offset-4 hover:underline">Forgot password?</Link>
         </div>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{error}</p>}
         <button type="submit" disabled={busy} className={buttonClass('primary', 'lg', 'w-full')}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        <p className="text-center text-sm text-mute">
+          New here? <Link href="/register" className="font-semibold text-pitch-dark underline-offset-4 hover:underline">Create an account</Link>
+        </p>
       </form>
     </div>
   );

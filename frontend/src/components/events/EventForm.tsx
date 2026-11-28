@@ -158,7 +158,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
               <SelectField id={fid('sport')} label="Sport" placeholder="Select sport" value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
             </div>
             <Field id={fid('description')} label="Description" error={errors.description} hint={`${f.description.length}/600. What will happen, what to bring, who will be watching.`}>
-              <textarea id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
+              <textarea placeholder="What will happen, what to bring, and who will be watching." id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
             </Field>
             {myOrgs.length > 0 && (
               <SelectField
@@ -200,16 +200,16 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             <legend className="px-1 text-lg font-bold">Who can join</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id={fid('minAge')} label="Youngest age" error={errors.minAge}>
-                <input id={fid('minAge')} type="number" inputMode="numeric" className="field" value={f.minAge} onChange={(e) => set('minAge', e.target.value)} {...ariaErr(fid('minAge'), errors.minAge)} />
+                <input placeholder="e.g. 13" id={fid('minAge')} type="number" inputMode="numeric" className="field" value={f.minAge} onChange={(e) => set('minAge', e.target.value)} {...ariaErr(fid('minAge'), errors.minAge)} />
               </Field>
               <Field id={fid('maxAge')} label="Oldest age" error={errors.maxAge}>
-                <input id={fid('maxAge')} type="number" inputMode="numeric" className="field" value={f.maxAge} onChange={(e) => set('maxAge', e.target.value)} {...ariaErr(fid('maxAge'), errors.maxAge)} />
+                <input placeholder="e.g. 17" id={fid('maxAge')} type="number" inputMode="numeric" className="field" value={f.maxAge} onChange={(e) => set('maxAge', e.target.value)} {...ariaErr(fid('maxAge'), errors.maxAge)} />
               </Field>
               <Field id={fid('capacity')} label="Number of spots" error={errors.capacity}>
-                <input id={fid('capacity')} type="number" inputMode="numeric" className="field" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} {...ariaErr(fid('capacity'), errors.capacity)} />
+                <input placeholder="e.g. 40" id={fid('capacity')} type="number" inputMode="numeric" className="field" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} {...ariaErr(fid('capacity'), errors.capacity)} />
               </Field>
               <Field id={fid('feeRwf')} label="Fee (RWF)" error={errors.feeRwf} hint="Enter 0 for a free event. Mobile money payment comes in a later phase.">
-                <input id={fid('feeRwf')} type="number" inputMode="numeric" className="field" value={f.feeRwf} onChange={(e) => set('feeRwf', e.target.value)} {...ariaErr(fid('feeRwf'), errors.feeRwf)} />
+                <input placeholder="0 for free" id={fid('feeRwf')} type="number" inputMode="numeric" className="field" value={f.feeRwf} onChange={(e) => set('feeRwf', e.target.value)} {...ariaErr(fid('feeRwf'), errors.feeRwf)} />
               </Field>
               <SelectField id={fid('gender')} label="Open to" placeholder="Everyone" value={f.gender} onValueChange={(v) => set('gender', v as Form['gender'])} options={[{ value: 'FEMALE', label: 'Female athletes only' }, { value: 'MALE', label: 'Male athletes only' }]} />
               <SelectField id={fid('visibility')} label="Visibility" value={f.visibility} onValueChange={(v) => set('visibility', v as Form['visibility'])} options={[{ value: 'PUBLIC', label: 'Public, listed on the map' }, { value: 'INVITE_ONLY', label: 'Invite only, scouts send invites' }]} />

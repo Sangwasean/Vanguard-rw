@@ -37,7 +37,7 @@ export function ConfirmDialog({
         <h2 id="cd-title" className="text-xl font-bold">{title}</h2>
         <div className="mt-2 text-sm text-mute">{children}</div>
         <label htmlFor="cd-input" className="label mt-4">Type <strong>{confirmWord}</strong> to confirm</label>
-        <input id="cd-input" ref={inputRef} className="field" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input placeholder={confirmWord} id="cd-input" ref={inputRef} className="field" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className={buttonClass('outline', 'md')}>Cancel</button>
           <button type="button" disabled={!ok} onClick={() => { onConfirm(); onClose(); }} className={buttonClass('danger', 'md')}>{confirmLabel}</button>

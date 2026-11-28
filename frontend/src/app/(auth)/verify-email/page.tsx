@@ -140,7 +140,7 @@ export default function VerifyEmailPage() {
       <form className="mt-8 space-y-4" onSubmit={resend} noValidate>
         <div>
           <label htmlFor="verification-email" className="label">Email address</label>
-          <input
+          <input placeholder="you@example.com"
             id="verification-email"
             className="field"
             type="email"

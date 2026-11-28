@@ -4,12 +4,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter } from 'next/navigation';
 import { ACCESS_TOKEN_KEY, getCurrentUser, logout as revokeToken, type AuthUser } from '@/lib/auth';
 
-export type RoleKey = 'GUARDIAN' | 'SCOUT' | 'ORG_ADMIN' | 'EVENT_ORGANIZER' | 'SUPER_ADMIN';
+export type RoleKey = 'GUARDIAN' | 'ATHLETE' | 'SCOUT' | 'ORG_ADMIN' | 'REGISTRAR' | 'EVENT_ORGANIZER' | 'SUPER_ADMIN';
+
+/** Roles that own athlete profiles (mirrors Role::profileOwners on the backend). */
+export const PROFILE_OWNER_ROLES: RoleKey[] = ['GUARDIAN', 'ATHLETE'];
 
 export const ROLE_LABEL: Record<RoleKey, string> = {
   GUARDIAN: 'Parent or guardian',
+  ATHLETE: 'Athlete',
   SCOUT: 'Scout or coach',
   ORG_ADMIN: 'Academy or club',
+  REGISTRAR: 'Registrar',
   EVENT_ORGANIZER: 'Event organiser',
   SUPER_ADMIN: 'Platform admin',
 };

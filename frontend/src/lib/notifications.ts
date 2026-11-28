@@ -8,7 +8,8 @@ export type NotifKind =
   | 'ROSTER_INVITE' | 'ROSTER_REQUEST' | 'ROSTER_CONFIRM' | 'ROSTER_DECLINED'
   | 'REGISTRATION_CONFIRMED' | 'REGISTRATION_NEW' | 'EVENT_FULL'
   | 'NEW_MESSAGE'
-  | 'VERIFICATION_APPROVED' | 'VERIFICATION_REJECTED' | 'SCOUT_APPROVED' | 'SCOUT_REJECTED' | 'ID_QUEUE' | 'SCOUT_APPROVAL';
+  | 'VERIFICATION_APPROVED' | 'VERIFICATION_REJECTED' | 'SCOUT_APPROVED' | 'SCOUT_REJECTED' | 'ID_QUEUE' | 'SCOUT_APPROVAL'
+  | 'ATHLETE_CLAIM';
 
 export interface Notification {
   id: string;
@@ -27,6 +28,7 @@ export const KIND_CATEGORY: Record<NotifKind, NotifCategory> = {
   NEW_MESSAGE: 'messages',
   VERIFICATION_APPROVED: 'account', VERIFICATION_REJECTED: 'account', SCOUT_APPROVED: 'account', SCOUT_REJECTED: 'account',
   ID_QUEUE: 'account', SCOUT_APPROVAL: 'account',
+  ATHLETE_CLAIM: 'requests',
 };
 
 export const CATEGORY_LABEL: Record<NotifCategory, { title: string; hint: string }> = {
