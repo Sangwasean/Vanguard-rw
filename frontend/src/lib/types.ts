@@ -18,7 +18,7 @@ export interface Clip {
   title: string;
   tags: string[];
   durationSec: number;
-  /** HLS or mp4 URL from Cloudinary / Mux. Empty in mock data. */
+  /** HLS or mp4 URL from Cloudinary / Mux. */
   src?: string;
   poster?: string;
 }
@@ -123,3 +123,18 @@ export interface VerificationItem {
 }
 
 export interface ChildOption { id: string; name: string; age: number }
+
+/** An athlete portfolio from the API. Owners also receive the private fields. */
+export interface AthleteProfile extends Athlete {
+  published: boolean;
+  isOwner?: true;
+  dateOfBirth?: string;
+  cell?: string | null;
+  village?: string | null;
+  guardianRelationship?: 'parent' | 'legal_guardian' | null;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  meta: { current_page: number; last_page: number; per_page: number; total: number };
+}

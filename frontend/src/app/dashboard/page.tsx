@@ -1,14 +1,12 @@
 import type { Metadata } from 'next';
-import { getDashboardData } from '@/lib/dashboard-data';
 import { DashboardRouter } from '@/components/dashboard/DashboardRouter';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-export default async function DashboardPage() {
-  const data = await getDashboardData();
+export default function DashboardPage() {
   return (
-    <div className="container-page py-6 pb-10">
-      <DashboardRouter data={data} />
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-6 md:py-8">
+      <DashboardRouter />
     </div>
   );
 }

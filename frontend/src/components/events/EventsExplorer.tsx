@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { CalendarDays, Search } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import type { EventItem, EventType, SportKey } from '@/lib/types';
 import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
@@ -8,6 +10,7 @@ import { EVENT_TYPE_LABEL } from '@/lib/events';
 import { cn } from '@/lib/utils';
 import { EventCard } from './EventCard';
 import { SelectField } from '@/components/ui/SelectField';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 const EventsMap = dynamic(() => import('./EventsMap'), {
   ssr: false,
@@ -15,21 +18,36 @@ const EventsMap = dynamic(() => import('./EventsMap'), {
 });
 
 export function EventsExplorer({ events }: { events: EventItem[] }) {
+  const searchedFor = useSearchParams().get('q');
+  const [query, setQuery] = useState(searchedFor ?? '');
   const [sport, setSport] = useState<SportKey | ''>('');
   const [type, setType] = useState<EventType | ''>('');
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
-  const visible = useMemo(
-    () => events.filter((e) => (!sport || e.sport === sport) && (!type || e.type === type)),
-    [events, sport, type]
-  );
+  useEffect(() => {
+    if (searchedFor !== null) setQuery(searchedFor);
+  }, [searchedFor]);
+
+  const visible = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return events.filter((e) =>
+      (!sport || e.sport === sport)
+      && (!type || e.type === type)
+      && (!term || [e.title, e.host, e.district, e.venue].some((text) => text?.toLowerCase().includes(term))));
+  }, [events, sport, type, query]);
 
   return (
-    <div className="container-page py-6">
-      <h1 className="text-3xl font-extrabold">Events and tryouts</h1>
-      <p className="mt-1 text-sm text-mute">Find tryouts, camps, tournaments and workshops across Rwanda.</p>
+    <div className="container-page py-8">
+      <PageHeader icon={CalendarDays} title="Events and tryouts" description="Find tryouts, camps, tournaments and workshops across Rwanda." className="mb-2" />
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+      <div className="mt-4 grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr_auto]">
+        <div>
+          <label htmlFor="ev-query" className="label">Search</label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-mute" aria-hidden="true" />
+            <input id="ev-query" type="search" className="field pl-9" placeholder="Event, host or district" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+        </div>
         <SelectField id="ev-sport" label="Sport" placeholder="All sports" value={sport} onValueChange={(v) => setSport(v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} />
         <SelectField id="ev-type" label="Event type" placeholder="All types" value={type} onValueChange={(v) => setType(v as EventType)} options={(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((k) => ({ value: k, label: EVENT_TYPE_LABEL[k] }))} />
         <div className="flex items-end lg:hidden" role="group" aria-label="Show as">
@@ -56,7 +74,7 @@ export function EventsExplorer({ events }: { events: EventItem[] }) {
           {visible.length === 0 ? (
             <div className="panel p-6 text-center">
               <p className="font-semibold">No events match.</p>
-              <p className="mt-1 text-sm text-mute">Try a different sport or event type.</p>
+              <p className="mt-1 text-sm text-mute">Try a different search, sport or event type.</p>
             </div>
           ) : (
             visible.map((e) => <EventCard key={e.id} event={e} />)

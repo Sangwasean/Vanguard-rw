@@ -1,168 +1,93 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Film, MapPin, Ruler, ShieldCheck, Trophy } from 'lucide-react';
-import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
-import { positionLabel, SPORT_CONFIG, topStats } from '@/lib/sports';
-import type { Athlete } from '@/lib/types';
-import { fullName, initials } from '@/lib/utils';
+import { ArrowRight, MapPin, ShieldCheck, Trophy } from 'lucide-react';
 
-interface ProfileExampleCardProps {
-  athletes: Athlete[];
-}
+/**
+ * An illustration of what a portfolio contains. The content is invented and labelled as such:
+ * real athletes, many of them children, are never shown on public pages.
+ */
+const EXAMPLE = {
+  initials: 'AB',
+  name: 'Athlete name',
+  sport: 'Football · Winger',
+  age: 'Age 16',
+  location: 'District, province',
+  bio: 'A short bio in the athlete’s own words: position, strengths and goals.',
+  stats: [
+    { label: 'Years playing', value: '5' },
+    { label: 'Dominant side', value: 'Left' },
+    { label: 'Main sport', value: 'Football' },
+  ],
+  milestone: 'District cup winner',
+};
 
-export function ProfileExampleCard({ athletes }: ProfileExampleCardProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-
-  if (athletes.length === 0) return null;
-
-  const athlete = athletes[selectedIndex] ?? athletes[0];
-  const primarySport = athlete.sports[0];
-  const stats = primarySport ? topStats(athlete, primarySport.sport) : [];
-  const milestone = athlete.milestones[0];
-  const clipCount = athlete.clips.length;
-  const location = [athlete.sector, athlete.district].filter(Boolean).join(', ');
-
+export function ProfileExampleCard() {
   return (
     <article
       className="rounded-2xl border border-pitch/20 bg-white p-5 shadow-sm sm:p-6"
-      aria-labelledby="sample-athlete"
+      aria-labelledby="example-athlete"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
         <span className="text-xs font-bold uppercase tracking-wider text-pitch-dark">
-          Profile example
+          Illustrative example
         </span>
-        {athletes.length > 1 && (
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Sample athlete sports">
-            {athletes.map((item, index) => {
-              const sportKey = item.sports[0]?.sport;
-              const label = sportKey ? SPORT_CONFIG[sportKey].label : item.firstName;
-              const active = index === selectedIndex;
-
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedIndex(index)}
-                  className={`min-h-8 rounded-full px-3 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-pitch-dark text-white'
-                      : 'bg-chalk text-mute hover:bg-pitch-soft hover:text-pitch-dark'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <span className="text-xs text-mute">Not a real athlete</span>
       </div>
 
-      <div className="mt-4 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3.5">
-          <span
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-sun-soft font-display text-lg font-extrabold text-ink ring-1 ring-sun/50"
-            aria-hidden="true"
-          >
-            {initials(fullName(athlete))}
-          </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 id="sample-athlete" className="text-xl font-extrabold leading-tight text-ink">
-                {fullName(athlete)}
-              </h3>
-              {athlete.verified && <VerifiedBadge compact />}
-            </div>
-            {primarySport && (
-              <p className="mt-0.5 text-sm font-medium text-mute">
-                {SPORT_CONFIG[primarySport.sport].label}
-                {primarySport.position ? ` · ${positionLabel(primarySport.sport, primarySport.position)}` : ''}
-                {` · ${athlete.age} yrs`}
-              </p>
-            )}
-          </div>
+      <div className="mt-4 flex items-center gap-3.5">
+        <span
+          className="grid size-12 shrink-0 place-items-center rounded-full bg-sun-soft font-display text-lg font-extrabold text-ink ring-1 ring-sun/50"
+          aria-hidden="true"
+        >
+          {EXAMPLE.initials}
+        </span>
+        <div>
+          <h3 id="example-athlete" className="text-xl font-extrabold leading-tight text-ink">
+            {EXAMPLE.name}
+          </h3>
+          <p className="mt-0.5 text-sm font-medium text-mute">
+            {EXAMPLE.sport} · {EXAMPLE.age}
+          </p>
         </div>
       </div>
 
-      {athlete.bio && (
-        <p className="mt-3 text-sm leading-relaxed text-ink/85">{athlete.bio}</p>
-      )}
+      <p className="mt-3 text-sm leading-relaxed text-ink/85">{EXAMPLE.bio}</p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-mute">
-        <span className="inline-flex items-center gap-1.5">
-          <MapPin size={14} className="shrink-0 text-pitch" aria-hidden="true" />
-          {athlete.affiliations[0] ? `${athlete.affiliations[0]} (${athlete.district})` : location}
-        </span>
-        {(athlete.heightCm || athlete.weightKg) && (
-          <span className="inline-flex items-center gap-1.5">
-            <Ruler size={14} className="shrink-0 text-pitch" aria-hidden="true" />
-            {[
-              athlete.heightCm ? `${athlete.heightCm} cm` : null,
-              athlete.weightKg ? `${athlete.weightKg} kg` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        )}
-        {clipCount > 0 && (
-          <span className="inline-flex items-center gap-1.5">
-            <Film size={14} className="shrink-0 text-pitch" aria-hidden="true" />
-            {clipCount} {clipCount === 1 ? 'clip' : 'clips'}
-          </span>
-        )}
+      <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-mute">
+        <MapPin size={14} className="shrink-0 text-pitch" aria-hidden="true" />
+        {EXAMPLE.location}
+      </p>
+
+      <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-chalk p-3 ring-1 ring-line/80">
+        {EXAMPLE.stats.map(({ label, value }) => (
+          <div key={label} className="min-w-0">
+            <dt className="truncate text-[11px] font-medium text-mute">{label}</dt>
+            <dd className="mt-0.5 truncate font-display text-base font-extrabold text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-4 flex items-start gap-2.5 border-t border-line pt-3.5 text-sm">
+        <Trophy size={16} className="mt-0.5 shrink-0 text-pitch" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-ink">{EXAMPLE.milestone}</p>
+          <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-mute">
+            <ShieldCheck size={12} aria-hidden="true" />
+            Milestones show whether they are confirmed or self-reported
+          </p>
+        </div>
       </div>
 
-      {stats.length > 0 && (
-        <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-chalk p-3 ring-1 ring-line/80">
-          {stats.map(({ label, text }) => (
-            <div key={label} className="min-w-0">
-              <dt className="truncate text-[11px] font-medium text-mute">{label}</dt>
-              <dd className="mt-0.5 truncate font-display text-base font-extrabold text-ink">
-                {text}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <p className="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-mute">
+        Scouts see an athlete’s age and district, never their date of birth or home village. Under-18s show only the
+        initial of their last name.
+      </p>
 
-      {milestone && (
-        <div className="mt-4 flex items-start gap-2.5 border-t border-line pt-3.5 text-sm">
-          <Trophy size={16} className="mt-0.5 shrink-0 text-pitch" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-ink">{milestone.title}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-mute">
-              {milestone.verified && (
-                <span className="inline-flex items-center gap-1 font-semibold text-pitch-dark">
-                  <CheckCircle2 size={12} aria-hidden="true" />
-                  Confirmed{milestone.source ? ` by ${milestone.source}` : ''}
-                </span>
-              )}
-              {!milestone.verified && (
-                <span className="inline-flex items-center gap-1">
-                  <ShieldCheck size={12} aria-hidden="true" />
-                  Self-reported milestone
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
+      <div className="mt-3">
         <Link
-          href={`/athletes/${athlete.slug}`}
+          href="/athletes/new"
           className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-pitch-dark underline-offset-4 hover:underline"
         >
-          Open full profile <ArrowRight size={15} aria-hidden="true" />
-        </Link>
-        <Link
-          href="/scout"
-          className="text-xs font-semibold text-mute hover:text-pitch-dark hover:underline"
-        >
-          Browse directory
+          Start a profile <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>
     </article>

@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
-import { getConversations } from '@/lib/api';
-import { ChatShell } from '@/components/chat/ChatShell';
+import { InboxClient } from '@/components/chat/InboxClient';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { MessageSquare } from 'lucide-react';
 
 export const metadata: Metadata = { title: 'Messages' };
 
-export default async function InboxPage() {
+export default function InboxPage() {
   return (
-    <div className="container-page py-6">
-      <h1 className="mb-4 text-3xl font-extrabold">Messages</h1>
-      <ChatShell initial={await getConversations()} />
+    <div className="container-page py-8">
+      <PageHeader icon={MessageSquare} title="Messages" description="Conversations open after a family approves a contact request." />
+      <InboxClient />
     </div>
   );
 }
