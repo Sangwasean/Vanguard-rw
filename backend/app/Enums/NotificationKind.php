@@ -26,12 +26,14 @@ enum NotificationKind: string
     case ScoutRejected = 'SCOUT_REJECTED';
     case IdQueue = 'ID_QUEUE';
     case ScoutApproval = 'SCOUT_APPROVAL';
+    case AthleteClaim = 'ATHLETE_CLAIM';
 
     public function category(): NotificationCategory
     {
         return match ($this) {
             self::ContactRequest, self::RequestApproved, self::RequestDenied, self::TrialInvite, self::TrialResponse,
-            self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined => NotificationCategory::Requests,
+            self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined,
+            self::AthleteClaim => NotificationCategory::Requests,
             self::RegistrationConfirmed, self::RegistrationNew, self::EventFull => NotificationCategory::Events,
             self::NewMessage => NotificationCategory::Messages,
             self::VerificationApproved, self::VerificationRejected, self::ScoutApproved, self::ScoutRejected,

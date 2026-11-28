@@ -37,6 +37,7 @@ class DiscoverAthletesRequest extends FormRequest
             'age_min' => ['nullable', 'integer', 'between:8,25'],
             'age_max' => ['nullable', 'integer', 'between:8,25', 'gte:age_min'],
             'verified' => ['nullable', 'boolean'],
+            'sort' => ['nullable', Rule::in(['relevance', 'rating'])],
             'per_page' => ['nullable', 'integer', 'between:1,50'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];

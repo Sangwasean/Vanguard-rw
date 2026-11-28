@@ -8,19 +8,22 @@ namespace App\Enums;
 enum Role: string
 {
     case Guardian = 'GUARDIAN';
+    case Athlete = 'ATHLETE';
     case Scout = 'SCOUT';
     case OrgAdmin = 'ORG_ADMIN';
+    case Registrar = 'REGISTRAR';
     case EventOrganizer = 'EVENT_ORGANIZER';
     case SuperAdmin = 'SUPER_ADMIN';
 
     /**
-     * Roles a user may choose for themselves during onboarding. Every other role is granted by an administrator.
+     * Roles a user may choose for themselves during onboarding. Every other role is granted by an administrator
+     * (or, for registrars, by their organisation's admin).
      *
      * @return list<self>
      */
     public static function selfAssignable(): array
     {
-        return [self::Guardian, self::Scout];
+        return [self::Guardian, self::Athlete, self::Scout];
     }
 
     /**
@@ -33,9 +36,23 @@ enum Role: string
         return [self::Scout, self::OrgAdmin, self::SuperAdmin];
     }
 
+    /**
+     * Roles that own athlete profiles: parents and guardians for children, and adult athletes for themselves.
+     *
+     * @return list<self>
+     */
+    public static function profileOwners(): array
+    {
+        return [self::Guardian, self::Athlete];
+    }
+
     public static function fromOnboardingGoal(string $goal): self
     {
-        return $goal === 'discover' ? self::Scout : self::Guardian;
+        return match ($goal) {
+            'discover' => self::Scout,
+            'my_profile' => self::Athlete,
+            default => self::Guardian,
+        };
     }
 
     public function isSelfAssignable(): bool

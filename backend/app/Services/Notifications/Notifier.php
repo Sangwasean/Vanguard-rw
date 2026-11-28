@@ -14,6 +14,7 @@ use App\Models\Message;
 use App\Models\OrganizationRosterEntry;
 use App\Models\ScoutApplication;
 use App\Models\User;
+use App\Notifications\AthleteClaimInvitation;
 use App\Notifications\PlatformNotification;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
@@ -283,6 +284,34 @@ class Notifier
                 : 'Open the portfolio to see the reason and upload a new document.',
             "/athletes/{$athlete->slug}",
             ['verification_id' => $verification->id],
+        ));
+    }
+
+    /**
+     * A registrar entered an athlete: ask the family to confirm. People without an account get an invitation email.
+     */
+    public function athleteClaimCreated(AthleteProfile $athlete): void
+    {
+        $organization = $athlete->managingOrganization?->name ?? 'A club';
+        $recipient = $athlete->owner ?? User::query()
+            ->whereRaw('lower(email) = ?', [$athlete->owner_email])
+            ->whereNotNull('email_verified_at')
+            ->first();
+
+        if (! $recipient) {
+            if ($athlete->owner_email) {
+                Notification::route('mail', $athlete->owner_email)->notify(new AthleteClaimInvitation($athlete));
+            }
+
+            return;
+        }
+
+        $this->send($recipient, new PlatformNotification(
+            NotificationKind::AthleteClaim,
+            "{$organization} added {$athlete->first_name}",
+            "{$organization} entered {$athlete->first_name}'s details on Vanguard. Check them and confirm before the profile can be published.",
+            self::DASHBOARD,
+            ['athlete_profile_id' => $athlete->id],
         ));
     }
 

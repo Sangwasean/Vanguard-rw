@@ -34,6 +34,7 @@ class AthleteProfileFactory extends Factory
             'bio' => fake()->sentence(),
             'guardian_relationship' => 'parent',
             'published_at' => now(),
+            'owner_confirmed_at' => now(),
         ];
     }
 

@@ -23,7 +23,7 @@ it('assigns a role from the onboarding goal', function (string $goal, Role $role
 
     expect($user->fresh()->account_type)->toBe($role);
 })->with([
-    'own profile' => ['my_profile', Role::Guardian],
+    'own profile' => ['my_profile', Role::Athlete],
     'child profile' => ['manage_athlete', Role::Guardian],
     'events' => ['organize', Role::Guardian],
     'discover' => ['discover', Role::Scout],

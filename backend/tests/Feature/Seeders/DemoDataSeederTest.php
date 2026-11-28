@@ -25,7 +25,10 @@ it('seeds working demo accounts and data locally', function () {
         ->and(AthleteProfile::published()->count())->toBe(4)
         ->and(Organization::where('slug', 'remera-football-academy')->first()->admins()->count())->toBe(1)
         ->and(Event::count())->toBe(3)
-        ->and(EventRegistration::count())->toBe(1);
+        ->and(EventRegistration::count())->toBe(1)
+        ->and(User::where('email', 'athlete@vanguard.test')->first()->athleteProfiles()->count())->toBe(1)
+        ->and(User::where('email', 'registrar@vanguard.test')->first()->registrarOrganizations()->count())->toBe(1)
+        ->and(AthleteProfile::whereNull('owner_confirmed_at')->where('owner_email', 'guardian2@vanguard.test')->count())->toBe(1);
 
     $this->postJson('/api/v1/auth/login', [
         'email' => 'scout@vanguard.test',
@@ -33,5 +36,5 @@ it('seeds working demo accounts and data locally', function () {
     ])->assertOk();
 
     $this->seed(DemoDataSeeder::class);
-    expect(User::count())->toBe(8);
+    expect(User::count())->toBe(10);
 });
