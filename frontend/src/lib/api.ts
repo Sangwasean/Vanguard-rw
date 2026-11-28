@@ -1,28 +1,47 @@
-import { ATHLETES, CONVERSATIONS, EVENTS, MY_CHILDREN, POSTS, VERIFICATIONS } from './mock-data';
-import type {
-  Athlete, ChildOption, Conversation, EventItem, Post, VerificationItem,
-} from './types';
+import { API_BASE_URL, request } from './auth';
+import type { Filters } from './discover';
+import type { AthleteDraftPayload } from './wizard';
+import type { AthleteProfile, Paginated } from './types';
 
-/**
- * Data access layer. Every function currently returns mock data.
- * When the backend is ready, replace each body with a fetch to the matching endpoint
- * from the spec (section 3.2), for example:
- *
- *   const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/events`, { next: { revalidate: 60 } });
- *   return res.json();
- *
- * Pages and components only import from this file, so nothing else needs to change.
- */
+/** Athlete API calls. All of them need the signed-in user's token; the API decides what each role may see. */
 
-export async function getAthletes(): Promise<Athlete[]> { return ATHLETES; }                      // GET /discover/athletes
-export async function getAthlete(slug: string): Promise<Athlete | undefined> {                   // GET /athletes/:slug
-  return ATHLETES.find((a) => a.slug === slug);
+/* ---------- Live athlete API (requires a signed-in account) ---------- */
+
+const V1 = `${API_BASE_URL}/api/v1`;
+
+/** Converts the scout filter form into discovery query parameters the API accepts. */
+export function discoverQuery(filters: Filters, page = 1): string {
+  const params = new URLSearchParams();
+  if (filters.query.trim()) params.set('q', filters.query.trim());
+  if (filters.sport) params.set('sport', filters.sport);
+  filters.positions.forEach((position) => params.append('positions[]', position));
+  if (filters.province) params.set('province', filters.province);
+  if (filters.district) params.set('district', filters.district);
+  if (filters.sector) params.set('sector', filters.sector);
+  if (filters.ageMin !== '') params.set('age_min', String(filters.ageMin));
+  if (filters.ageMax !== '') params.set('age_max', String(filters.ageMax));
+  if (filters.verifiedOnly) params.set('verified', '1');
+  if (page > 1) params.set('page', String(page));
+  return params.toString();
 }
-export async function getEvents(): Promise<EventItem[]> { return EVENTS; }                        // GET /events
-export async function getEvent(id: string): Promise<EventItem | undefined> {                     // GET /events/:id
-  return EVENTS.find((e) => e.id === id);
+
+export function discoverAthletes(token: string, filters: Filters, page = 1): Promise<Paginated<AthleteProfile>> {
+  const query = discoverQuery(filters, page);
+  return request(`${V1}/discover/athletes${query ? `?${query}` : ''}`, undefined, token);
 }
-export async function getFeed(): Promise<Post[]> { return POSTS; }                               // GET /feed
-export async function getConversations(): Promise<Conversation[]> { return CONVERSATIONS; }     // GET /conversations
-export async function getPendingVerifications(): Promise<VerificationItem[]> { return VERIFICATIONS; } // GET /admin/verifications
-export async function getMyChildren(): Promise<ChildOption[]> { return MY_CHILDREN; }            // GET /me/athletes
+
+export async function getAthleteProfile(token: string, slug: string): Promise<AthleteProfile> {
+  const { data } = await request<{ data: AthleteProfile }>(`${V1}/athletes/${encodeURIComponent(slug)}`, undefined, token);
+  return data;
+}
+
+export async function getMyAthleteProfiles(token: string): Promise<AthleteProfile[]> {
+  const { data } = await request<{ data: AthleteProfile[] }>(`${V1}/me/athletes`, undefined, token);
+  return data;
+}
+
+/** Publishes the wizard payload as a new profile. The API clears the private draft. */
+export async function publishAthleteProfile(token: string, payload: AthleteDraftPayload): Promise<AthleteProfile> {
+  const { data } = await request<{ data: AthleteProfile }>(`${V1}/athletes`, { ...payload }, token);
+  return data;
+}

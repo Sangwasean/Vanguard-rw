@@ -1,15 +1,17 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { Athlete, EventItem, SportKey } from '@/lib/types';
-import { ORG_TYPE_LABEL, orgEvents, orgRoster, type Org, type OrgType } from '@/lib/orgs';
+import type { EventItem, SportKey } from '@/lib/types';
+import { ORG_TYPE_LABEL, orgEvents, orgRosterCount, type Org, type OrgType } from '@/lib/orgs';
 import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { provinceNames } from '@/lib/geo';
 import { buttonClass } from '@/lib/ui';
 import { OrgCard } from './OrgCard';
 import { SelectField } from '@/components/ui/SelectField';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Building2 } from 'lucide-react';
 
-export function OrgDirectory({ orgs, athletes, events }: { orgs: Org[]; athletes: Athlete[]; events: EventItem[] }) {
+export function OrgDirectory({ orgs, events }: { orgs: Org[]; events: EventItem[] }) {
   const [q, setQ] = useState('');
   const [type, setType] = useState<OrgType | ''>('');
   const [sport, setSport] = useState<SportKey | ''>('');
@@ -30,9 +32,8 @@ export function OrgDirectory({ orgs, athletes, events }: { orgs: Org[]; athletes
   const reset = () => { setQ(''); setType(''); setSport(''); setProvince(''); };
 
   return (
-    <div className="container-page py-6 pb-10">
-      <h1 className="text-3xl font-extrabold">Academies, clubs and federations</h1>
-      <p className="mt-1 max-w-prose text-sm text-mute">Find a place to train. Verified organisations have been checked by Vanguard.</p>
+    <div className="container-page py-8 pb-10">
+      <PageHeader icon={Building2} title="Academies, clubs and federations" description="Find a place to train. Verified organisations have been checked by Vanguard." className="mb-2" />
 
       <form className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => e.preventDefault()} aria-label="Filter organisations">
         <div>
@@ -53,7 +54,7 @@ export function OrgDirectory({ orgs, athletes, events }: { orgs: Org[]; athletes
         </div>
       ) : (
         <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map((o) => <OrgCard key={o.slug} org={o} athleteCount={orgRoster(o, athletes).length} eventCount={orgEvents(o, events).length} />)}
+          {rows.map((o) => <OrgCard key={o.slug} org={o} athleteCount={orgRosterCount(o)} eventCount={orgEvents(o, events).length} />)}
         </div>
       )}
     </div>

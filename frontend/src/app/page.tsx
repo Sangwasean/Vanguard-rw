@@ -6,9 +6,8 @@ import { FaqSection } from '@/components/home/FaqSection';
 import { FAQ_ENTRIES } from '@/lib/faq';
 import { ProfileExampleCard } from '@/components/home/ProfileExampleCard';
 import { HomeProfileLink } from '@/components/layout/HomeProfileLink';
-import { getAthletes, getEvents } from '@/lib/api';
+import { getPublicEvents, getPublicOrganizations, getPublicStats, type PublicStats } from '@/lib/api-public';
 import { EVENT_TYPE_LABEL } from '@/lib/events';
-import { getOrgs } from '@/lib/orgs';
 import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { formatDate, formatRwf } from '@/lib/utils';
 import styles from './home.module.css';
@@ -37,20 +36,26 @@ const faqSchema = {
   })),
 };
 
+/** Re-read real listings from the API at most once a minute. */
+export const revalidate = 60;
+
+const STAT_LABELS: { key: keyof PublicStats; label: string }[] = [
+  { key: 'athletes', label: 'Athlete profiles' },
+  { key: 'verifiedAthletes', label: 'ID-verified athletes' },
+  { key: 'organizations', label: 'Clubs and academies' },
+  { key: 'upcomingEvents', label: 'Upcoming events' },
+  { key: 'districts', label: 'Districts represented' },
+];
+
 export default async function HomePage() {
-  const [events, orgs, athletes] = await Promise.all([getEvents(), getOrgs(), getAthletes()]);
-  const featuredEvents = [...events]
+  const [stats, events, orgs] = await Promise.all([getPublicStats(), getPublicEvents(), getPublicOrganizations()]);
+  const featuredEvents = [...(events ?? [])]
     .filter((event) => Date.parse(event.startsAt) >= Date.now())
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
     .slice(0, 3);
-  const featuredClubs = orgs
+  const featuredClubs = (orgs ?? [])
     .filter((org) => org.type === 'ACADEMY' || org.type === 'CLUB')
     .slice(0, 4);
-
-  const sampleSlugs = ['aline-uwase', 'eric-niyonzima', 'david-mugisha'];
-  const sampleAthletes = sampleSlugs
-    .map((slug) => athletes.find((a) => a.slug === slug))
-    .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
   return (
     <div className={styles.home}>
@@ -109,6 +114,22 @@ export default async function HomePage() {
         </div>
       </nav>
 
+      {stats && (
+        <section className="border-b border-line bg-white" aria-labelledby="stats-heading">
+          <h2 id="stats-heading" className="sr-only">Vanguard in numbers</h2>
+          <dl className="container-page grid grid-cols-2 gap-x-6 gap-y-4 py-6 sm:grid-cols-3 lg:grid-cols-5">
+            {STAT_LABELS.map(({ key, label }) => (
+              <div key={key}>
+                <dt className="text-xs font-semibold text-mute">{label}</dt>
+                <dd className="font-display text-2xl font-extrabold text-pitch-dark">
+                  {new Intl.NumberFormat('en-US').format(stats[key])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
       <div className="container-page grid gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-12 lg:py-20">
         <section aria-labelledby="events-heading">
           <h2 id="events-heading" className={styles.sectionTitle}>
@@ -116,7 +137,11 @@ export default async function HomePage() {
           </h2>
           <ul className="mt-6 divide-y divide-line border-y border-line">
             {featuredEvents.length === 0 && (
-              <li className="py-6 text-sm text-mute">No upcoming events are listed right now.</li>
+              <li className="py-6 text-sm text-mute">
+                {events === null
+                  ? 'Events could not be loaded right now. Try again in a moment.'
+                  : 'No upcoming events are listed right now.'}
+              </li>
             )}
             {featuredEvents.map((event) => {
               const date = dateParts.formatToParts(new Date(event.startsAt));
@@ -165,6 +190,13 @@ export default async function HomePage() {
             Where to train
           </h2>
           <ul className="mt-4 divide-y divide-line">
+            {featuredClubs.length === 0 && (
+              <li className="py-6 text-sm text-mute">
+                {orgs === null
+                  ? 'Clubs could not be loaded right now. Try again in a moment.'
+                  : 'No clubs or academies are listed yet.'}
+              </li>
+            )}
             {featuredClubs.map((org) => (
               <li key={org.slug}>
                 <Link
@@ -209,7 +241,7 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <ProfileExampleCard athletes={sampleAthletes} />
+          <ProfileExampleCard />
         </div>
       </section>
 

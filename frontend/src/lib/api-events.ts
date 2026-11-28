@@ -1,0 +1,166 @@
+import { API_BASE_URL, request } from './auth';
+import type { Attendee } from './checkin';
+import type { toEventPayload } from './event-form';
+import type { EventItem } from './types';
+
+/**
+ * Live events API: public listing and detail, organiser tools, guardian passes and gate check-in.
+ */
+
+const V1 = `${API_BASE_URL}/api/v1`;
+
+export interface ApiEvent extends EventItem {
+  visibility: 'PUBLIC' | 'INVITE_ONLY';
+  gender: 'MALE' | 'FEMALE' | null;
+  registrationDeadline: string | null;
+  cancelled: boolean;
+  acceptingRegistrations: boolean;
+  isOrganizer: boolean;
+  /** The academy or club hosting the event, when it is hosted as one. */
+  organization: { slug: string; name: string } | null;
+}
+
+export interface EventPass {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  startsAt: string;
+  endsAt: string;
+  venue: string;
+  district: string;
+  eventCancelled: boolean;
+  athleteSlug: string;
+  athleteName: string;
+  token: string;
+  code: string;
+  checkedInAt: string | null;
+}
+
+export interface ApiAttendee extends Attendee {
+  checkedInAt: string | null;
+  checkInMethod: 'scan' | 'manual' | null;
+}
+
+export interface SyncResult {
+  registrationId: string;
+  status: 'checked_in' | 'already_checked_in' | 'not_found';
+  checkedInAt?: string;
+}
+
+export type EventPayload = ReturnType<typeof toEventPayload>;
+
+/** Event ids are numeric; anything else cannot be an event. */
+export const isLiveEventId = (id: string) => /^\d+$/.test(id);
+
+export async function getLiveEvents(): Promise<ApiEvent[]> {
+  const { data } = await request<{ data: ApiEvent[] }>(`${V1}/events`);
+  return data;
+}
+
+/**
+ * Upcoming public events for server-rendered pages, cached for a minute.
+ * Returns an empty list when the API cannot be reached, so the page still renders.
+ */
+export async function fetchPublicEvents(filter: { organization?: string } = {}): Promise<ApiEvent[]> {
+  const query = filter.organization ? `?organization=${encodeURIComponent(filter.organization)}` : '';
+  try {
+    const response = await fetch(`${V1}/events${query}`, { headers: { Accept: 'application/json' }, next: { revalidate: 60 } });
+    if (!response.ok) return [];
+    const { data } = (await response.json()) as { data: ApiEvent[] };
+    return data;
+  } catch {
+    return [];
+  }
+}
+
+/** Sends the token when there is one, so organisers can open their own unpublished events. */
+export async function getLiveEvent(id: string, token?: string | null): Promise<ApiEvent> {
+  const { data } = await request<{ data: ApiEvent }>(`${V1}/events/${encodeURIComponent(id)}`, undefined, token ?? undefined);
+  return data;
+}
+
+export async function getMyEvents(token: string): Promise<ApiEvent[]> {
+  const { data } = await request<{ data: ApiEvent[] }>(`${V1}/me/events`, undefined, token);
+  return data;
+}
+
+export async function createEvent(token: string, payload: EventPayload): Promise<ApiEvent> {
+  const { data } = await request<{ data: ApiEvent }>(`${V1}/events`, { ...payload }, token);
+  return data;
+}
+
+export async function updateEvent(token: string, id: string, payload: EventPayload): Promise<ApiEvent> {
+  const { data } = await request<{ data: ApiEvent }>(`${V1}/events/${encodeURIComponent(id)}`, { ...payload }, token, 'PUT');
+  return data;
+}
+
+export async function cancelEvent(token: string, id: string): Promise<ApiEvent> {
+  const { data } = await request<{ data: ApiEvent }>(`${V1}/events/${id}/cancel`, undefined, token, 'POST');
+  return data;
+}
+
+export async function registerForEvent(token: string, eventId: string, athleteSlug: string): Promise<EventPass> {
+  const { data } = await request<{ data: EventPass }>(`${V1}/events/${eventId}/registrations`, { athleteSlug }, token);
+  return data;
+}
+
+export async function getMyPasses(token: string): Promise<EventPass[]> {
+  const { data } = await request<{ data: EventPass[] }>(`${V1}/me/passes`, undefined, token);
+  return data;
+}
+
+export async function cancelPass(token: string, passId: string): Promise<void> {
+  await request(`${V1}/me/passes/${passId}`, undefined, token, 'DELETE');
+}
+
+export async function getEventAttendees(token: string, eventId: string): Promise<ApiAttendee[]> {
+  const { data } = await request<{ data: ApiAttendee[] }>(`${V1}/events/${eventId}/attendees`, undefined, token);
+  return data;
+}
+
+/** Looks a pass up on the server and checks it in. Used when the gate list on the phone does not know the code. */
+export async function checkInPass(
+  token: string,
+  eventId: string,
+  scan: { token: string } | { code: string },
+): Promise<{ data: ApiAttendee; alreadyCheckedIn: boolean }> {
+  return request(`${V1}/events/${eventId}/check-ins`, { ...scan }, token);
+}
+
+export async function syncCheckIns(
+  token: string,
+  eventId: string,
+  checkIns: { registrationId: string; at: string; method: 'scan' | 'manual' }[],
+): Promise<SyncResult[]> {
+  const { data } = await request<{ data: SyncResult[] }>(
+    `${V1}/events/${eventId}/check-ins/sync`,
+    { checkIns: checkIns.map((c) => ({ ...c, registrationId: Number(c.registrationId) })) },
+    token,
+  );
+  return data;
+}
+
+export async function undoCheckIn(token: string, eventId: string, registrationId: string): Promise<void> {
+  await request(`${V1}/events/${eventId}/check-ins/${registrationId}`, undefined, token, 'DELETE');
+}
+
+/* ---------- Offline copies on this phone ---------- */
+
+/** Reads a cached value, or null when storage is unavailable or empty. */
+export function readCache<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCache(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* storage full or blocked: the live copy still works */ }
+}
+
+export const passesCacheKey = (userId: string | number) => `vanguard:passes:${userId}`;
+export const attendeesCacheKey = (eventId: string) => `vanguard:attendees:${eventId}`;

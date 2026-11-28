@@ -1,50 +1,204 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Bookmark, LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react';
 import type { Athlete, SportKey } from '@/lib/types';
 import { SPORT_KEYS } from '@/lib/sports';
-import { activeFilterCount, applyFilters, emptyFilters, type Filters } from '@/lib/discover';
+import { activeFilterCount, emptyFilters, type Filters } from '@/lib/discover';
+import { discoverAthletes } from '@/lib/api';
+import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { FilterBar } from './FilterBar';
 import { AthleteCard } from './AthleteCard';
 import { ShortlistDrawer } from './ShortlistDrawer';
+import { PageHeader } from '@/components/layout/PageHeader';
 
-export function ScoutDashboard({ athletes }: { athletes: Athlete[] }) {
+type Mode = 'loading' | 'live' | 'scout-unapproved' | 'not-permitted' | 'signed-out';
+
+interface LiveResults {
+  athletes: Athlete[];
+  total: number;
+  page: number;
+  lastPage: number;
+}
+
+const SEARCH_DELAY_MS = 300;
+
+/**
+ * Talent search for approved scouts, clubs and admins. Everyone else is told how to get access.
+ */
+export function ScoutDashboard() {
   const params = useSearchParams();
+  const { apiUser, accessToken, ready } = useSession();
   const initialSport = params.get('sport') as SportKey | null;
+  const role = apiRole(apiUser);
+
+  const mode: Mode = !ready
+    ? 'loading'
+    : !apiUser || !accessToken
+      ? 'signed-out'
+      : canViewTalent(apiUser)
+        ? 'live'
+        : role === 'SCOUT'
+          ? 'scout-unapproved'
+          : 'not-permitted';
 
   const [filters, setFilters] = useState<Filters>({
     ...emptyFilters,
     sport: initialSport && SPORT_KEYS.includes(initialSport) ? initialSport : '',
+    query: params.get('q') ?? '',
   });
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [shortlist, setShortlist] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [seen, setSeen] = useState<Record<string, Athlete>>({});
 
-  const results = useMemo(() => applyFilters(athletes, filters), [athletes, filters]);
-  const saved = athletes.filter((a) => shortlist.includes(a.id));
+  const [live, setLive] = useState<LiveResults | null>(null);
+  const [page, setPage] = useState(1);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  /** Changing a filter starts a fresh search from the first page. */
+  const updateFilters = (next: Filters) => {
+    setFilters(next);
+    setPage(1);
+  };
+
+  /** A new search from the top bar (?q=) replaces the name filter, even when this page is already open. */
+  const searchedFor = params.get('q');
+  useEffect(() => {
+    if (searchedFor === null) return;
+    setFilters((current) => (current.query === searchedFor ? current : { ...current, query: searchedFor }));
+    setPage(1);
+  }, [searchedFor]);
+
+  useEffect(() => {
+    if (mode !== 'live' || !accessToken) return;
+    let active = true;
+    setSearching(true);
+    setSearchError('');
+    const timer = window.setTimeout(() => {
+      discoverAthletes(accessToken, filters, page)
+        .then((response) => {
+          if (!active) return;
+          setLive((previous) => ({
+            athletes: page > 1 && previous ? [...previous.athletes, ...response.data] : response.data,
+            total: response.meta.total,
+            page: response.meta.current_page,
+            lastPage: response.meta.last_page,
+          }));
+          setSeen((previous) => ({
+            ...previous,
+            ...Object.fromEntries(response.data.map((athlete) => [athlete.id, athlete])),
+          }));
+        })
+        .catch((cause) => {
+          if (active) setSearchError(cause instanceof Error ? cause.message : 'Search failed. Try again.');
+        })
+        .finally(() => {
+          if (active) setSearching(false);
+        });
+    }, page > 1 ? 0 : SEARCH_DELAY_MS);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [mode, accessToken, filters, page, retry]);
+
+  const results = live?.athletes ?? [];
+  const total = live?.total ?? 0;
+  const saved = shortlist.map((id) => seen[id]).filter((a): a is Athlete => Boolean(a));
   const count = activeFilterCount(filters);
 
   const toggle = (id: string) =>
     setShortlist((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
-  return (
-    <div className="container-page py-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-extrabold">Discover talent</h1>
-          <p className="mt-1 text-sm text-mute">Filter by sport, age, place and physical profile. Only verified coaches and scouts can message athletes.</p>
+  if (mode === 'loading') {
+    return <div className="container-page py-10 text-mute" role="status">Loading your account…</div>;
+  }
+
+  if (mode === 'signed-out') {
+    return (
+      <div className="container-page py-10">
+        <div className="panel mx-auto max-w-xl p-6">
+          <h1 className="text-2xl font-extrabold">Sign in to discover athletes</h1>
+          <p className="mt-2 text-sm text-mute">
+            Athlete portfolios are shown only to verified scouts, coaches and clubs, to protect young players.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link href="/login" className={buttonClass('primary', 'md')}>Sign in</Link>
+            <Link href="/register" className={buttonClass('outline', 'md')}>Create an account</Link>
+          </div>
         </div>
-        <button type="button" onClick={() => setDrawer(true)} className={buttonClass('outline', 'md')}>
-          <Bookmark className="h-4 w-4" aria-hidden="true" />
-          Shortlist ({shortlist.length})
-        </button>
       </div>
+    );
+  }
+
+  if (mode === 'scout-unapproved') {
+    const status = apiUser?.scout_status ?? null;
+    return (
+      <div className="container-page py-10">
+        <div className="panel mx-auto max-w-xl p-6">
+          <h1 className="text-2xl font-extrabold">
+            {status === 'pending' ? 'Your scout application is being reviewed' : 'Get verified to discover athletes'}
+          </h1>
+          <p className="mt-2 text-sm text-mute">
+            {status === 'pending'
+              ? 'A Vanguard administrator checks every scout and coach before they can see athlete portfolios. We will let you know once your application is approved.'
+              : status === 'rejected'
+                ? 'Your last application was not approved. Review the reason, update your details and apply again.'
+                : 'To protect young athletes, every scout and coach is checked by a Vanguard administrator before they can search portfolios. Tell us about your club or organisation to apply.'}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link href="/scout/apply" className={buttonClass('primary', 'md')}>
+              {status === 'pending' ? 'View application' : status === 'rejected' ? 'Update application' : 'Apply for verification'}
+            </Link>
+            <Link href="/dashboard" className={buttonClass('outline', 'md')}>Back to dashboard</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'not-permitted') {
+    return (
+      <div className="container-page py-10">
+        <div className="panel mx-auto max-w-xl p-6">
+          <h1 className="text-2xl font-extrabold">Discovery is for scouts, coaches and clubs</h1>
+          <p className="mt-2 text-sm text-mute">
+            {role
+              ? `Your account is set up as ${ROLE_LABEL[role].toLowerCase()}. Athlete search protects young players, so only scout, coach and club accounts can use it.`
+              : 'Finish setting up your account and choose “Discover athletes” to search athlete portfolios.'}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {!role && <Link href="/onboarding" className={buttonClass('primary', 'md')}>Finish setup</Link>}
+            <Link href="/dashboard" className={buttonClass(role ? 'primary' : 'outline', 'md')}>Back to dashboard</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container-page py-8">
+      <PageHeader
+        icon={Search}
+        title="Discover talent"
+        description="Filter by sport, position, age and place. Families approve every contact request."
+        actions={
+          <button type="button" onClick={() => setDrawer(true)} className={buttonClass('outline', 'md')}>
+            <Bookmark className="h-4 w-4" aria-hidden="true" />
+            Shortlist ({shortlist.length})
+          </button>
+        }
+      />
+
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <div>
@@ -59,14 +213,16 @@ export function ScoutDashboard({ athletes }: { athletes: Athlete[] }) {
             Filters{count > 0 ? ` (${count})` : ''}
           </button>
           <div id="filters-panel" className={cn('panel mt-3 p-4 lg:mt-0 lg:block', filtersOpen ? 'block' : 'hidden')}>
-            <FilterBar filters={filters} onChange={setFilters} />
+            <FilterBar filters={filters} onChange={updateFilters} showPhysical={false} />
           </div>
         </div>
 
-        <section aria-labelledby="results-heading">
+        <section aria-labelledby="results-heading" aria-busy={searching}>
           <div className="mb-3 flex items-center justify-between">
             <h2 id="results-heading" className="text-sm font-medium text-mute" aria-live="polite">
-              {results.length} {results.length === 1 ? 'athlete' : 'athletes'} found
+              {mode === 'live' && searching && !live
+                ? 'Searching…'
+                : `${total} ${total === 1 ? 'athlete' : 'athletes'} found`}
             </h2>
             <div className="flex gap-1" role="group" aria-label="Layout">
               <button type="button" aria-pressed={view === 'grid'} aria-label="Grid view" onClick={() => setView('grid')} className={cn('flex h-10 w-10 items-center justify-center rounded-lg', view === 'grid' ? 'bg-ink text-white' : 'hover:bg-pitch-soft')}>
@@ -78,18 +234,32 @@ export function ScoutDashboard({ athletes }: { athletes: Athlete[] }) {
             </div>
           </div>
 
-          {results.length === 0 ? (
+          {searchError ? (
+            <div role="alert" className="panel p-6 text-center">
+              <p className="font-semibold text-danger">{searchError}</p>
+              <button type="button" onClick={() => setRetry((n) => n + 1)} className={buttonClass('primary', 'md', 'mt-4')}>Try again</button>
+            </div>
+          ) : results.length === 0 && !(mode === 'live' && searching) ? (
             <div className="panel p-8 text-center">
               <p className="font-semibold">No athletes match these filters.</p>
               <p className="mt-1 text-sm text-mute">Widen the age range or choose a larger area, then try again.</p>
-              <button type="button" onClick={() => setFilters(emptyFilters)} className={buttonClass('primary', 'md', 'mt-4')}>Clear all filters</button>
+              <button type="button" onClick={() => updateFilters(emptyFilters)} className={buttonClass('primary', 'md', 'mt-4')}>Clear all filters</button>
             </div>
           ) : (
-            <div className={cn('grid gap-4', view === 'grid' ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1')}>
-              {results.map((a) => (
-                <AthleteCard key={a.id} athlete={a} sport={filters.sport} shortlisted={shortlist.includes(a.id)} onToggleShortlist={toggle} />
-              ))}
-            </div>
+            <>
+              <div className={cn('grid gap-4', view === 'grid' ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1')}>
+                {results.map((a) => (
+                  <AthleteCard key={a.id} athlete={a} sport={filters.sport} shortlisted={shortlist.includes(a.id)} onToggleShortlist={toggle} />
+                ))}
+              </div>
+              {mode === 'live' && live && live.page < live.lastPage && (
+                <div className="mt-6 text-center">
+                  <button type="button" disabled={searching} onClick={() => setPage(live.page + 1)} className={buttonClass('outline', 'md')}>
+                    {searching ? 'Loading…' : 'Show more athletes'}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

@@ -9,6 +9,8 @@ export interface AuthUser {
   gender?: string | null;
   email_verified_at: string | null;
   account_type: string | null;
+  /** Vetting state for scout accounts; scouts can only view athletes once approved. */
+  scout_status?: 'pending' | 'approved' | 'rejected' | null;
   onboarding_goal?: OnboardingGoal | null;
   is_onboarded: boolean;
   onboarding_step: string | null;
@@ -32,7 +34,7 @@ export class AuthApiError extends Error {
   }
 }
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localhost:8000').replace(/\/+$/, '');
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localhost:8000').replace(/\/+$/, '');
 const AUTH_BASE_URL = `${API_BASE_URL}/api/v1/auth`;
 export const ACCESS_TOKEN_KEY = 'vanguard:access-token';
 export const PENDING_EMAIL_KEY = 'vanguard:pending-email';
@@ -59,7 +61,7 @@ function apiErrorCode(payload: ApiResponse): string | undefined {
   return payload.code ?? (typeof payload.error === 'object' ? payload.error.code : undefined);
 }
 
-async function request<T>(url: string, body?: Record<string, unknown>, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
+export async function request<T>(url: string, body?: Record<string, unknown>, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -111,8 +113,9 @@ export async function register(details: {
 
 export type OnboardingGoal = 'my_profile' | 'manage_athlete' | 'discover' | 'organize';
 
-export function completeOnboarding(token: string, goal: OnboardingGoal): Promise<AuthUser> {
-  return request<AuthUser>(`${API_BASE_URL}/api/v1/onboarding`, { goal }, token, 'PUT');
+export async function completeOnboarding(token: string, goal: OnboardingGoal): Promise<AuthUser> {
+  const { data } = await request<{ data: AuthUser }>(`${API_BASE_URL}/api/v1/onboarding`, { goal }, token, 'PUT');
+  return data;
 }
 
 export function getAthleteDraft(token: string): Promise<{ data: AthleteDraftPayload | null }> {
@@ -148,7 +151,8 @@ export async function resetPassword(email: string, token: string, password: stri
 }
 
 export async function getCurrentUser(token: string): Promise<AuthUser> {
-  return request<AuthUser>(`${API_BASE_URL}/api/user`, undefined, token);
+  const { data } = await request<{ data: AuthUser }>(`${API_BASE_URL}/api/v1/me`, undefined, token);
+  return data;
 }
 
 export async function logout(token: string, allDevices = false): Promise<void> {

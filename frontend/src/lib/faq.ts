@@ -119,14 +119,14 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     link: { href: '/events', label: 'Explore events' },
   },
   {
-    id: 'demo-data-vs-live',
+    id: 'who-sees-athlete-profiles',
     category: 'Events & Passes',
-    question: 'Are the profiles, clubs, and events currently shown live or demo examples?',
+    question: 'Who can see the athletes, clubs, and events on Vanguard?',
     summary:
-      'The directory listings, clubs, and tryouts shown in this preview are sample data demonstrating the full Vanguard workflow.',
+      'Events and clubs are public. Athlete portfolios are only shown to signed-in, approved scouts, coaches, and clubs, and to the family that manages the profile.',
     details: [
-      'Sample profiles (such as Aline Uwase, Eric Niyonzima, and David Mugisha) illustrate how sport metrics, video clips, and verified milestones appear to scouts.',
-      'Any draft profile you create under your own account is saved separately from the public sample directory.',
+      'A draft stays private to your account until you choose to publish it.',
+      'Scouts and clubs see an athlete’s age and district, never the date of birth or home village, and only the first letter of a minor’s last name.',
     ],
   },
   {

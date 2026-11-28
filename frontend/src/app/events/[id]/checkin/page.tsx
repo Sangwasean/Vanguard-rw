@@ -1,24 +1,21 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getEvent } from '@/lib/api';
-import { getAttendees } from '@/lib/checkin';
-import { RoleGate } from '@/components/session/RoleGate';
-import { CheckinClient } from '@/components/checkin/CheckinClient';
+import { isLiveEventId } from '@/lib/api-events';
+import { HostGate } from '@/components/events/HostGate';
+import { LiveCheckin } from '@/components/checkin/LiveCheckin';
 
-export const metadata: Metadata = { title: 'Event check-in' };
+export const metadata: Metadata = { title: 'Event check-in', robots: { index: false } };
 
-export default async function CheckinPage({ params }: { params: { id: string } }) {
-  const event = await getEvent(params.id);
-  if (!event) notFound();
+/** Gate check-in for the event's organiser. The API refuses anyone else. */
+export default async function CheckinPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isLiveEventId(id)) notFound();
 
   return (
     <div className="container-page py-6 pb-10">
-      <RoleGate
-        allow={['ORG_ADMIN', 'EVENT_ORGANIZER', 'SUPER_ADMIN']}
-        fallback={<p className="panel mx-auto max-w-xl p-6 text-center">Only event organisers can open check-in. In demo mode, switch the role in the yellow bar.</p>}
-      >
-        <CheckinClient event={event} attendees={getAttendees(event.id)} />
-      </RoleGate>
+      <HostGate action="open check-in">
+        <LiveCheckin eventId={id} />
+      </HostGate>
     </div>
   );
 }

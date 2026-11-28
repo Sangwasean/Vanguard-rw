@@ -1,9 +1,13 @@
 import type { Metadata } from 'next';
-import { getEvents } from '@/lib/api';
-import { EventsExplorer } from '@/components/events/EventsExplorer';
+import { Suspense } from 'react';
+import { LiveEventsExplorer } from '@/components/events/LiveEventsExplorer';
 
 export const metadata: Metadata = { title: 'Events and tryouts' };
 
-export default async function EventsPage() {
-  return <EventsExplorer events={await getEvents()} />;
+export default function EventsPage() {
+  return (
+    <Suspense fallback={<div className="container-page py-10 text-mute" role="status">Loading events…</div>}>
+      <LiveEventsExplorer />
+    </Suspense>
+  );
 }

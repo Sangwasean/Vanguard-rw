@@ -1,52 +1,141 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Video } from 'lucide-react';
-import type { Post } from '@/lib/types';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { CalendarDays, Megaphone } from 'lucide-react';
+import { getFeed, type FeedItem } from '@/lib/api-public';
+import { EVENT_TYPE_LABEL } from '@/lib/events';
+import { useSession } from '@/lib/session';
+import { SPORT_CONFIG } from '@/lib/sports';
 import { buttonClass } from '@/lib/ui';
-import { PostCard } from './PostCard';
+import { formatDate, formatRwf } from '@/lib/utils';
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 
-export function FeedClient({ initial }: { initial: Post[] }) {
-  const [posts, setPosts] = useState(initial);
-  const [text, setText] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+interface FeedState {
+  items: FeedItem[];
+  page: number;
+  lastPage: number;
+}
 
-  function publish(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim() && !file) return;
-    // Real flow: upload video with POST /media/upload-signature, then POST /posts
-    setPosts((p) => [
-      {
-        id: `local-${Date.now()}`, authorName: 'You', authorRole: 'Member', type: file ? 'MEDIA' : 'TEXT',
-        body: text.trim() || 'Shared a video.', hasVideo: !!file, likes: 0, comments: [], createdAt: new Date().toISOString(),
-      },
-      ...p,
-    ]);
-    setText('');
-    setFile(null);
-    if (fileRef.current) fileRef.current.value = '';
+/** Club announcements and newly published events from the API. Athletes never appear here. */
+export function FeedClient() {
+  const { accessToken, ready } = useSession();
+  const [feed, setFeed] = useState<FeedState | null>(null);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    setLoading(true);
+    setError('');
+    getFeed(accessToken, page)
+      .then((response) => {
+        if (!active) return;
+        setFeed((previous) => ({
+          items: page > 1 && previous ? [...previous.items, ...response.data] : response.data,
+          page: response.meta.current_page,
+          lastPage: response.meta.last_page,
+        }));
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'The feed could not be loaded.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, page, retry]);
+
+  if (!ready) {
+    return <p className="text-mute" role="status">Loading…</p>;
+  }
+
+  if (!accessToken) {
+    return (
+      <div className="panel max-w-3xl p-6">
+        <h2 className="text-xl font-extrabold">Sign in to see your feed</h2>
+        <p className="mt-2 text-sm text-mute">
+          The feed shows announcements from clubs and academies and new tryouts, camps and tournaments.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/login" className={buttonClass('primary', 'md')}>Sign in</Link>
+          <Link href="/events" className={buttonClass('outline', 'md')}>Browse events</Link>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <form onSubmit={publish} className="panel p-4">
-        <label htmlFor="post-text" className="label">Share an update</label>
-        <textarea id="post-text" rows={3} className="field py-2" placeholder="Share a result, a clip or an announcement" value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <input ref={fileRef} id="post-video" type="file" accept="video/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            <label htmlFor="post-video" className={buttonClass('outline', 'sm', 'cursor-pointer')}>
-              <Video className="h-4 w-4" aria-hidden="true" />
-              {file ? 'Change video' : 'Add video'}
-            </label>
-            {file && <span className="ml-2 text-xs text-mute">{file.name}</span>}
-          </div>
-          <button type="submit" className={buttonClass('primary', 'md')}>Post</button>
+    <div className="max-w-3xl space-y-4" aria-busy={loading}>
+      {error && (
+        <div role="alert" className="panel p-6 text-center">
+          <p className="font-semibold text-danger">{error}</p>
+          <button type="button" onClick={() => setRetry((n) => n + 1)} className={buttonClass('primary', 'md', 'mt-4')}>
+            Try again
+          </button>
         </div>
-        <p className="mt-2 text-xs text-mute">Keep clips under 90 seconds so they load quickly on mobile data.</p>
-      </form>
-      {posts.map((p) => <PostCard key={p.id} post={p} />)}
+      )}
+
+      {!feed && loading && <p className="text-mute" role="status">Loading the feed…</p>}
+
+      {feed && feed.items.length === 0 && (
+        <div className="panel p-6 text-center">
+          <p className="font-semibold">Nothing here yet</p>
+          <p className="mt-1 text-sm text-mute">Club announcements and new events will appear here as they are published.</p>
+          <Link href="/orgs" className={buttonClass('outline', 'md', 'mt-4')}>Explore clubs</Link>
+        </div>
+      )}
+
+      {feed?.items.map((item) => <FeedCard key={item.id} item={item} />)}
+
+      {feed && feed.page < feed.lastPage && (
+        <div className="text-center">
+          <button type="button" disabled={loading} onClick={() => setPage(feed.page + 1)} className={buttonClass('outline', 'md')}>
+            {loading ? 'Loading…' : 'Show more'}
+          </button>
+        </div>
+      )}
     </div>
+  );
+}
+
+function FeedCard({ item }: { item: FeedItem }) {
+  if (item.kind === 'EVENT') {
+    const { event } = item;
+    return (
+      <article className="panel p-4">
+        <p className="flex items-center gap-2 text-xs font-bold text-pitch-dark">
+          <CalendarDays className="h-4 w-4" aria-hidden="true" />
+          New {EVENT_TYPE_LABEL[event.type].toLowerCase()} · {SPORT_CONFIG[event.sport].label}
+        </p>
+        <h2 className="mt-2 text-lg font-extrabold leading-tight">
+          <Link href={`/events/${event.id}`} className="hover:underline">{event.title}</Link>
+        </h2>
+        <p className="mt-1 text-sm text-mute">
+          {event.host} · {formatDate(event.startsAt, true)} · {event.venue}, {event.district}
+        </p>
+        <p className="mt-1 text-sm font-semibold text-pitch-dark">
+          Ages {event.minAge}–{event.maxAge} · {formatRwf(event.feeRwf)}
+        </p>
+        <p className="mt-3 text-xs text-mute">Published {formatDate(item.occurredAt)}</p>
+      </article>
+    );
+  }
+
+  return (
+    <article className="panel p-4">
+      <p className="flex flex-wrap items-center gap-2 text-xs font-bold text-pitch-dark">
+        <Megaphone className="h-4 w-4" aria-hidden="true" />
+        <Link href={`/orgs/${item.organization.slug}`} className="hover:underline">{item.organization.name}</Link>
+        {item.organization.verified && <VerifiedBadge compact />}
+      </p>
+      <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{item.body}</p>
+      <p className="mt-3 text-xs text-mute">{formatDate(item.occurredAt, true)}</p>
+    </article>
   );
 }

@@ -1,64 +1,122 @@
 'use client';
 
-import type { DashboardData } from '@/lib/dashboard-data';
+import { useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, Search, Settings, UserRound } from 'lucide-react';
-import { ROLE_LABEL, useSession } from '@/lib/session';
-import { VanguardMark } from '@/components/layout/VanguardMark';
-import { Chip } from '@/components/ui/Chip';
-import { GuardianDashboard } from './GuardianDashboard';
-import { ScoutHome } from './ScoutHome';
-import { OrgDashboard } from './OrgDashboard';
-import { OrganizerDashboard } from './OrganizerDashboard';
-import { AdminDashboard } from './AdminDashboard';
+import { useRouter } from 'next/navigation';
+import { AlertCircle } from 'lucide-react';
+import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
+import { navigationFor } from '@/components/layout/navigation';
+import { MyAthletesPanel } from './MyAthletesPanel';
+import { ContactRequestsPanel } from './ContactRequestsPanel';
+import { OrgAdminPanel } from './OrgAdminPanel';
+import { AdminPanel } from './AdminPanel';
+import { RosterInvitesPanel } from './RosterInvitesPanel';
+import { UpcomingPassesPanel } from './UpcomingPassesPanel';
+import { ScoutOverviewPanel } from './ScoutOverviewPanel';
+import { OrganizerPanel } from './OrganizerPanel';
+import { MessagesCard } from './MessagesCard';
+import { QuickActionsCard } from './QuickActionsCard';
+import { RoleHero } from './RoleHero';
+import { CardSkeleton } from './parts';
+import { HeroSkeleton } from './HeroCard';
 
-export function DashboardRouter({ data }: { data: DashboardData }) {
-  const { user, apiUser, ready } = useSession();
+/** Time-of-day greeting in Kigali, with the Kinyarwanda welcome. */
+function greeting(): string {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Kigali' }).format(new Date()));
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
 
-  if (!ready) {
-    return <div className="space-y-3" aria-busy="true"><div className="h-9 w-64 animate-pulse rounded bg-line" /><div className="h-24 animate-pulse rounded-xl bg-line" /></div>;
-  }
+/**
+ * The signed-in dashboard: a welcome line, a "what next" card for the user's role, then their working cards in a
+ * two-column grid (wide main column, narrower side column). Signed-out visitors are sent to sign in.
+ */
+export function DashboardRouter() {
+  const router = useRouter();
+  const { user, apiUser, accessToken, ready } = useSession();
 
-  if (apiUser) {
-    const links = [
-      { href: '/athletes/new', label: 'Athlete profile', description: 'Create or edit your private draft', icon: UserRound },
-      { href: '/scout', label: 'Discover athletes', description: 'Browse sample athlete profiles', icon: Search },
-      { href: '/events', label: 'Events and tryouts', description: 'Browse sample events', icon: CalendarDays },
-      { href: '/settings', label: 'Account settings', description: 'Manage your password and sessions', icon: Settings },
-    ];
+  useEffect(() => {
+    if (ready && !apiUser) router.replace('/login');
+  }, [ready, apiUser, router]);
 
+  if (!ready || !apiUser || !user || !accessToken) {
     return (
-      <div>
-        <VanguardMark />
-        <h1 className="mt-8 text-4xl font-extrabold">Muraho, {user.name.split(' ')[0]}</h1>
-        {!apiUser.is_onboarded && <Link className="mt-4 inline-flex min-h-11 items-center font-semibold text-pitch-dark underline" href="/onboarding">Finish setting up your account</Link>}
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {links.map(({ href, label, description, icon: Icon }) => (
-            <Link key={href} href={href} className="flex min-h-24 items-center gap-4 rounded-xl border border-line bg-white p-4 hover:border-pitch hover:bg-pitch-soft sm:p-5">
-              <Icon className="size-5 shrink-0 text-pitch" aria-hidden="true" />
-              <span className="flex-1"><span className="block font-bold">{label}</span><span className="mt-1 block text-sm text-mute">{description}</span></span>
-              <ArrowRight className="size-4 shrink-0 text-pitch" aria-hidden="true" />
-            </Link>
-          ))}
+      <div className="space-y-6">
+        <div className="h-10 w-72 animate-pulse rounded-lg bg-line/70" />
+        <HeroSkeleton />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <CardSkeleton className="h-64" />
+          <CardSkeleton className="h-64" />
         </div>
       </div>
     );
   }
 
+  const role = apiRole(apiUser);
+  const talent = canViewTalent(apiUser);
+  const today = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Kigali' }).format(new Date());
+  const quickActions = navigationFor(apiUser)
+    .slice(1)
+    .flatMap((group) => group.items)
+    .slice(0, 6);
+
+  const main: React.ReactNode[] = [];
+  const side: React.ReactNode[] = [];
+
+  if (role === 'GUARDIAN') {
+    main.push(<MyAthletesPanel key="athletes" token={accessToken} />, <ContactRequestsPanel key="requests" token={accessToken} />);
+    side.push(<UpcomingPassesPanel key="passes" token={accessToken} />, <RosterInvitesPanel key="roster" token={accessToken} />, <MessagesCard key="messages" token={accessToken} />);
+  }
+  if (role === 'SCOUT' && talent) {
+    main.push(<ScoutOverviewPanel key="scout" token={accessToken} apiUser={apiUser} />);
+    side.push(<MessagesCard key="messages" token={accessToken} />);
+  }
+  if (role === 'ORG_ADMIN') {
+    main.push(
+      <div key="club" id="club-admin" className="scroll-mt-24"><OrgAdminPanel token={accessToken} /></div>,
+      <OrganizerPanel key="events" token={accessToken} />,
+    );
+    side.push(<ScoutOverviewPanel key="scout" token={accessToken} apiUser={apiUser} />, <MessagesCard key="messages" token={accessToken} />);
+  }
+  if (role === 'EVENT_ORGANIZER') {
+    main.push(<OrganizerPanel key="events" token={accessToken} />);
+  }
+  if (role === 'SUPER_ADMIN') {
+    main.push(<AdminPanel key="admin" token={accessToken} />);
+  }
+  side.push(<QuickActionsCard key="quick" actions={quickActions} />);
+
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-3xl font-extrabold">Muraho, {user.name.split(' ')[0]}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute">
-          <Chip tone="green">{ROLE_LABEL[user.role]}</Chip>
-          {user.org && <span>{user.org}</span>}
-        </p>
+    <div className="space-y-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-mute">{today}</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {greeting()}, {user.name.split(' ')[0]}
+          </h1>
+          <p className="mt-1 text-[15px] text-mute">
+            Muraho! {role ? `You are signed in as ${ROLE_LABEL[role].toLowerCase()}.` : 'Welcome to Vanguard.'}
+          </p>
+        </div>
+      </header>
+
+      {!apiUser.is_onboarded && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-sun bg-sun-soft/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-2 text-sm font-medium">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            Finish setting up your account so we can show you the right tools.
+          </p>
+          <Link href="/onboarding" className="inline-flex min-h-11 items-center rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90">Finish setup</Link>
+        </div>
+      )}
+
+      <RoleHero apiUser={apiUser} token={accessToken} />
+
+      <div className={main.length ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'grid gap-6'}>
+        {main.length > 0 && <div className="min-w-0 space-y-6">{main}</div>}
+        <div className="min-w-0 space-y-6">{side}</div>
       </div>
-      {user.role === 'GUARDIAN' && <GuardianDashboard data={data} />}
-      {user.role === 'SCOUT' && <ScoutHome data={data} />}
-      {user.role === 'ORG_ADMIN' && <OrgDashboard data={data} />}
-      {user.role === 'EVENT_ORGANIZER' && <OrganizerDashboard data={data} />}
-      {user.role === 'SUPER_ADMIN' && <AdminDashboard data={data} />}
     </div>
   );
 }

@@ -5,7 +5,6 @@ import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
 import { buttonClass } from '@/lib/ui';
 import { formatDate } from '@/lib/utils';
-import { shortCode } from '@/lib/checkin';
 
 export interface PassData {
   eventTitle: string;
@@ -13,6 +12,8 @@ export interface PassData {
   startsAt: string;
   venue: string;
   token: string;
+  /** The 6-character backup code the server issued with the pass. */
+  code: string;
 }
 
 export function QrPass({ pass }: { pass: PassData }) {
@@ -45,7 +46,7 @@ export function QrPass({ pass }: { pass: PassData }) {
           <p className="font-semibold">{pass.athleteName}</p>
           <p className="text-sm text-mute">{formatDate(pass.startsAt, true)}</p>
           <p className="text-sm text-mute">{pass.venue}</p>
-          <p className="mt-1 text-sm font-medium">Backup code: <span className="font-mono tracking-widest">{shortCode(pass.token)}</span></p>
+          <p className="mt-1 text-sm font-medium">Backup code: <span className="font-mono tracking-widest">{pass.code}</span></p>
         </div>
         <p className="text-center text-xs text-mute">Show this code at the gate. It works without internet once saved.</p>
         {src && (

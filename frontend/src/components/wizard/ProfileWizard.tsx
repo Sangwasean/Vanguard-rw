@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { SetupFrame } from '@/components/layout/SetupFrame';
 import { getAthleteDraft, saveAthleteDraft } from '@/lib/auth';
-import { useSession } from '@/lib/session';
+import { publishAthleteProfile } from '@/lib/api';
+import { apiRole, useSession } from '@/lib/session';
+import type { AthleteProfile } from '@/lib/types';
 import { SPORT_CONFIG } from '@/lib/sports';
 import {
   LAST_STEP,
@@ -30,7 +32,7 @@ export function ProfileWizard() {
   const { apiUser, ready, accessToken } = useSession();
 
   return ready && apiUser && accessToken ? (
-    <AthleteForm key={apiUser.id} token={accessToken} />
+    <AthleteForm key={apiUser.id} token={accessToken} canPublish={apiRole(apiUser) === 'GUARDIAN'} />
   ) : (
     <SetupFrame
       title="Athlete profile"
@@ -61,7 +63,7 @@ export function ProfileWizard() {
   );
 }
 
-function AthleteForm({ token }: { token: string }) {
+function AthleteForm({ token, canPublish }: { token: string; canPublish: boolean }) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [errors, setErrors] = useState<Errors>({});
@@ -70,6 +72,7 @@ function AthleteForm({ token }: { token: string }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const [published, setPublished] = useState<AthleteProfile | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLDivElement>(null);
 
@@ -95,7 +98,7 @@ function AthleteForm({ token }: { token: string }) {
 
   useEffect(() => {
     if (loadState === 'ready') heading.current?.focus();
-  }, [step, saved, loadState]);
+  }, [step, saved, published, loadState]);
 
   function update(patch: Partial<Draft>) {
     const next = { ...draft, ...patch };
@@ -140,6 +143,26 @@ function AthleteForm({ token }: { token: string }) {
     }
   }
 
+  async function publish() {
+    if (busy) return;
+    setBusy(true);
+    setFailure('');
+    try {
+      setPublished(await publishAthleteProfile(token, toPayload(draft)));
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : 'Could not publish the profile. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startAnotherAthlete() {
+    setPublished(null);
+    setSaved(false);
+    setDraft(emptyDraft);
+    go(0);
+  }
+
   const props = { d: draft, errors, update };
   const locationText = [draft.village, draft.cell, draft.sector, draft.district, draft.province]
     .filter(Boolean)
@@ -151,7 +174,7 @@ function AthleteForm({ token }: { token: string }) {
       subtitle="Build a private portfolio for tryouts and scouts."
       step={step}
       steps={STEPS}
-      onJump={busy || saved || loadState !== 'ready' ? undefined : go}
+      onJump={busy || saved || published || loadState !== 'ready' ? undefined : go}
     >
       {loadState === 'loading' ? (
         <p role="status">Loading your draft…</p>
@@ -169,6 +192,31 @@ function AthleteForm({ token }: { token: string }) {
             Try again
           </button>
         </>
+      ) : published ? (
+        <div>
+          <CheckCircle2 className="mb-4 size-10 text-pitch" aria-hidden="true" />
+          <h1 ref={heading} tabIndex={-1} className="text-3xl font-extrabold sm:text-4xl">
+            Profile published
+          </h1>
+          <p className="mt-2 break-words text-base font-semibold text-ink">
+            {published.firstName} {published.lastName}
+          </p>
+          <p className="mt-1 text-sm text-mute">
+            Scouts, coaches and clubs on Vanguard can now find this portfolio. They see the athlete’s age and
+            district, never the date of birth or home village, and must ask you before making contact.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href={`/athletes/${published.slug}`} className={buttonClass('primary')}>
+              View portfolio
+            </Link>
+            <button type="button" className={buttonClass('outline')} onClick={startAnotherAthlete}>
+              Add another athlete
+            </button>
+            <Link href="/dashboard" className={buttonClass('ghost')}>
+              Back to dashboard
+            </Link>
+          </div>
+        </div>
       ) : saved ? (
         <div>
           <CheckCircle2 className="mb-4 size-10 text-pitch" aria-hidden="true" />
@@ -186,10 +234,26 @@ function AthleteForm({ token }: { token: string }) {
               .filter(Boolean)
               .join(' · ')}
           </p>
+          <p className="mt-4 text-sm text-mute">
+            {canPublish
+              ? 'Publish when you are ready. Scouts, coaches and clubs will be able to find the portfolio, and they must ask you before making contact.'
+              : 'Only parent, guardian and athlete accounts can publish athlete profiles.'}
+          </p>
+          {failure && (
+            <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-danger">
+              {failure}
+            </p>
+          )}
           <div className="mt-7 flex flex-wrap gap-3">
+            {canPublish && (
+              <button type="button" disabled={busy} className={buttonClass('primary')} onClick={() => void publish()}>
+                {busy ? 'Publishing…' : 'Publish profile'}
+              </button>
+            )}
             <button
               type="button"
-              className={buttonClass('primary')}
+              disabled={busy}
+              className={buttonClass(canPublish ? 'outline' : 'primary')}
               onClick={() => {
                 setSaved(false);
                 go(0);

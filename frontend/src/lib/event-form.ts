@@ -10,6 +10,8 @@ export interface EventForm {
   gender: '' | 'MALE' | 'FEMALE'; visibility: 'PUBLIC' | 'INVITE_ONLY';
   host: string; province: string; district: string; sector: string; venue: string;
   lat: number | null; lng: number | null;
+  /** Slug of the academy or club hosting the event, or '' for the organiser themselves. */
+  organizationSlug: string;
 }
 
 export const emptyEventForm: EventForm = {
@@ -18,7 +20,37 @@ export const emptyEventForm: EventForm = {
   feeRwf: '0', capacity: '', minAge: '', maxAge: '',
   gender: '', visibility: 'PUBLIC', host: '', province: '', district: '', sector: '', venue: '',
   lat: null, lng: null,
+  organizationSlug: '',
 };
+
+/** Splits an ISO timestamp into the Kigali date (YYYY-MM-DD) and time (HH:MM) the form fields use. */
+function kigaliParts(iso: string): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Kigali', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour').replace('24', '00')}:${get('minute')}` };
+}
+
+/** Fills the form from an event loaded from the API, for editing. */
+export function eventToForm(event: {
+  title: string; type: EventType; sport: SportKey; description: string; startsAt: string; endsAt: string;
+  registrationDeadline: string | null; feeRwf: number; capacity: number; minAge: number; maxAge: number;
+  gender: 'MALE' | 'FEMALE' | null; visibility: 'PUBLIC' | 'INVITE_ONLY'; host: string; province: string;
+  district: string; sector: string; venue: string; lat: number; lng: number; organization: { slug: string } | null;
+}): EventForm {
+  const start = kigaliParts(event.startsAt);
+  const end = kigaliParts(event.endsAt);
+  return {
+    title: event.title, type: event.type, sport: event.sport, description: event.description,
+    startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time,
+    deadline: event.registrationDeadline ? kigaliParts(event.registrationDeadline).date : '',
+    feeRwf: String(event.feeRwf), capacity: String(event.capacity), minAge: String(event.minAge), maxAge: String(event.maxAge),
+    gender: event.gender ?? '', visibility: event.visibility, host: event.host,
+    province: event.province, district: event.district, sector: event.sector, venue: event.venue,
+    lat: event.lat, lng: event.lng, organizationSlug: event.organization?.slug ?? '',
+  };
+}
 
 export type FormErrors = Record<string, string>;
 
@@ -98,5 +130,6 @@ export function toEventPayload(f: EventForm) {
     venueName: f.venue.trim(),
     lat: f.lat,
     lng: f.lng,
+    organizationSlug: f.organizationSlug || undefined,
   };
 }

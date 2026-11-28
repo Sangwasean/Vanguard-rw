@@ -2,9 +2,15 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { CheckCircle2, Send } from 'lucide-react';
+import { submitContactMessage, type ContactTopic } from '@/lib/api-public';
+import { AuthApiError } from '@/lib/auth';
+import { useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 
-type TopicValue = 'support' | 'club' | 'event' | 'safeguarding' | 'general';
+type TopicValue = ContactTopic;
+
+/** Maps API field names to this form's error keys. */
+const SERVER_FIELDS: Record<string, string> = { name: 'name', email: 'email', message: 'message', phone: 'phone', organization: 'organization', topic: 'topic' };
 
 const TOPICS: { value: TopicValue; label: string }[] = [
   { value: 'support', label: 'Athlete or parent support' },
@@ -31,6 +37,9 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState('');
+  const { accessToken } = useSession();
 
   function validate() {
     const next: Record<string, string> = {};
@@ -46,16 +55,44 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
     return next;
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (sending) return;
     const nextErrors = validate();
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
     }
     setErrors({});
-    const refCode = `VG-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    setSubmittedRef(refCode);
+    setFailure('');
+    setSending(true);
+    try {
+      const reference = await submitContactMessage({
+        topic,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        organization: organization.trim() || undefined,
+        message: message.trim(),
+      }, accessToken);
+      setSubmittedRef(reference);
+    } catch (cause) {
+      if (cause instanceof AuthApiError && cause.errors) {
+        const fieldErrors: Record<string, string> = {};
+        for (const [field, messages] of Object.entries(cause.errors)) {
+          const key = SERVER_FIELDS[field];
+          if (key && messages?.[0]) fieldErrors[key] = messages[0];
+        }
+        setErrors(fieldErrors);
+      }
+      setFailure(
+        cause instanceof AuthApiError && cause.status === 429
+          ? 'You have sent several messages recently. Please wait a while and try again, or email us directly.'
+          : cause instanceof Error ? cause.message : 'Your message could not be sent. Please try again.',
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   function handleReset() {
@@ -65,6 +102,7 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
     setOrganization('');
     setMessage('');
     setErrors({});
+    setFailure('');
     setSubmittedRef(null);
   }
 
@@ -97,7 +135,7 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
 
   return (
     <form
-      onSubmit={handleSubmit}
+      onSubmit={(event) => void handleSubmit(event)}
       noValidate
       className="rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8"
     >
@@ -183,8 +221,15 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+250 7XX XXX XXX"
+              aria-invalid={Boolean(errors.phone)}
+              aria-describedby={errors.phone ? `${baseId}-phone-err` : undefined}
               className="field"
             />
+            {errors.phone && (
+              <p id={`${baseId}-phone-err`} role="alert" className="mt-1 text-xs font-medium text-danger">
+                {errors.phone}
+              </p>
+            )}
           </div>
 
           <div>
@@ -227,13 +272,19 @@ export function ContactForm({ initialTopic }: { initialTopic?: string }) {
           )}
         </div>
 
+        {failure && (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">
+            {failure}
+          </p>
+        )}
+
         <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-mute">
             For urgent under-18 safeguarding concerns, email{' '}
             <span className="font-semibold text-ink">safeguarding@vanguard.rw</span> directly.
           </p>
-          <button type="submit" className={`${buttonClass('primary', 'lg')} shrink-0`}>
-            Send message <Send size={16} aria-hidden="true" />
+          <button type="submit" disabled={sending} className={`${buttonClass('primary', 'lg')} shrink-0`}>
+            {sending ? 'Sending…' : 'Send message'} {!sending && <Send size={16} aria-hidden="true" />}
           </button>
         </div>
       </div>

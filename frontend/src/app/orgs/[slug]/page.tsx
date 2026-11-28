@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Calendar, Clock, Dumbbell, MapPin, Users } from 'lucide-react';
-import { getAthletes, getEvents, getMyChildren } from '@/lib/api';
-import { ORG_TYPE_LABEL, getOrg, getOrgs, orgEvents, orgRoster } from '@/lib/orgs';
+import { fetchPublicEvents } from '@/lib/api-events';
+import { ORG_TYPE_LABEL, getOrg, getOrgs, orgRoster } from '@/lib/orgs';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { formatDate, fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
@@ -13,40 +13,43 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { EventCard } from '@/components/events/EventCard';
 import { OrgActions } from '@/components/orgs/OrgActions';
 
-type Props = { params: { slug: string } };
+type Props = { params: Promise<{ slug: string }> };
+
+export const revalidate = 60;
 
 export async function generateStaticParams() {
   return (await getOrgs()).map((o) => ({ slug: o.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const o = await getOrg(params.slug);
+  const { slug } = await params;
+  const o = await getOrg(slug);
   return o ? { title: o.name, description: o.description } : { title: 'Organisation not found' };
 }
 
 export default async function OrgPage({ params }: Props) {
-  const org = await getOrg(params.slug);
+  const { slug } = await params;
+  const org = await getOrg(slug);
   if (!org) notFound();
-  const [athletes, events, kids] = await Promise.all([getAthletes(), getEvents(), getMyChildren()]);
-  const roster = orgRoster(org, athletes);
-  const hosted = orgEvents(org, events);
+  const hosted = await fetchPublicEvents({ organization: org.slug });
+  const roster = orgRoster(org);
 
   return (
     <>
-      <section className="relative overflow-hidden bg-ink text-white">
+      <section className="relative overflow-hidden bg-gradient-to-br from-pitch-dark via-ink to-ink text-white">
         <PitchLines className="pointer-events-none absolute inset-0 h-full w-full text-white/[0.07]" />
         <div className="container-page relative flex flex-col gap-5 py-8 sm:flex-row sm:items-end md:py-12">
-          <Avatar name={org.name} size="xl" />
+          <span className="w-fit rounded-full bg-white/10 p-1.5 ring-1 ring-white/25"><Avatar name={org.name} size="xl" /></span>
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              {org.verified ? <VerifiedBadge /> : <Chip tone="dark">Verification in progress</Chip>}
+              {org.verified ? <VerifiedBadge organisation /> : <Chip tone="dark">Verification in progress</Chip>}
               <Chip tone="dark">{ORG_TYPE_LABEL[org.type]}</Chip>
               {org.sports.map((s) => <Chip key={s} tone="dark">{SPORT_CONFIG[s].label}</Chip>)}
             </div>
             <h1 className="text-4xl font-extrabold leading-none sm:text-5xl">{org.name}</h1>
             <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/80">
               <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden="true" />{org.sector}, {org.district}, {org.province}</span>
-              <span>Since {org.founded}</span>
+              {org.founded ? <span>Since {org.founded}</span> : null}
             </p>
           </div>
         </div>
@@ -93,7 +96,7 @@ export default async function OrgPage({ params }: Props) {
           {org.type !== 'FEDERATION' && (
             <section aria-labelledby="roster-h">
               <h2 id="roster-h" className="mb-1 text-xl font-bold">Athletes</h2>
-              <p className="mb-3 text-sm text-mute">Only athletes whose guardians agreed to be listed appear here.</p>
+              <p className="mb-3 text-sm text-mute">Only athletes whose guardians agreed to be listed appear here. Portfolios open for signed-in scouts, coaches and clubs.</p>
               {roster.length === 0 ? (
                 <p className="panel p-4 text-sm text-mute">No athletes are listed yet.</p>
               ) : (
@@ -103,7 +106,7 @@ export default async function OrgPage({ params }: Props) {
                       <Avatar name={fullName(a)} size="sm" />
                       <div className="min-w-0 flex-1">
                         <Link href={`/athletes/${a.slug}`} className="block truncate font-semibold hover:underline">{fullName(a)}</Link>
-                        <p className="text-xs text-mute">Age {a.age}, {a.sports.map((s) => SPORT_CONFIG[s.sport].label).join(', ')}</p>
+                        <p className="text-xs text-mute">Age {a.age}, {a.sports.map((s) => SPORT_CONFIG[s].label).join(', ')}</p>
                       </div>
                       {a.verified && <VerifiedBadge compact />}
                     </li>
@@ -115,7 +118,7 @@ export default async function OrgPage({ params }: Props) {
         </div>
 
         <aside>
-          <OrgActions org={{ slug: org.slug, name: org.name, type: org.type, followers: org.followers }} kids={kids} />
+          <OrgActions org={{ slug: org.slug, name: org.name, type: org.type, followers: org.followers }} />
           <p className="mt-4 text-xs text-mute">Phone numbers and addresses are not shown. Verified coaches and scouts contact organisations through Vanguard messages.</p>
         </aside>
       </div>
