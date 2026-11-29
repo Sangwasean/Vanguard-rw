@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
  * statistics that reach the sport's minimum sample. Equal ratings share a rank (1, 2, 2, 4).
  *
  * @phpstan-type RankedLine array{line: AthleteStatLine, rank: int}
- * @phpstan-type RankSummary array{rank: int, total: int, sport: string, season: string, ageGroup: string, rating: float}
+ * @phpstan-type RankSummary array{rank: int, total: int, sport: string, season: string, ageGroup: string, gender: string, rating: float}
  */
 class RankingService
 {
@@ -78,6 +78,34 @@ class RankingService
     }
 
     /**
+     * Separate ranked tables for every age group and category (gender) present in the results, youngest first and
+     * girls before boys within an age group. Ranks restart at 1 in each table, so athletes are only ever compared
+     * with others of the same age group and category, matching the rank badge shown on their profile.
+     *
+     * @param  array{ageGroup?: string|null, gender?: string|null, district?: string|null}  $filters
+     * @return Collection<int, array{ageGroup: string, gender: string, entries: Collection<int, RankedLine>}>
+     */
+    public function rankedGroups(string $sport, string $season, array $filters = []): Collection
+    {
+        $ageOrder = array_flip(array_keys(self::AGE_GROUPS));
+        $genderOrder = ['FEMALE' => 0, 'MALE' => 1];
+
+        return $this->rank($sport, $season, $filters)
+            ->groupBy(fn (array $entry): string => self::ageGroupFor($entry['line']->athleteProfile->age()).'|'.$entry['line']->athleteProfile->gender)
+            ->map(function (Collection $entries, string $key): array {
+                [$ageGroup, $gender] = explode('|', $key);
+
+                return [
+                    'ageGroup' => $ageGroup,
+                    'gender' => $gender,
+                    'entries' => $this->assignRanks($entries->pluck('line')),
+                ];
+            })
+            ->sortBy(fn (array $group): int => ($ageOrder[$group['ageGroup']] ?? 99) * 10 + ($genderOrder[$group['gender']] ?? 9))
+            ->values();
+    }
+
+    /**
      * Each athlete's best national rank (within their own age group and gender), using their latest qualified season
      * per sport. Athletes without a rank map to null.
      *
@@ -138,6 +166,7 @@ class RankingService
             'sport' => $line->sport,
             'season' => $line->season,
             'ageGroup' => $ageGroup,
+            'gender' => $athlete->gender,
             'rating' => (float) $line->rating,
         ];
     }

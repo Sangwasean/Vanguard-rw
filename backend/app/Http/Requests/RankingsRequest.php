@@ -34,7 +34,11 @@ class RankingsRequest extends FormRequest
             'gender' => ['nullable', Rule::in(['MALE', 'FEMALE'])],
             'district' => ['nullable', 'string', 'max:80'],
             'season' => ['nullable', 'string', 'regex:/^\d{4}$/'],
-            'limit' => ['nullable', 'integer', 'between:1,100'],
+            'q' => ['nullable', 'string', 'max:80'],
+            'club' => ['nullable', 'string', 'max:140'],
+            'verified' => ['nullable', 'boolean'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', Rule::in([10, 25, 50])],
         ];
     }
 }

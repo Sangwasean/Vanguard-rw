@@ -2,6 +2,7 @@
 
 use App\Models\AthleteProfile;
 use App\Models\AthleteStatLine;
+use App\Models\Organization;
 use App\Models\User;
 use App\Services\Rankings\RankingService;
 
@@ -29,28 +30,115 @@ it('ranks athletes by rating, with ties sharing a rank', function () {
     soccerLine($last, 1);
 
     $response = $this->withToken($this->scoutToken)
-        ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U16')
+        ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U16&gender=FEMALE')
         ->assertOk()
+        ->assertJsonPath('meta.ageGroup', 'U16')
+        ->assertJsonPath('meta.gender', 'FEMALE')
         ->assertJsonPath('meta.total', 4)
-        ->assertJsonPath('data.0.athlete.slug', $first->slug)
-        ->assertJsonPath('data.0.rank', 1)
-        ->assertJsonPath('data.3.rank', 4);
+        ->assertJsonPath('data.0.athlete.slug', $first->slug);
 
     expect(collect($response->json('data'))->pluck('rank')->all())->toBe([1, 2, 2, 4]);
 });
 
-it('filters by age group, gender and district', function () {
-    $u16Girl = AthleteProfile::factory()->aged(15)->create(['gender' => 'FEMALE', 'district' => 'Gasabo']);
-    soccerLine($u16Girl, 3);
-    soccerLine(AthleteProfile::factory()->aged(15)->create(['gender' => 'MALE', 'district' => 'Gasabo']), 4);
-    soccerLine(AthleteProfile::factory()->aged(19)->create(['gender' => 'FEMALE', 'district' => 'Gasabo']), 5);
+it('never ranks athletes against other age groups or categories, and matches their badge', function () {
+    $girl15 = AthleteProfile::factory()->aged(15)->create(['gender' => 'FEMALE']);
+    $boy15 = AthleteProfile::factory()->aged(15)->create(['gender' => 'MALE']);
+    $man19 = AthleteProfile::factory()->aged(19)->create(['gender' => 'MALE']);
+    soccerLine($girl15, 9);
+    soccerLine($boy15, 2);
+    soccerLine($man19, 8);
+
+    $response = $this->withToken($this->scoutToken)->getJson('/api/v1/rankings?sport=SOCCER')->assertOk();
+
+    expect(collect($response->json('groups'))->map(fn (array $group) => $group['ageGroup'].' '.$group['gender'].' '.$group['total'])->all())
+        ->toBe(['U16 FEMALE 1', 'U16 MALE 1', 'U21 MALE 1']);
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U21&gender=MALE')
+        ->assertJsonPath('data.0.athlete.slug', $man19->slug)
+        ->assertJsonPath('data.0.rank', 1);
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/athletes/'.$man19->slug.'/stats')
+        ->assertOk()
+        ->assertJsonPath('data.0.rank.rank', 1)
+        ->assertJsonPath('data.0.rank.ageGroup', 'U21')
+        ->assertJsonPath('data.0.rank.gender', 'MALE');
+});
+
+it('shows the first table when no age group or category is chosen', function () {
+    soccerLine(AthleteProfile::factory()->aged(19)->create(['gender' => 'MALE']), 5);
+    $youngest = AthleteProfile::factory()->aged(13)->create(['gender' => 'FEMALE']);
+    soccerLine($youngest, 3);
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/rankings?sport=SOCCER')
+        ->assertJsonPath('meta.ageGroup', 'U14')
+        ->assertJsonPath('meta.gender', 'FEMALE')
+        ->assertJsonPath('data.0.athlete.slug', $youngest->slug);
+});
+
+it('paginates the listed rows', function () {
+    foreach (range(1, 12) as $goals) {
+        soccerLine(AthleteProfile::factory()->aged(15)->create(['gender' => 'MALE']), $goals);
+    }
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U16&gender=MALE&per_page=10&page=2')
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.rank', 11)
+        ->assertJsonPath('meta.page', 2)
+        ->assertJsonPath('meta.lastPage', 2)
+        ->assertJsonPath('meta.total', 12);
+});
+
+it('keeps true ranks when searching, filtering by club or showing verified athletes only', function () {
+    $top = AthleteProfile::factory()->aged(15)->create(['gender' => 'FEMALE', 'first_name' => 'Aline']);
+    $second = AthleteProfile::factory()->aged(15)->verified()->create(['gender' => 'FEMALE', 'first_name' => 'Grace']);
+    soccerLine($top, 9);
+    $club = Organization::factory()->create();
+    soccerLine($second, 5)->forceFill(['organization_id' => $club->id])->save();
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U16&gender=FEMALE&q=grace')
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.rank', 2)
+        ->assertJsonPath('meta.groupTotal', 2)
+        ->assertJsonPath('meta.total', 1);
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U16&gender=FEMALE&verified=1')
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.athlete.slug', $second->slug)
+        ->assertJsonPath('data.0.rank', 2);
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U16&gender=FEMALE&club='.$club->slug)
+        ->assertJsonPath('data.0.athlete.slug', $second->slug);
+});
+
+it('only matches minors by first name when searching', function () {
+    $minor = AthleteProfile::factory()->aged(14)->create(['gender' => 'FEMALE', 'first_name' => 'Divine', 'last_name' => 'Niyonsaba']);
+    soccerLine($minor, 4);
+
+    $this->withToken($this->scoutToken)
+        ->getJson('/api/v1/rankings?sport=SOCCER&q=niyonsaba')
+        ->assertJsonCount(0, 'data');
+});
+
+it('filters by district, ranking within it', function () {
+    $gasabo = AthleteProfile::factory()->aged(15)->create(['gender' => 'FEMALE', 'district' => 'Gasabo']);
+    soccerLine($gasabo, 3);
     soccerLine(AthleteProfile::factory()->aged(15)->create(['gender' => 'FEMALE', 'district' => 'Kicukiro']), 6);
 
     $this->withToken($this->scoutToken)
         ->getJson('/api/v1/rankings?sport=SOCCER&age_group=U16&gender=FEMALE&district=Gasabo')
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.athlete.slug', $u16Girl->slug);
+        ->assertJsonPath('data.0.athlete.slug', $gasabo->slug)
+        ->assertJsonPath('data.0.rank', 1)
+        ->assertJsonPath('meta.scope', 'district');
 });
 
 it('leaves out unpublished athletes, small samples and other seasons', function () {
@@ -61,12 +149,13 @@ it('leaves out unpublished athletes, small samples and other seasons', function 
     $this->withToken($this->scoutToken)
         ->getJson('/api/v1/rankings?sport=SOCCER')
         ->assertOk()
-        ->assertJsonCount(0, 'data');
+        ->assertJsonCount(0, 'data')
+        ->assertJsonCount(0, 'groups');
 });
 
 it('ranks swimmers fastest first', function () {
-    $slow = AthleteProfile::factory()->create();
-    $fast = AthleteProfile::factory()->create();
+    $slow = AthleteProfile::factory()->create(['gender' => 'MALE']);
+    $fast = AthleteProfile::factory()->create(['gender' => 'MALE']);
     AthleteStatLine::factory()->metrics('SWIMMING', ['races' => 2, 'best_50m_seconds' => 34.5])->create(['athlete_profile_id' => $slow->id]);
     AthleteStatLine::factory()->metrics('SWIMMING', ['races' => 2, 'best_50m_seconds' => 29.9])->create(['athlete_profile_id' => $fast->id]);
 

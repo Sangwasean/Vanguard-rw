@@ -148,6 +148,7 @@ class DemoDataSeeder extends Seeder
         ], 'guardian2@vanguard.test');
 
         $this->seedStatistics($club);
+        $this->seedRankingAthletes($club);
 
         $this->command?->info('Demo data seeded. Every account below uses the password '.self::DEMO_PASSWORD);
         $this->command?->table(['Email', 'Role'], [
@@ -161,6 +162,7 @@ class DemoDataSeeder extends Seeder
             ['club@vanguard.test', 'Club admin (Remera Football Academy)'],
             ['organizer@vanguard.test', 'Event organiser (3 events)'],
             ['newuser@vanguard.test', 'New account (not onboarded)'],
+            ['families@vanguard.test', 'Parent owning 54 fictional ranked athletes (for rankings)'],
         ]);
     }
 
@@ -189,6 +191,116 @@ class DemoDataSeeder extends Seeder
                 'organization_id' => $club->id,
             ])->save();
         }
+    }
+
+    /**
+     * Fictional ranked athletes across sports, age groups, categories and clubs, so rankings, tabs, filters and
+     * pagination have realistic data to show. Values come from a fixed seed, so every reseed looks the same.
+     */
+    private function seedRankingAthletes(Organization $club): void
+    {
+        mt_srand(2026);
+        $families = $this->user('families@vanguard.test', 'Demo', 'Families', Role::Guardian);
+        $season = RankingService::currentSeason();
+        $recorder = $club->registrars()->first() ?? $club->admins()->first();
+
+        $clubs = [$club];
+        foreach ([['Huye Stars Academy', 'huye-stars-academy', 'Southern Province', 'Huye', 'Ngoma'], ['Rubavu Lakeside Club', 'rubavu-lakeside-club', 'Western Province', 'Rubavu', 'Gisenyi']] as [$name, $slug, $province, $district, $sector]) {
+            $organization = new Organization([
+                'name' => $name,
+                'type' => 'ACADEMY',
+                'sports' => ['SOCCER', 'BASKETBALL', 'NETBALL'],
+                'province' => $province,
+                'district' => $district,
+                'sector' => $sector,
+                'founded' => 2016,
+                'description' => "Youth academy in {$district}.",
+                'age_groups' => ['U14', 'U16', 'U18'],
+                'schedule' => 'Tue, Thu, Sat',
+                'facilities' => 'Pitch and court',
+            ]);
+            $organization->forceFill(['slug' => $slug, 'verified_at' => now()])->save();
+            $clubs[] = $organization;
+        }
+
+        $places = [
+            ['City of Kigali', 'Gasabo', 'Remera'], ['City of Kigali', 'Kicukiro', 'Niboye'], ['City of Kigali', 'Nyarugenge', 'Nyamirambo'],
+            ['Southern Province', 'Huye', 'Ngoma'], ['Western Province', 'Rubavu', 'Gisenyi'], ['Northern Province', 'Musanze', 'Muhoza'],
+            ['Eastern Province', 'Rwamagana', 'Kigabiro'],
+        ];
+        $girls = ['Ange', 'Belyse', 'Clarisse', 'Diane', 'Esther', 'Fiona', 'Gisele', 'Honorine', 'Ines', 'Josiane', 'Keza', 'Liliane', 'Mireille', 'Nadine', 'Odile', 'Pacifique', 'Queen', 'Rosine', 'Solange', 'Teta'];
+        $boys = ['Alain', 'Bosco', 'Cedric', 'David', 'Emmanuel', 'Fabrice', 'Gilbert', 'Herve', 'Innocent', 'Jules', 'Kevin', 'Landry', 'Moise', 'Norbert', 'Olivier', 'Patrick', 'Remy', 'Samuel', 'Thierry', 'Yves'];
+        $surnames = ['Mugisha', 'Uwimana', 'Niyonzima', 'Hakizimana', 'Mukamana', 'Ndayishimiye', 'Iradukunda', 'Nshimiyimana', 'Uwase', 'Bizimana', 'Ingabire', 'Habimana', 'Kayitesi', 'Mutoni', 'Nkurunziza'];
+        $positions = ['SOCCER' => ['GK', 'CB', 'LB', 'RB', 'CM', 'CAM', 'LW', 'RW', 'ST'], 'BASKETBALL' => ['PG', 'SG', 'SF', 'PF', 'C'], 'NETBALL' => ['GS', 'GA', 'WA', 'C', 'WD', 'GD', 'GK']];
+        $plan = [
+            ['SOCCER', 'MALE', 15, 14], ['SOCCER', 'FEMALE', 15, 12], ['SOCCER', 'MALE', 13, 6], ['SOCCER', 'FEMALE', 17, 5],
+            ['BASKETBALL', 'MALE', 16, 6], ['BASKETBALL', 'FEMALE', 14, 5], ['NETBALL', 'FEMALE', 15, 6],
+        ];
+
+        foreach ($plan as [$sport, $gender, $age, $count]) {
+            foreach (range(1, $count) as $index) {
+                $firstName = ($gender === 'FEMALE' ? $girls : $boys)[mt_rand(0, 19)];
+                [$province, $district, $sector] = $places[mt_rand(0, count($places) - 1)];
+                $position = $positions[$sport][mt_rand(0, count($positions[$sport]) - 1)];
+                $athlete = $this->athleteProfileService->publish($families, [
+                    'firstName' => $firstName,
+                    'lastName' => $surnames[mt_rand(0, count($surnames) - 1)],
+                    'dateOfBirth' => Carbon::today(AthleteProfile::TIMEZONE)->subYears($age)->subMonths(mt_rand(1, 10))->toDateString(),
+                    'gender' => $gender,
+                    'location' => ['province' => $province, 'district' => $district, 'sector' => $sector],
+                    'bio' => null,
+                    'sports' => [['sport' => $sport, 'isPrimary' => true, 'position' => $position, 'dominantSide' => $sport === 'SOCCER' ? (mt_rand(0, 3) === 0 ? 'LEFT' : 'RIGHT') : null, 'yearsPlaying' => mt_rand(2, 8), 'style' => null]],
+                    'milestones' => [],
+                    'guardianRelationship' => $age < 18 ? 'parent' : null,
+                ]);
+                if (mt_rand(0, 2) === 0) {
+                    $athlete->forceFill(['verified_at' => now()])->save();
+                }
+
+                $metrics = $this->demoMetrics($sport, $position);
+                $organization = $clubs[mt_rand(0, count($clubs) - 1)];
+                (new AthleteStatLine(['sport' => $sport, 'season' => $season, 'metrics' => $metrics]))->forceFill([
+                    'athlete_profile_id' => $athlete->id,
+                    'rating' => SportStatistics::rating($sport, $metrics),
+                    'qualified' => SportStatistics::isQualified($sport, $metrics),
+                    'recorded_by_id' => $recorder?->id,
+                    'organization_id' => $organization->id,
+                ])->save();
+            }
+        }
+    }
+
+    /**
+     * Plausible season statistics for a demo athlete.
+     *
+     * @return array<string, int>
+     */
+    private function demoMetrics(string $sport, string $position): array
+    {
+        return match ($sport) {
+            'SOCCER' => (function () use ($position): array {
+                $matches = mt_rand(6, 18);
+                $attacker = in_array($position, ['ST', 'LW', 'RW', 'CAM'], true);
+
+                return [
+                    'matches' => $matches,
+                    'goals' => $position === 'GK' ? 0 : mt_rand(0, $attacker ? $matches : intdiv($matches, 3)),
+                    'assists' => $position === 'GK' ? 0 : mt_rand(0, intdiv($matches, 2)),
+                    'clean_sheets' => $position === 'GK' ? mt_rand(1, intdiv($matches, 2)) : 0,
+                ];
+            })(),
+            'BASKETBALL' => (function (): array {
+                $games = mt_rand(5, 14);
+
+                return ['games' => $games, 'points' => $games * mt_rand(4, 18), 'rebounds' => $games * mt_rand(1, 8), 'assists' => $games * mt_rand(0, 5)];
+            })(),
+            default => (function (): array {
+                $matches = mt_rand(5, 12);
+                $attempts = $matches * mt_rand(4, 12);
+
+                return ['matches' => $matches, 'goals' => (int) round($attempts * mt_rand(45, 85) / 100), 'goal_attempts' => $attempts, 'intercepts' => mt_rand(0, $matches * 2)];
+            })(),
+        };
     }
 
     private function user(string $email, string $firstName, string $lastName, ?Role $role, bool $onboarded = true): User

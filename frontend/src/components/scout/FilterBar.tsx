@@ -24,6 +24,18 @@ export function FilterBar({ filters, onChange, showPhysical = true }: { filters:
 
       <SelectField id="f-sport" label="Sport" placeholder="All sports" value={filters.sport} onValueChange={(sport) => onChange({ ...filters, sport: sport as SportKey, positions: [] })} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} />
 
+      <div>
+        <SelectField
+          id="f-sort"
+          label="Sort by"
+          value={filters.sort === 'rating' && filters.sport ? 'rating' : 'default'}
+          onValueChange={(value) => onChange({ ...filters, sort: value === 'rating' ? 'rating' : '' })}
+          disabled={!filters.sport}
+          options={[{ value: 'default', label: 'Verified first, youngest first' }, { value: 'rating', label: 'Best verified rating' }]}
+        />
+        {!filters.sport && <p className="mt-1 text-xs text-mute">Choose a sport to sort by rating.</p>}
+      </div>
+
       {positions.length > 0 && (
         <fieldset>
           <legend className="label">Position</legend>

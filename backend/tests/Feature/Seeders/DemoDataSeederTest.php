@@ -22,7 +22,7 @@ it('seeds working demo accounts and data locally', function () {
     expect(User::where('email', 'admin@vanguard.test')->first()->account_type)->toBe(Role::SuperAdmin)
         ->and(User::where('email', 'scout@vanguard.test')->first()->canViewTalent())->toBeTrue()
         ->and(User::where('email', 'pending.scout@vanguard.test')->first()->canViewTalent())->toBeFalse()
-        ->and(AthleteProfile::published()->count())->toBe(4)
+        ->and(AthleteProfile::published()->count())->toBe(58)
         ->and(Organization::where('slug', 'remera-football-academy')->first()->admins()->count())->toBe(1)
         ->and(Event::count())->toBe(3)
         ->and(EventRegistration::count())->toBe(1)
@@ -36,5 +36,5 @@ it('seeds working demo accounts and data locally', function () {
     ])->assertOk();
 
     $this->seed(DemoDataSeeder::class);
-    expect(User::count())->toBe(10);
+    expect(User::count())->toBe(11);
 });

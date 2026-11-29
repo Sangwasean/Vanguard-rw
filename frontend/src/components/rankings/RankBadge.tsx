@@ -1,5 +1,5 @@
 import { Medal, Trophy } from 'lucide-react';
-import type { RankSummary } from '@/lib/api-rankings';
+import { categoryLabel, type RankSummary } from '@/lib/api-rankings';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { cn } from '@/lib/utils';
 
@@ -9,12 +9,12 @@ const MEDAL_TONE: Record<number, string> = {
   3: 'bg-amber-200 text-ink ring-amber-300',
 };
 
-/** The athlete's national rank, e.g. "#2 · U16 Soccer". Top three get a medal colour. */
+/** The athlete's national rank in their age group and category, e.g. "#2 · U16 Girls · Soccer". Top three get a medal colour. */
 export function RankBadge({ rank, size = 'sm', className }: { rank: RankSummary; size?: 'sm' | 'md'; className?: string }) {
   const Icon = rank.rank <= 3 ? Trophy : Medal;
   return (
     <span
-      title={`Ranked ${rank.rank} of ${rank.total} in ${rank.ageGroup} ${SPORT_CONFIG[rank.sport].label}, ${rank.season} season, from registrar-recorded statistics`}
+      title={`Ranked ${rank.rank} of ${rank.total} in ${categoryLabel(rank.ageGroup, rank.gender)} ${SPORT_CONFIG[rank.sport].label}, ${rank.season} season, from registrar-recorded statistics`}
       className={cn(
         'inline-flex items-center gap-1 rounded-full font-semibold ring-1',
         size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm',
@@ -23,7 +23,7 @@ export function RankBadge({ rank, size = 'sm', className }: { rank: RankSummary;
       )}
     >
       <Icon className={size === 'sm' ? 'size-3.5' : 'size-4'} aria-hidden="true" />
-      #{rank.rank} · {rank.ageGroup} {SPORT_CONFIG[rank.sport].label}
+      #{rank.rank} · {categoryLabel(rank.ageGroup, rank.gender)} · {SPORT_CONFIG[rank.sport].label}
     </span>
   );
 }

@@ -38,6 +38,7 @@ export interface RankSummary {
   sport: SportKey;
   season: string;
   ageGroup: AgeGroup;
+  gender: 'MALE' | 'FEMALE';
   rating: number;
 }
 
@@ -65,13 +66,32 @@ export interface RankingRow {
   athlete: AthleteProfile;
 }
 
+/** A table that exists for the current filters: athletes are only ever compared within one age group and category. */
+export interface RankingGroupSummary {
+  ageGroup: AgeGroup;
+  gender: 'MALE' | 'FEMALE';
+  total: number;
+}
+
+/** One page of one ranked table, plus every available table (for tabs) and the clubs in this table. */
 export interface RankingTable {
   data: RankingRow[];
+  groups: RankingGroupSummary[];
+  clubs: { slug: string; name: string }[];
   meta: {
     sport: SportKey;
     season: string;
     ageGroup: AgeGroup | null;
+    gender: 'MALE' | 'FEMALE' | null;
+    district: string | null;
+    scope: 'national' | 'district';
+    /** Athletes ranked in the selected table. */
+    groupTotal: number;
+    /** Rows left after search, club and verified filters. */
     total: number;
+    page: number;
+    perPage: number;
+    lastPage: number;
     ratingLabel: string;
     higherIsBetter: boolean;
     explanation: string;
@@ -80,10 +100,15 @@ export interface RankingTable {
 
 export interface RankingFilters {
   sport: SportKey;
+  season?: string;
+  district?: string;
   ageGroup?: AgeGroup | '';
   gender?: 'MALE' | 'FEMALE' | '';
-  district?: string;
-  season?: string;
+  q?: string;
+  club?: string;
+  verified?: boolean;
+  page?: number;
+  perPage?: number;
 }
 
 let metricsCache: Promise<StatMetricsReference> | null = null;
@@ -96,11 +121,16 @@ export function getStatMetrics(): Promise<StatMetricsReference> {
 }
 
 export function getRankings(token: string, filters: RankingFilters): Promise<RankingTable> {
-  const params = new URLSearchParams({ sport: filters.sport, limit: '100' });
+  const params = new URLSearchParams({ sport: filters.sport });
+  if (filters.season) params.set('season', filters.season);
+  if (filters.district) params.set('district', filters.district);
   if (filters.ageGroup) params.set('age_group', filters.ageGroup);
   if (filters.gender) params.set('gender', filters.gender);
-  if (filters.district) params.set('district', filters.district);
-  if (filters.season) params.set('season', filters.season);
+  if (filters.q?.trim()) params.set('q', filters.q.trim());
+  if (filters.club) params.set('club', filters.club);
+  if (filters.verified) params.set('verified', '1');
+  if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+  if (filters.perPage) params.set('per_page', String(filters.perPage));
   return request(`${V1}/rankings?${params.toString()}`, undefined, token);
 }
 
@@ -124,5 +154,12 @@ export async function deleteStatLine(token: string, slug: string, lineId: string
 
 /** A rating for display: seconds for swimming, otherwise trimmed to two decimals. */
 export function formatRating(value: number, definition?: Pick<SportStatDefinition, 'higherIsBetter'>): string {
-  return definition && !definition.higherIsBetter ? `${value.toFixed(2)} s` : value.toFixed(2).replace(/\.?0+$/, '');
+  return definition && !definition.higherIsBetter ? `${value.toFixed(2)} s` : value.toFixed(2);
+}
+
+/** "U16 Girls", "U21 Men": youth age groups say girls and boys, U21 and older say women and men. */
+export function categoryLabel(ageGroup: AgeGroup, gender: 'MALE' | 'FEMALE'): string {
+  const adult = ageGroup === 'U21' || ageGroup === '21+';
+  const word = gender === 'FEMALE' ? (adult ? 'Women' : 'Girls') : (adult ? 'Men' : 'Boys');
+  return `${ageGroup} ${word}`;
 }
