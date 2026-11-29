@@ -1,4 +1,4 @@
-import type { SportKey } from './types';
+import type { AthleteProfile, SportKey } from './types';
 import { SPORT_CONFIG } from './sports';
 import { SPORT_FIELDS } from './sport-fields';
 import { cellsOf, districtsOf, sectorsOf, villagesOf } from './geo';
@@ -303,5 +303,41 @@ export function fromPayload(profile: AthleteDraftPayload): Draft {
     milestones: profile.milestones ?? [],
     guardianRelationship: profile.guardianRelationship ?? '',
     consent: profile.consent,
+  };
+}
+
+/**
+ * Form data for editing a published profile. Uses the owner's view of the profile (date of birth, cell and village
+ * are only sent to the owner). Consent starts unticked so the owner confirms the updated details are accurate.
+ */
+export function fromProfile(athlete: AthleteProfile): Draft {
+  const sports = athlete.sports as (AthleteProfile['sports'][number] & { isPrimary?: boolean; style?: string | null })[];
+  return {
+    firstName: athlete.firstName,
+    lastName: athlete.lastName,
+    dob: athlete.dateOfBirth ?? '',
+    gender: athlete.gender,
+    province: athlete.province,
+    district: athlete.district,
+    sector: athlete.sector ?? '',
+    cell: athlete.cell ?? '',
+    village: athlete.village ?? '',
+    bio: athlete.bio ?? '',
+    sports: sports.map(({ sport }) => sport),
+    primary: sports.find((sport) => sport.isPrimary)?.sport ?? sports[0]?.sport ?? '',
+    details: Object.fromEntries(
+      sports.map(({ sport, position, dominantSide, yearsPlaying, style }) => [
+        sport,
+        {
+          position: position ?? '',
+          dominantSide: dominantSide ?? '',
+          yearsPlaying: yearsPlaying?.toString() ?? '',
+          style: style ?? '',
+        },
+      ]),
+    ),
+    milestones: athlete.milestones.map(({ title, sport, achievedOn, source }) => ({ title, sport, achievedOn, source: source ?? null })),
+    guardianRelationship: athlete.guardianRelationship ?? '',
+    consent: false,
   };
 }
