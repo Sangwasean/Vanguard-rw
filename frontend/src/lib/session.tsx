@@ -4,33 +4,46 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter } from 'next/navigation';
 import { ACCESS_TOKEN_KEY, getCurrentUser, logout as revokeToken, type AuthUser } from '@/lib/auth';
 
-export type RoleKey = 'GUARDIAN' | 'SCOUT' | 'ORG_ADMIN' | 'EVENT_ORGANIZER' | 'SUPER_ADMIN';
+export type RoleKey = 'GUARDIAN' | 'ATHLETE' | 'SCOUT' | 'ORG_ADMIN' | 'REGISTRAR' | 'EVENT_ORGANIZER' | 'SUPER_ADMIN';
+
+/** Roles that own athlete profiles (mirrors Role::profileOwners on the backend). */
+export const PROFILE_OWNER_ROLES: RoleKey[] = ['GUARDIAN', 'ATHLETE'];
 
 export const ROLE_LABEL: Record<RoleKey, string> = {
   GUARDIAN: 'Parent or guardian',
+  ATHLETE: 'Athlete',
   SCOUT: 'Scout or coach',
   ORG_ADMIN: 'Academy or club',
+  REGISTRAR: 'Registrar',
   EVENT_ORGANIZER: 'Event organiser',
   SUPER_ADMIN: 'Platform admin',
 };
 
-export interface DemoUser { id: string; name: string; role: RoleKey; org?: string }
+/** Roles the API lets search athletes and open portfolios (mirrors Role::talentViewers on the backend). */
+export const TALENT_VIEWER_ROLES: RoleKey[] = ['SCOUT', 'ORG_ADMIN', 'SUPER_ADMIN'];
 
-/** Fictional demo accounts used while no API account is signed in. */
-export const DEMO_USERS: Record<RoleKey, DemoUser> = {
-  GUARDIAN: { id: 'u-marie', name: 'Marie Uwase', role: 'GUARDIAN' },
-  SCOUT: { id: 'u-patrick', name: 'Patrick Habyarimana', role: 'SCOUT', org: 'Remera Football Academy' },
-  ORG_ADMIN: { id: 'u-claudine', name: 'Claudine Mutesi', role: 'ORG_ADMIN', org: 'Kicukiro Aquatics' },
-  EVENT_ORGANIZER: { id: 'u-eric', name: 'Eric Ndayisaba', role: 'EVENT_ORGANIZER', org: 'Lake Kivu Youth Sports Association' },
-  SUPER_ADMIN: { id: 'u-admin', name: 'Vanguard Admin', role: 'SUPER_ADMIN' },
-};
+/** The role the API actually granted, or null when the account has not finished onboarding. */
+export function apiRole(apiUser: AuthUser | null): RoleKey | null {
+  const normalized = apiUser?.account_type?.toUpperCase();
+  return normalized && normalized in ROLE_LABEL ? (normalized as RoleKey) : null;
+}
+
+/** Whether the API will let this account search and open athlete portfolios. Scouts must be approved first. */
+export function canViewTalent(apiUser: AuthUser | null): boolean {
+  const role = apiRole(apiUser);
+  if (role === 'SCOUT') return apiUser?.scout_status === 'approved';
+  return role !== null && TALENT_VIEWER_ROLES.includes(role);
+}
+
+/** The signed-in account in display form. `role` is null until onboarding gives the account one. */
+export interface SessionUser { id: string; name: string; role: RoleKey | null }
 
 interface SessionValue {
-  user: DemoUser;
+  /** Null when nobody is signed in. */
+  user: SessionUser | null;
   apiUser: AuthUser | null;
   authenticated: boolean;
   accessToken: string | null;
-  setRole: (role: RoleKey) => void;
   setAccessToken: (token: string) => Promise<AuthUser>;
   updateApiUser: (profile: AuthUser) => void;
   clearSession: () => void;
@@ -38,24 +51,16 @@ interface SessionValue {
   ready: boolean;
 }
 
-const ROLE_KEY = 'vanguard:demo-role';
 const Ctx = createContext<SessionValue | null>(null);
 
-function roleFromAccountType(accountType: string | null): RoleKey {
-  const normalized = accountType?.toUpperCase();
-  if (normalized && normalized in ROLE_LABEL) return normalized as RoleKey;
-  return 'GUARDIAN';
-}
-
-function userFromApi(apiUser: AuthUser): DemoUser {
+function userFromApi(apiUser: AuthUser): SessionUser {
   const name = [apiUser.first_name, apiUser.last_name].filter(Boolean).join(' ')
     || apiUser.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-  return { id: String(apiUser.id), name: name || apiUser.email, role: roleFromAccountType(apiUser.account_type) };
+  return { id: String(apiUser.id), name: name || apiUser.email, role: apiRole(apiUser) };
 }
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [demoRole, setDemoRole] = useState<RoleKey>('GUARDIAN');
   const [accessToken, setAccessTokenState] = useState<string | null>(null);
   const [apiUser, setApiUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
@@ -63,7 +68,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const clearSession = useCallback(() => {
     setAccessTokenState(null);
     setApiUser(null);
-    try { localStorage.removeItem(ACCESS_TOKEN_KEY); } catch { /* storage unavailable */ }
+    try {
+      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      // Cached passes and gate lists hold children's names and pass codes, so they must not outlive the session on a
+      // shared phone. Offline check-ins (vanguard:checkins:*) hold only ids and times and may not be synced yet, so keep them.
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith('vanguard:passes:') || key.startsWith('vanguard:attendees:'))
+        .forEach((key) => localStorage.removeItem(key));
+    } catch { /* storage unavailable */ }
   }, []);
 
   const setAccessToken = useCallback(async (token: string) => {
@@ -85,8 +97,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const savedRole = localStorage.getItem(ROLE_KEY) as RoleKey | null;
-      if (savedRole && savedRole in DEMO_USERS) setDemoRole(savedRole);
+      // Clean up the role switcher used by the old demo mode.
+      localStorage.removeItem('vanguard:demo-role');
       const token = localStorage.getItem(ACCESS_TOKEN_KEY);
       if (token) {
         setAccessTokenState(token);
@@ -103,16 +115,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setReady(true);
   }, []);
 
-  const setRole = useCallback((role: RoleKey) => {
-    if (apiUser) return;
-    setDemoRole(role);
-    try { localStorage.setItem(ROLE_KEY, role); } catch { /* ignore */ }
-  }, [apiUser]);
-
-  const user = useMemo(() => apiUser ? userFromApi(apiUser) : DEMO_USERS[demoRole], [apiUser, demoRole]);
+  const user = useMemo(() => (apiUser ? userFromApi(apiUser) : null), [apiUser]);
   const value = useMemo(() => ({
-    user, apiUser, authenticated: Boolean(apiUser), accessToken, setRole, setAccessToken, updateApiUser: setApiUser, clearSession, signOut, ready,
-  }), [user, apiUser, accessToken, setRole, setAccessToken, clearSession, signOut, ready]);
+    user, apiUser, authenticated: Boolean(apiUser), accessToken, setAccessToken, updateApiUser: setApiUser, clearSession, signOut, ready,
+  }), [user, apiUser, accessToken, setAccessToken, clearSession, signOut, ready]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

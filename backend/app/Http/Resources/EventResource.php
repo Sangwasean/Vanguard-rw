@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Event;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * An event in the shape of the frontend `EventItem` type. Expects `registrations_count` to be loaded.
+ *
+ * @mixin Event
+ */
+class EventResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => (string) $this->id,
+            'type' => $this->type,
+            'visibility' => $this->visibility,
+            'sport' => $this->sport,
+            'title' => $this->title,
+            'description' => $this->description,
+            'startsAt' => $this->starts_at->toIso8601String(),
+            'endsAt' => $this->ends_at->toIso8601String(),
+            'registrationDeadline' => $this->registration_deadline?->toIso8601String(),
+            'feeRwf' => $this->fee_rwf,
+            'capacity' => $this->capacity,
+            'registered' => (int) ($this->registrations_count ?? 0),
+            'minAge' => $this->min_age,
+            'maxAge' => $this->max_age,
+            'gender' => $this->gender,
+            'host' => $this->host_name,
+            'organization' => $this->whenLoaded('organization', fn (): ?array => $this->organization ? [
+                'slug' => $this->organization->slug,
+                'name' => $this->organization->name,
+            ] : null, null),
+            'province' => $this->province,
+            'district' => $this->district,
+            'sector' => $this->sector ?? '',
+            'venue' => $this->venue_name,
+            'lat' => $this->lat,
+            'lng' => $this->lng,
+            'cancelled' => $this->isCancelled(),
+            'acceptingRegistrations' => $this->acceptsRegistrations(),
+            'isOrganizer' => (bool) $request->user('sanctum')?->can('manage', $this->resource),
+        ];
+    }
+}

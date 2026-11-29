@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { SetupFrame } from '@/components/layout/SetupFrame';
+import { WizardModalFrame } from './WizardModalFrame';
 import { getAthleteDraft, saveAthleteDraft } from '@/lib/auth';
-import { useSession } from '@/lib/session';
+import { getMyAthleteProfiles, publishAthleteProfile } from '@/lib/api';
+import { apiRole, PROFILE_OWNER_ROLES, useSession } from '@/lib/session';
+import type { AthleteProfile } from '@/lib/types';
 import { SPORT_CONFIG } from '@/lib/sports';
 import {
+  FAMILY_STEP_KEYS,
   LAST_STEP,
   STEPS,
   emptyDraft,
@@ -21,48 +24,38 @@ import {
 import { buttonClass } from '@/lib/ui';
 import { StepBasics } from './StepBasics';
 import { StepSports } from './StepSports';
-import { StepSportDetails } from './StepSportDetails';
-import { StepMedia } from './StepMedia';
 import { StepVerify } from './StepVerify';
 import { StepReview } from './StepReview';
 
-export function ProfileWizard() {
-  const { apiUser, ready, accessToken } = useSession();
+/**
+ * "Add an athlete" as a modal on the dashboard. `onPublished` lets the dashboard refresh once a profile goes live.
+ */
+export function AddAthleteModal({ onClose, onPublished }: { onClose: () => void; onPublished?: () => void }) {
+  const { apiUser, accessToken } = useSession();
+  const role = apiRole(apiUser);
+  if (!apiUser || !accessToken) return null;
 
-  return ready && apiUser && accessToken ? (
-    <AthleteForm key={apiUser.id} token={accessToken} />
-  ) : (
-    <SetupFrame
-      title="Athlete profile"
-      subtitle="Build a private portfolio for tryouts and scouts."
-      step={0}
-      steps={STEPS}
-      exitHref="/"
-    >
-      {ready ? (
-        <>
-          <h1 className="text-3xl font-extrabold">Sign in to create a profile</h1>
-          <p className="mt-2 text-sm text-mute">
-            Your athlete draft stays private to your account.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link href="/login" className={buttonClass('primary', 'md')}>
-              Sign in
-            </Link>
-            <Link href="/register" className={buttonClass('outline', 'md')}>
-              Create account
-            </Link>
-          </div>
-        </>
-      ) : (
-        <p role="status">Loading your account…</p>
-      )}
-    </SetupFrame>
+  return (
+    <AthleteForm
+      key={apiUser.id}
+      token={accessToken}
+      canPublish={role !== null && PROFILE_OWNER_ROLES.includes(role)}
+      isAthlete={role === 'ATHLETE'}
+      onClose={onClose}
+      onPublished={onPublished}
+    />
   );
 }
 
-function AthleteForm({ token }: { token: string }) {
+/**
+ * The family and adult-athlete profile form. It asks only for the basics: positions, sport details and milestones are
+ * entered by the athlete's club registrar so scouts can rely on them.
+ */
+function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { token: string; canPublish: boolean; isAthlete: boolean; onClose: () => void; onPublished?: () => void }) {
   const [step, setStep] = useState(0);
+  const [ownProfile, setOwnProfile] = useState<AthleteProfile | null>(null);
+  const stepKey = FAMILY_STEP_KEYS[step];
+  const validateOptions = { isAthlete };
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [errors, setErrors] = useState<Errors>({});
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -70,6 +63,7 @@ function AthleteForm({ token }: { token: string }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const [published, setPublished] = useState<AthleteProfile | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLDivElement>(null);
 
@@ -94,13 +88,26 @@ function AthleteForm({ token }: { token: string }) {
   }, [token, retry]);
 
   useEffect(() => {
+    if (!isAthlete) return;
+    let active = true;
+    getMyAthleteProfiles(token)
+      .then((profiles) => {
+        if (active) setOwnProfile(profiles[0] ?? null);
+      })
+      .catch(() => { /* the API still refuses a second profile */ });
+    return () => {
+      active = false;
+    };
+  }, [isAthlete, token]);
+
+  useEffect(() => {
     if (loadState === 'ready') heading.current?.focus();
-  }, [step, saved, loadState]);
+  }, [step, saved, published, loadState]);
 
   function update(patch: Partial<Draft>) {
     const next = { ...draft, ...patch };
     setDraft(next);
-    if (Object.keys(errors).length) setErrors(validateStep(step, next));
+    if (Object.keys(errors).length) setErrors(validateStep(stepKey, next, validateOptions));
   }
 
   function go(index: number) {
@@ -118,13 +125,13 @@ function AthleteForm({ token }: { token: string }) {
   async function advance() {
     if (busy) return;
     if (step < LAST_STEP) {
-      const problems = validateStep(step, draft);
+      const problems = validateStep(stepKey, draft, validateOptions);
       if (Object.keys(problems).length) return showErrors(step, problems);
       go(step + 1);
       return;
     }
     for (let index = 0; index < LAST_STEP; index++) {
-      const problems = validateStep(index, draft);
+      const problems = validateStep(FAMILY_STEP_KEYS[index], draft, validateOptions);
       if (Object.keys(problems).length) return showErrors(index, problems);
     }
     setBusy(true);
@@ -140,24 +147,56 @@ function AthleteForm({ token }: { token: string }) {
     }
   }
 
+  async function publish() {
+    if (busy) return;
+    setBusy(true);
+    setFailure('');
+    try {
+      setPublished(await publishAthleteProfile(token, toPayload(draft)));
+      onPublished?.();
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : 'Could not publish the profile. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startAnotherAthlete() {
+    setPublished(null);
+    setSaved(false);
+    setDraft(emptyDraft);
+    go(0);
+  }
+
   const props = { d: draft, errors, update };
   const locationText = [draft.village, draft.cell, draft.sector, draft.district, draft.province]
     .filter(Boolean)
     .join(', ');
 
   return (
-    <SetupFrame
-      title="Athlete profile"
-      subtitle="Build a private portfolio for tryouts and scouts."
+    <WizardModalFrame
+      title={isAthlete ? 'Your athlete profile' : 'Add an athlete'}
+      subtitle="A private portfolio for tryouts and scouts. Your club’s registrar adds positions, statistics and milestones."
       step={step}
       steps={STEPS}
-      onJump={busy || saved || loadState !== 'ready' ? undefined : go}
+      onClose={onClose}
+      onJump={busy || saved || published || loadState !== 'ready' ? undefined : go}
     >
-      {loadState === 'loading' ? (
+      {isAthlete && ownProfile && !published ? (
+        <div>
+          <CheckCircle2 className="mb-4 size-10 text-pitch" aria-hidden="true" />
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-extrabold sm:text-3xl">You already have your profile</h1>
+          <p className="mt-2 text-sm text-mute">An athlete account manages one profile: your own.</p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href={`/athletes/${ownProfile.slug}`} className={buttonClass('primary')}>View your portfolio</Link>
+            <button type="button" onClick={onClose} className={buttonClass('outline')}>Close</button>
+          </div>
+        </div>
+      ) : loadState === 'loading' ? (
         <p role="status">Loading your draft…</p>
       ) : loadState === 'failed' ? (
         <>
-          <h1 className="text-3xl font-extrabold">Could not load your draft</h1>
+          <h1 className="text-2xl font-extrabold">Could not load your draft</h1>
           <button
             type="button"
             onClick={() => {
@@ -169,10 +208,38 @@ function AthleteForm({ token }: { token: string }) {
             Try again
           </button>
         </>
+      ) : published ? (
+        <div>
+          <CheckCircle2 className="mb-4 size-10 text-pitch" aria-hidden="true" />
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-extrabold sm:text-3xl">
+            Profile published
+          </h1>
+          <p className="mt-2 break-words text-base font-semibold text-ink">
+            {published.firstName} {published.lastName}
+          </p>
+          <p className="mt-1 text-sm text-mute">
+            Approved scouts, coaches and clubs can now find this portfolio. They see the athlete’s age and district,
+            never the date of birth or home village, and must ask you before making contact. Your club’s registrar can
+            add positions, statistics and milestones.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href={`/athletes/${published.slug}`} className={buttonClass('primary')}>
+              View portfolio
+            </Link>
+            {!isAthlete && (
+              <button type="button" className={buttonClass('outline')} onClick={startAnotherAthlete}>
+                Add another athlete
+              </button>
+            )}
+            <button type="button" onClick={onClose} className={buttonClass('ghost')}>
+              Back to dashboard
+            </button>
+          </div>
+        </div>
       ) : saved ? (
         <div>
           <CheckCircle2 className="mb-4 size-10 text-pitch" aria-hidden="true" />
-          <h1 ref={heading} tabIndex={-1} className="text-3xl font-extrabold sm:text-4xl">
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-extrabold sm:text-3xl">
             Draft saved
           </h1>
           <p className="mt-2 break-words text-base font-semibold text-ink">
@@ -186,10 +253,26 @@ function AthleteForm({ token }: { token: string }) {
               .filter(Boolean)
               .join(' · ')}
           </p>
+          <p className="mt-4 text-sm text-mute">
+            {canPublish
+              ? 'Publish when you are ready. Scouts, coaches and clubs will be able to find the portfolio, and they must ask you before making contact.'
+              : 'Only parent, guardian and athlete accounts can publish athlete profiles.'}
+          </p>
+          {failure && (
+            <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-danger">
+              {failure}
+            </p>
+          )}
           <div className="mt-7 flex flex-wrap gap-3">
+            {canPublish && (
+              <button type="button" disabled={busy} className={buttonClass('primary')} onClick={() => void publish()}>
+                {busy ? 'Publishing…' : 'Publish profile'}
+              </button>
+            )}
             <button
               type="button"
-              className={buttonClass('primary')}
+              disabled={busy}
+              className={buttonClass(canPublish ? 'outline' : 'primary')}
               onClick={() => {
                 setSaved(false);
                 go(0);
@@ -197,9 +280,9 @@ function AthleteForm({ token }: { token: string }) {
             >
               Edit draft
             </button>
-            <Link href="/dashboard" className={buttonClass('outline')}>
-              Back to dashboard
-            </Link>
+            <button type="button" onClick={onClose} className={buttonClass('outline')}>
+              Close
+            </button>
           </div>
         </div>
       ) : (
@@ -210,7 +293,7 @@ function AthleteForm({ token }: { token: string }) {
             void advance();
           }}
         >
-          <h1 ref={heading} tabIndex={-1} className="mb-6 text-3xl font-extrabold sm:text-4xl">
+          <h1 ref={heading} tabIndex={-1} className="mb-6 text-2xl font-extrabold sm:text-3xl">
             {STEPS[step]}
           </h1>
           {!!Object.keys(errors).length && (
@@ -237,14 +320,13 @@ function AthleteForm({ token }: { token: string }) {
               </ul>
             </div>
           )}
-          {step === 0 && <StepBasics {...props} />}
-          {step === 1 && <StepSports {...props} />}
-          {step === 2 && <StepSportDetails {...props} />}
-          {step === 3 && <StepMedia {...props} />}
-          {step === 4 && <StepVerify {...props} />}
-          {step === LAST_STEP && (
+          {stepKey === 'basics' && <StepBasics {...props} />}
+          {stepKey === 'sports' && <StepSports {...props} />}
+          {stepKey === 'consent' && <StepVerify {...props} isAthlete={isAthlete} />}
+          {stepKey === 'review' && (
             <StepReview
               d={draft}
+              steps={FAMILY_STEP_KEYS}
               go={(index) => {
                 if (!busy) go(index);
               }}
@@ -274,6 +356,6 @@ function AthleteForm({ token }: { token: string }) {
           </div>
         </form>
       )}
-    </SetupFrame>
+    </WizardModalFrame>
   );
 }

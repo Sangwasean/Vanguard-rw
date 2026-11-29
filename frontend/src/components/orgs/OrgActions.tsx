@@ -1,63 +1,145 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Heart, LayoutDashboard } from 'lucide-react';
-import type { ChildOption } from '@/lib/types';
+import { getMyAthleteProfiles } from '@/lib/api';
+import { getFollowedOrganizations, getMyOrganizations, requestToJoin, setFollowing } from '@/lib/api-orgs';
 import type { Org } from '@/lib/orgs';
-import { useSession } from '@/lib/session';
-import { useStoredState } from '@/lib/use-stored-state';
+import { apiRole, useSession } from '@/lib/session';
+import type { AthleteProfile } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
+import { fullName } from '@/lib/utils';
 import { SelectField } from '@/components/ui/SelectField';
 
-export function OrgActions({ org, kids }: { org: Pick<Org, 'slug' | 'name' | 'type' | 'followers'>; kids: ChildOption[] }) {
-  const { user, ready } = useSession();
-  const [following, setFollowing] = useStoredState<boolean>(`vanguard:follow:${org.slug}`, false);
-  const [athleteId, setAthleteId] = useState('');
-  const [message, setMessage] = useState('');
+/** Follow, ask to join (guardians) and manage (this organization's admins), all against the API. */
+export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 'followers'> }) {
+  const { apiUser, accessToken, ready } = useSession();
+  const role = apiRole(apiUser);
+  const [following, setFollowingState] = useState(false);
+  const [followers, setFollowers] = useState(org.followers);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [isMine, setIsMine] = useState(false);
+  const [athletes, setAthletes] = useState<AthleteProfile[] | null>(null);
+  const [athleteSlug, setAthleteSlug] = useState('');
+  const [joinBusy, setJoinBusy] = useState(false);
   const [sent, setSent] = useState('');
+  const [error, setError] = useState('');
+
+  const canJoin = (role === 'GUARDIAN' || role === 'ATHLETE') && org.type !== 'FEDERATION';
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    getFollowedOrganizations(accessToken)
+      .then((slugs) => {
+        if (active) setFollowingState(slugs.includes(org.slug));
+      })
+      .catch(() => { /* following state stays off */ });
+    if (role === 'ORG_ADMIN' || role === 'SUPER_ADMIN') {
+      getMyOrganizations(accessToken)
+        .then((orgs) => {
+          if (active) setIsMine(orgs.some((o) => o.slug === org.slug));
+        })
+        .catch(() => { /* not shown */ });
+    }
+    if (canJoin) {
+      getMyAthleteProfiles(accessToken)
+        .then((list) => {
+          if (active) setAthletes(list.filter((a) => a.published));
+        })
+        .catch(() => {
+          if (active) setAthletes([]);
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [accessToken, role, canJoin, org.slug]);
 
   if (!ready) return <div className="panel h-32 animate-pulse bg-line" aria-busy="true" />;
 
-  const canJoin = user.role === 'GUARDIAN' && org.type !== 'FEDERATION';
-  const isMine = user.role === 'ORG_ADMIN' && user.org === org.name;
+  async function toggleFollow() {
+    if (!accessToken || followBusy) return;
+    setFollowBusy(true);
+    setError('');
+    try {
+      const state = await setFollowing(accessToken, org.slug, !following);
+      setFollowingState(state.following);
+      setFollowers(state.followers);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update following. Try again.');
+    } finally {
+      setFollowBusy(false);
+    }
+  }
 
-  function requestJoin(e: React.FormEvent) {
-    e.preventDefault();
-    const kid = kids.find((k) => k.id === athleteId);
-    if (!kid) return;
-    // Real flow: POST /orgs/:id/join-requests { athleteId, message }
-    setSent(kid.name);
+  async function sendJoinRequest(event: React.FormEvent) {
+    event.preventDefault();
+    const athlete = athletes?.find((a) => a.slug === athleteSlug);
+    if (!accessToken || !athlete || joinBusy) return;
+    setJoinBusy(true);
+    setError('');
+    try {
+      await requestToJoin(accessToken, org.slug, athlete.slug);
+      setSent(athlete.firstName);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not send the request. Try again.');
+    } finally {
+      setJoinBusy(false);
+    }
   }
 
   return (
     <div className="space-y-4">
       <div className="panel p-4">
-        <button type="button" onClick={() => setFollowing((f) => !f)} aria-pressed={following} className={buttonClass(following ? 'sun' : 'primary', 'md', 'w-full')}>
-          {following ? <Check className="h-4 w-4" aria-hidden="true" /> : <Heart className="h-4 w-4" aria-hidden="true" />}
-          {following ? 'Following' : 'Follow'}
-        </button>
-        <p className="mt-2 text-center text-xs text-mute">{org.followers + (following ? 1 : 0)} followers. You see their announcements in your feed.</p>
+        {accessToken ? (
+          <button type="button" disabled={followBusy} onClick={() => void toggleFollow()} aria-pressed={following} className={buttonClass(following ? 'sun' : 'primary', 'md', 'w-full')}>
+            {following ? <Check className="h-4 w-4" aria-hidden="true" /> : <Heart className="h-4 w-4" aria-hidden="true" />}
+            {following ? 'Following' : 'Follow'}
+          </button>
+        ) : (
+          <Link href="/login" className={buttonClass('primary', 'md', 'w-full')}>
+            <Heart className="h-4 w-4" aria-hidden="true" />Sign in to follow
+          </Link>
+        )}
+        <p className="mt-2 text-center text-xs text-mute">{followers} {followers === 1 ? 'follower' : 'followers'}. Followers see this organisation’s announcements.</p>
       </div>
 
       {canJoin && (
         <section className="panel p-4" aria-labelledby="join-h">
           <h2 id="join-h" className="text-lg font-bold">Ask to join</h2>
           {sent ? (
-            <p role="status" className="mt-2 rounded-lg bg-pitch-soft p-3 text-sm">Request sent for {sent}. {org.name} will review it and you will get a notification.</p>
+            <p role="status" className="mt-2 rounded-lg bg-pitch-soft p-3 text-sm">
+              Request sent for {sent}. {org.name} decides, and you can follow it on your dashboard.
+            </p>
+          ) : athletes === null ? (
+            <p role="status" className="mt-2 text-sm text-mute">Loading your athletes…</p>
+          ) : athletes.length === 0 ? (
+            <p className="mt-2 text-sm text-mute">
+              Publish an athlete profile first. <Link href="/dashboard?add=athlete" className="font-semibold text-lake underline">Create a profile</Link>
+            </p>
           ) : (
-            <form onSubmit={requestJoin} className="mt-2 space-y-3">
-              <SelectField id="join-kid" label="Which athlete?" placeholder="Select an athlete" value={athleteId} onValueChange={setAthleteId} required options={kids.map((k) => ({ value: k.id, label: `${k.name}, age ${k.age}` }))} />
-              <div>
-                <label htmlFor="join-msg" className="label">Message (optional)</label>
-                <textarea id="join-msg" rows={3} className="field py-2" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Experience, goals, training days that suit you" />
-              </div>
-              <button type="submit" disabled={!athleteId} className={buttonClass('primary', 'md', 'w-full')}>Send request</button>
-              <p className="text-xs text-mute">Only a guardian can send this. The athlete appears on the roster after you confirm.</p>
+            <form onSubmit={(e) => void sendJoinRequest(e)} className="mt-2 space-y-3">
+              <SelectField
+                id="join-athlete"
+                label="Which athlete?"
+                placeholder="Select an athlete"
+                value={athleteSlug}
+                onValueChange={setAthleteSlug}
+                required
+                options={athletes.map((a) => ({ value: a.slug, label: `${fullName(a)}, age ${a.age}` }))}
+              />
+              <button type="submit" disabled={!athleteSlug || joinBusy} className={buttonClass('primary', 'md', 'w-full')}>
+                {joinBusy ? 'Sending…' : 'Send request'}
+              </button>
+              <p className="text-xs text-mute">The athlete appears on the public roster only after {org.name} accepts.</p>
             </form>
           )}
         </section>
       )}
+
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{error}</p>}
 
       {isMine && (
         <div className="panel p-4">

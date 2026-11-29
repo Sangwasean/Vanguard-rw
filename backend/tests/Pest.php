@@ -20,3 +20,9 @@ function bearerFor(User $user): string
 {
     return $user->createToken('access_token')->plainTextToken;
 }
+
+/** Forgets the user resolved by an earlier request, so the next request authenticates with its own token. */
+function resetAuth(): void
+{
+    app('auth')->forgetGuards();
+}

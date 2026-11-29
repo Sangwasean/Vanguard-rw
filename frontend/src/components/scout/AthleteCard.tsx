@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { Bookmark, BookmarkCheck, MapPin, Play } from 'lucide-react';
+import { BarChart3, Bookmark, BookmarkCheck, MapPin } from 'lucide-react';
 import type { Athlete, SportKey } from '@/lib/types';
 import { fullName } from '@/lib/utils';
-import { SPORT_CONFIG, positionLabel, topStats } from '@/lib/sports';
+import { SPORT_CONFIG, positionLabel } from '@/lib/sports';
 import { Avatar } from '@/components/ui/Avatar';
 import { Chip } from '@/components/ui/Chip';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { RankBadge } from '@/components/rankings/RankBadge';
+import type { RankSummary } from '@/lib/api-rankings';
 
 export function AthleteCard({
   athlete, sport, shortlisted, onToggleShortlist,
@@ -16,11 +18,10 @@ export function AthleteCard({
   onToggleShortlist: (id: string) => void;
 }) {
   const name = fullName(athlete);
-  const stats = topStats(athlete, sport || undefined);
-  const clipCount = athlete.clips.filter((c) => !sport || c.sport === sport).length;
+  const bestRank = (athlete as { bestRank?: RankSummary | null }).bestRank ?? null;
 
   return (
-    <article className="panel flex flex-col p-4">
+    <article className="panel flex flex-col gap-3 p-4">
       <div className="flex items-start gap-3">
         <Avatar name={name} size="md" />
         <div className="min-w-0 flex-1">
@@ -43,7 +44,8 @@ export function AthleteCard({
         </button>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
+        {bestRank && <RankBadge rank={bestRank} />}
         {athlete.verified && <VerifiedBadge compact />}
         {athlete.sports
           .filter((s) => !sport || s.sport === sport)
@@ -55,23 +57,19 @@ export function AthleteCard({
           ))}
       </div>
 
-      {stats.length > 0 && (
-        <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3">
-          {stats.map((s) => (
-            <div key={s.label}>
-              <dt className="text-[11px] leading-tight text-mute">{s.label}</dt>
-              <dd className="font-display text-base font-bold leading-tight">{s.text}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-
-      <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-sm">
-        <span className="inline-flex items-center gap-1 text-mute">
-          <Play className="h-3.5 w-3.5" aria-hidden="true" />
-          {clipCount} {clipCount === 1 ? 'video' : 'videos'}
+      <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3 text-sm">
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-mute">
+          <BarChart3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {bestRank ? (
+            <span className="truncate">
+              {bestRank.sport === 'SWIMMING' ? 'Best 50 m' : 'Rating'}{' '}
+              <strong className="font-semibold text-ink">{bestRank.rating.toFixed(2)}{bestRank.sport === 'SWIMMING' ? ' s' : ''}</strong>
+            </span>
+          ) : (
+            <span className="truncate">Not ranked yet</span>
+          )}
         </span>
-        <Link href={`/athletes/${athlete.slug}`} className="font-semibold text-pitch-dark hover:underline">View portfolio</Link>
+        <Link href={`/athletes/${athlete.slug}`} className="shrink-0 whitespace-nowrap font-semibold text-pitch-dark hover:underline">View portfolio</Link>
       </div>
     </article>
   );

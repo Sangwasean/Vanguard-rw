@@ -22,7 +22,7 @@ export function StepBasics({ d, errors, update }: StepProps) {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={fid('firstName')} label="First name" error={errors.firstName}>
-          <input
+          <input placeholder="e.g. Aline"
             id={fid('firstName')}
             className="field"
             maxLength={80}
@@ -32,7 +32,7 @@ export function StepBasics({ d, errors, update }: StepProps) {
           />
         </Field>
         <Field id={fid('lastName')} label="Last name" error={errors.lastName}>
-          <input
+          <input placeholder="e.g. Uwase"
             id={fid('lastName')}
             className="field"
             maxLength={80}
@@ -105,7 +105,7 @@ export function StepBasics({ d, errors, update }: StepProps) {
       </fieldset>
 
       <Field id={fid('bio')} label="Bio (optional)" hint={`${d.bio.length}/300`}>
-        <textarea
+        <textarea placeholder="Position, strengths and goals, in the athlete’s own words."
           id={fid('bio')}
           rows={3}
           maxLength={300}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -9,7 +10,7 @@ use Illuminate\Validation\Validator;
 
 class SaveAthleteDraftRequest extends FormRequest
 {
-    private const POSITIONS = [
+    public const POSITIONS = [
         'SOCCER' => ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'],
         'BASKETBALL' => ['PG', 'SG', 'SF', 'PF', 'C'],
         'VOLLEYBALL' => ['SETTER', 'OUTSIDE', 'MIDDLE', 'OPPOSITE', 'LIBERO'],
@@ -22,6 +23,23 @@ class SaveAthleteDraftRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->hasVerifiedEmail() ?? false;
+    }
+
+    /**
+     * Families enter only the basics; positions, dominant side, style and milestones are entered by a club registrar
+     * so scouts can rely on them. Registrar requests override this to require the full sport details.
+     */
+    protected function requiresSportDetails(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Families must name their relationship to a minor. Registrars do not know it; the family adds it on confirmation.
+     */
+    protected function requiresGuardianRelationship(): bool
+    {
+        return true;
     }
 
     /**
@@ -51,7 +69,7 @@ class SaveAthleteDraftRequest extends FormRequest
             'sports.*.dominantSide' => ['nullable', Rule::in(['LEFT', 'RIGHT', 'BOTH'])],
             'sports.*.yearsPlaying' => ['nullable', 'integer', 'between:0,20'],
             'sports.*.style' => ['nullable', 'string', 'max:16'],
-            'milestones' => ['present', 'array', 'list', 'max:10'],
+            'milestones' => ['sometimes', 'array', 'list', 'max:10'],
             'milestones.*' => ['required', 'array:title,sport,achievedOn,source'],
             'milestones.*.title' => ['required', 'string', 'max:100'],
             'milestones.*.sport' => ['required', Rule::in(array_keys(self::POSITIONS))],
@@ -81,12 +99,14 @@ class SaveAthleteDraftRequest extends FormRequest
                     $validator->errors()->add('dateOfBirth', 'Enter a date of birth for an athlete aged 8 to 25.');
                 }
 
-                if ($age < 18 && empty($data['guardianRelationship'])) {
+                if ($this->requiresGuardianRelationship() && $this->user()?->hasRole(Role::Athlete) && $age < 18) {
+                    $validator->errors()->add('dateOfBirth', 'Athlete accounts are for athletes aged 18 or over. Ask a parent or guardian to create the profile.');
+                } elseif ($this->requiresGuardianRelationship() && ! $this->user()?->hasRole(Role::Athlete) && $age < 18 && empty($data['guardianRelationship'])) {
                     $validator->errors()->add('guardianRelationship', 'Choose your relationship to the athlete.');
                 }
 
                 $this->validateLocation($validator, $data['location']);
-                $this->validateSports($validator, $data['sports'], $data['milestones']);
+                $this->validateSports($validator, $data['sports'], $data['milestones'] ?? []);
             },
         ];
     }
@@ -160,7 +180,11 @@ class SaveAthleteDraftRequest extends FormRequest
                 default => [null],
             };
 
-            if (! in_array($position, $positions ?: [null], true)) {
+            $optional = $this->requiresSportDetails() ? [] : [null];
+            $allowedSides = array_merge($allowedSides, $optional);
+            $allowedStyles = array_merge($allowedStyles, $optional);
+
+            if (! in_array($position, array_merge($positions ?: [null], $optional), true)) {
                 $validator->errors()->add("sports.$index.position", 'Choose a position for this sport.');
             }
 

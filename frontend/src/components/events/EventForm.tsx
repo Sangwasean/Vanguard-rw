@@ -1,11 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CalendarDays, CheckCircle2, LocateFixed, MapPin, Users } from 'lucide-react';
+import { CalendarCog, CalendarDays, CalendarPlus, CheckCircle2, LocateFixed, MapPin, Users } from 'lucide-react';
 import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { EVENT_TYPE_LABEL } from '@/lib/events';
-import { DISTRICT_CENTER, emptyEventForm, toEventPayload, toIso, validateEvent, type EventForm as Form, type FormErrors } from '@/lib/event-form';
+import { DISTRICT_CENTER, emptyEventForm, eventToForm, toEventPayload, toIso, validateEvent, type EventForm as Form, type FormErrors } from '@/lib/event-form';
 import type { EventType, SportKey } from '@/lib/types';
 import { fid } from '@/lib/wizard';
 import { buttonClass } from '@/lib/ui';
@@ -16,14 +16,45 @@ import { Field, ariaErr } from '@/components/wizard/Field';
 import { LocationMapPicker } from './LocationMapPicker';
 import { DatePicker, localDateString } from '@/components/ui/DatePicker';
 import { SelectField } from '@/components/ui/SelectField';
+import { createEvent, updateEvent, type ApiEvent } from '@/lib/api-events';
+import { getMyOrganizations } from '@/lib/api-orgs';
+import type { Org } from '@/lib/orgs';
+import { apiRole, useSession } from '@/lib/session';
+import { PageHeader } from '@/components/layout/PageHeader';
 
-export function EventForm() {
-  const [f, setF] = useState<Form>(emptyEventForm);
+/** Select value for hosting as the organiser rather than a club (Radix Select items cannot use an empty value). */
+const HOST_SELF = 'SELF';
+
+/**
+ * Creates an event, or edits one when `event` is given. Needs a signed-in host; the page gates who sees it.
+ */
+export function EventForm({ event }: { event?: ApiEvent }) {
+  const { accessToken, apiUser } = useSession();
+  const editing = Boolean(event);
+  const [f, setF] = useState<Form>(() => (event ? eventToForm(event) : emptyEventForm));
+  const [saved, setSaved] = useState<ApiEvent | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
-  const [focus, setFocus] = useState<[number, number] | null>(null);
-  const [done, setDone] = useState<ReturnType<typeof toEventPayload> | null>(null);
+  const [focus, setFocus] = useState<[number, number] | null>(event ? [event.lat, event.lng] : null);
   const [geoMsg, setGeoMsg] = useState('');
+  const [myOrgs, setMyOrgs] = useState<Org[]>([]);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const role = apiRole(apiUser);
+
+  useEffect(() => {
+    if (!accessToken || (role !== 'ORG_ADMIN' && role !== 'SUPER_ADMIN')) return;
+    let active = true;
+    getMyOrganizations(accessToken)
+      .then((orgs) => { if (active) setMyOrgs(orgs); })
+      .catch(() => { /* hosting as a club is optional; the organiser can still publish */ });
+    return () => { active = false; };
+  }, [accessToken, role]);
+
+  function chooseOrganization(choice: string) {
+    const org = myOrgs.find((o) => o.slug === choice);
+    setF((p) => ({ ...p, organizationSlug: org ? org.slug : '', host: org ? org.name : p.host }));
+  }
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
   const today = localDateString();
@@ -43,14 +74,24 @@ export function EventForm() {
     );
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     const errs = validateEvent(f);
     setErrors(errs);
     if (Object.keys(errs).length) { setTimeout(() => summaryRef.current?.focus(), 0); return; }
-    // Real flow: await fetch('/api/v1/events', { method: 'POST', body: JSON.stringify(toEventPayload(f)) })
-    setDone(toEventPayload(f));
-    window.scrollTo({ top: 0 });
+    if (!accessToken) { setFailure('Sign in again to save this event.'); return; }
+    const payload = toEventPayload(f);
+    setFailure('');
+    setSubmitting(true);
+    try {
+      setSaved(event ? await updateEvent(accessToken, event.id, payload) : await createEvent(accessToken, payload));
+      window.scrollTo({ top: 0 });
+    } catch (cause) {
+      setFailure(cause instanceof Error ? cause.message : 'Could not save the event. Try again.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function jump(ev: React.MouseEvent, key: string) {
@@ -60,23 +101,25 @@ export function EventForm() {
     el?.focus();
   }
 
-  if (done) {
+  if (saved) {
     return (
-      <div className="mx-auto max-w-2xl space-y-5">
+      <div className="mx-auto max-w-2xl">
         <div className="panel p-6 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-pitch" aria-hidden="true" />
-          <h1 className="mt-3 text-3xl font-extrabold">Event published</h1>
-          <p className="mx-auto mt-2 max-w-md text-sm text-mute">Athletes can now find it on the events map and register. You will get a pass list and a check-in screen on the day.</p>
+          <h1 className="mt-3 text-3xl font-extrabold">{editing ? 'Event updated' : 'Event published'}</h1>
+          <p className="mx-auto mt-2 max-w-md text-sm text-mute">
+            {editing
+              ? 'Families who registered see the new details on their passes.'
+              : 'Athletes can now find it on the events map and register. You will get a pass list and a check-in screen on the day.'}
+          </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link href="/dashboard" className={buttonClass('primary', 'md')}>Back to dashboard</Link>
-            <button type="button" onClick={() => { setDone(null); setF(emptyEventForm); setErrors({}); }} className={buttonClass('outline', 'md')}>Create another event</button>
+            <Link href={`/events/${saved.id}`} className={buttonClass('primary', 'md')}>View event</Link>
+            <Link href="/dashboard" className={buttonClass('outline', 'md')}>Back to dashboard</Link>
+            {!editing && (
+              <button type="button" onClick={() => { setSaved(null); setF(emptyEventForm); setErrors({}); }} className={buttonClass('ghost', 'md')}>Create another event</button>
+            )}
           </div>
         </div>
-        <details className="panel p-4 text-sm">
-          <summary className="cursor-pointer font-semibold">Developer view: data sent to POST /api/v1/events</summary>
-          <p className="mt-2 text-mute">Demo mode: nothing was actually sent anywhere yet.</p>
-          <pre className="mt-2 max-h-96 overflow-auto rounded-lg bg-ink p-3 text-xs text-white">{JSON.stringify(done, null, 2)}</pre>
-        </details>
       </div>
     );
   }
@@ -86,10 +129,15 @@ export function EventForm() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="text-3xl font-extrabold">Create an event</h1>
-      <p className="mb-6 mt-1 text-sm text-mute">Tryouts, camps, tournaments and workshops. The preview on the right shows how athletes will see it.</p>
+      <PageHeader
+        icon={editing ? CalendarCog : CalendarPlus}
+        title={editing ? 'Edit event' : 'Create an event'}
+        description={editing
+          ? `${event?.registered ?? 0} athletes are registered. Capacity cannot go below that.`
+          : 'Tryouts, camps, tournaments and workshops. The preview on the right shows how athletes will see it.'}
+      />
 
-      <form noValidate onSubmit={submit} className="grid gap-8 lg:grid-cols-[1fr_340px]">
+      <form noValidate onSubmit={(e) => void submit(e)} className="grid gap-8 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           {errorEntries.length > 0 && (
             <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-lg border border-danger/40 bg-red-50 p-3 text-sm outline-none">
@@ -110,8 +158,18 @@ export function EventForm() {
               <SelectField id={fid('sport')} label="Sport" placeholder="Select sport" value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
             </div>
             <Field id={fid('description')} label="Description" error={errors.description} hint={`${f.description.length}/600. What will happen, what to bring, who will be watching.`}>
-              <textarea id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
+              <textarea placeholder="What will happen, what to bring, and who will be watching." id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
             </Field>
+            {myOrgs.length > 0 && (
+              <SelectField
+                id={fid('organizationSlug')}
+                label="Host as"
+                value={f.organizationSlug || HOST_SELF}
+                onValueChange={chooseOrganization}
+                options={[{ value: HOST_SELF, label: 'Myself (organiser)' }, ...myOrgs.map((o) => ({ value: o.slug, label: o.name }))]}
+                error={errors.organizationSlug}
+              />
+            )}
             <Field id={fid('host')} label="Hosted by" error={errors.host}>
               <input id={fid('host')} className="field" placeholder="Academy, club or organiser name" value={f.host} onChange={(e) => set('host', e.target.value)} {...ariaErr(fid('host'), errors.host)} />
             </Field>
@@ -142,16 +200,16 @@ export function EventForm() {
             <legend className="px-1 text-lg font-bold">Who can join</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id={fid('minAge')} label="Youngest age" error={errors.minAge}>
-                <input id={fid('minAge')} type="number" inputMode="numeric" className="field" value={f.minAge} onChange={(e) => set('minAge', e.target.value)} {...ariaErr(fid('minAge'), errors.minAge)} />
+                <input placeholder="e.g. 13" id={fid('minAge')} type="number" inputMode="numeric" className="field" value={f.minAge} onChange={(e) => set('minAge', e.target.value)} {...ariaErr(fid('minAge'), errors.minAge)} />
               </Field>
               <Field id={fid('maxAge')} label="Oldest age" error={errors.maxAge}>
-                <input id={fid('maxAge')} type="number" inputMode="numeric" className="field" value={f.maxAge} onChange={(e) => set('maxAge', e.target.value)} {...ariaErr(fid('maxAge'), errors.maxAge)} />
+                <input placeholder="e.g. 17" id={fid('maxAge')} type="number" inputMode="numeric" className="field" value={f.maxAge} onChange={(e) => set('maxAge', e.target.value)} {...ariaErr(fid('maxAge'), errors.maxAge)} />
               </Field>
               <Field id={fid('capacity')} label="Number of spots" error={errors.capacity}>
-                <input id={fid('capacity')} type="number" inputMode="numeric" className="field" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} {...ariaErr(fid('capacity'), errors.capacity)} />
+                <input placeholder="e.g. 40" id={fid('capacity')} type="number" inputMode="numeric" className="field" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} {...ariaErr(fid('capacity'), errors.capacity)} />
               </Field>
               <Field id={fid('feeRwf')} label="Fee (RWF)" error={errors.feeRwf} hint="Enter 0 for a free event. Mobile money payment comes in a later phase.">
-                <input id={fid('feeRwf')} type="number" inputMode="numeric" className="field" value={f.feeRwf} onChange={(e) => set('feeRwf', e.target.value)} {...ariaErr(fid('feeRwf'), errors.feeRwf)} />
+                <input placeholder="0 for free" id={fid('feeRwf')} type="number" inputMode="numeric" className="field" value={f.feeRwf} onChange={(e) => set('feeRwf', e.target.value)} {...ariaErr(fid('feeRwf'), errors.feeRwf)} />
               </Field>
               <SelectField id={fid('gender')} label="Open to" placeholder="Everyone" value={f.gender} onValueChange={(v) => set('gender', v as Form['gender'])} options={[{ value: 'FEMALE', label: 'Female athletes only' }, { value: 'MALE', label: 'Male athletes only' }]} />
               <SelectField id={fid('visibility')} label="Visibility" value={f.visibility} onValueChange={(v) => set('visibility', v as Form['visibility'])} options={[{ value: 'PUBLIC', label: 'Public, listed on the map' }, { value: 'INVITE_ONLY', label: 'Invite only, scouts send invites' }]} />
@@ -187,7 +245,8 @@ export function EventForm() {
             </div>
           </fieldset>
 
-          <button type="submit" className={buttonClass('primary', 'lg', 'w-full sm:w-auto')}>Publish event</button>
+          {failure && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{failure}</p>}
+          <button type="submit" disabled={submitting} className={buttonClass('primary', 'lg', 'w-full sm:w-auto')}>{submitting ? 'Saving…' : editing ? 'Save changes' : 'Publish event'}</button>
         </div>
 
         <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Preview">

@@ -1,6 +1,6 @@
 import { Pencil } from 'lucide-react';
 import { SPORT_CONFIG } from '@/lib/sports';
-import { ageFromDob, type Draft } from '@/lib/wizard';
+import { ageFromDob, FAMILY_STEP_KEYS, type Draft, type StepKey } from '@/lib/wizard';
 
 function Section({
   title,
@@ -35,19 +35,24 @@ export function StepReview({
   d,
   go,
   stepOffset = 0,
+  steps = FAMILY_STEP_KEYS,
 }: {
   d: Draft;
   go: (index: number) => void;
   stepOffset?: number;
+  /** The steps this form shows; sections for steps that are not shown are left out. */
+  steps?: readonly StepKey[];
 }) {
   const age = ageFromDob(d.dob);
+  const indexOf = (key: StepKey) => steps.indexOf(key) + stepOffset;
+  const has = (key: StepKey) => steps.includes(key);
   const locationText = [d.village, d.cell, d.sector, d.district, d.province]
     .filter(Boolean)
     .join(', ');
 
   return (
     <div className="space-y-4">
-      <Section title="Athlete details" step={0 + stepOffset} go={go}>
+      <Section title="Athlete details" step={indexOf('basics')} go={go}>
         <p className="break-words font-semibold">
           {d.firstName} {d.lastName}
         </p>
@@ -62,13 +67,13 @@ export function StepReview({
         </p>
       </Section>
 
-      <Section title="Sports" step={1 + stepOffset} go={go}>
+      <Section title="Sports" step={indexOf(has('details') ? 'details' : 'sports')} go={go}>
         <ul className="space-y-1 text-sm">
           {d.sports.map((sport) => {
             const config = SPORT_CONFIG[sport];
-            const position = config.positions.find(
-              ({ code }) => code === d.details[sport]?.position,
-            )?.label;
+            const position = has('details')
+              ? config.positions.find(({ code }) => code === d.details[sport]?.position)?.label
+              : undefined;
             return (
               <li key={sport}>
                 {[config.label, position, sport === d.primary ? 'Main sport' : null]
@@ -80,13 +85,15 @@ export function StepReview({
         </ul>
       </Section>
 
-      <Section title="Milestones" step={3 + stepOffset} go={go}>
-        <p className="text-sm text-mute">
-          {d.milestones.length ? `${d.milestones.length} added` : 'None added'}
-        </p>
-      </Section>
+      {has('milestones') && (
+        <Section title="Milestones" step={indexOf('milestones')} go={go}>
+          <p className="text-sm text-mute">
+            {d.milestones.length ? `${d.milestones.length} added` : 'None added'}
+          </p>
+        </Section>
+      )}
 
-      <Section title="Consent" step={4 + stepOffset} go={go}>
+      <Section title="Consent" step={indexOf('consent')} go={go}>
         <p className="text-sm text-mute">
           {d.consent ? 'Confirmed' : 'Confirmation needed'}
           {age !== null && age < 18 && d.guardianRelationship
@@ -95,7 +102,14 @@ export function StepReview({
         </p>
       </Section>
 
-      <p className="text-sm text-mute">Only you can open this private draft.</p>
+      {has('details') ? (
+        <p className="text-sm text-mute">The family checks and confirms these details before the profile can be published.</p>
+      ) : (
+        <p className="text-sm text-mute">
+          Only you can open this private draft. Positions, statistics and milestones are added by your club’s registrar, so
+          scouts know they have been checked.
+        </p>
+      )}
     </div>
   );
 }

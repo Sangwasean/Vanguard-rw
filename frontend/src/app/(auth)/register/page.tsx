@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PasswordField } from '@/components/ui/PasswordField';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,6 +11,12 @@ import { SelectField } from '@/components/ui/SelectField';
 export default function RegisterPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
+
+  /** A club registrar's invitation links here with ?email=, so the family signs up with the address the club used. */
+  useEffect(() => {
+    const invited = new URLSearchParams(window.location.search).get('email');
+    if (invited) setEmail((current) => current || invited);
+  }, []);
   const [gender, setGender] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -88,20 +94,19 @@ export default function RegisterPage() {
   return (
     <div className="w-full">
       <h1 className="text-4xl font-extrabold sm:text-5xl">Create your account</h1>
-      <p className="mt-1 text-sm text-mute">Already registered? <Link href="/login" className="font-semibold text-pitch-dark underline-offset-4 hover:underline">Sign in</Link></p>
       <form className="mt-8 space-y-5" onSubmit={submit} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           {(['first_name', 'last_name'] as const).map((name) => (
             <div key={name}>
               <label htmlFor={name} className="label">{name === 'first_name' ? 'First name' : 'Last name'}</label>
-              <input id={name} name={name} className={fieldClass(name, fieldErrors)} autoComplete={name === 'first_name' ? 'given-name' : 'family-name'} maxLength={80} required onChange={() => clearFieldError(name)} {...errorProps(name, fieldErrors)} />
+              <input id={name} name={name} className={fieldClass(name, fieldErrors)} autoComplete={name === 'first_name' ? 'given-name' : 'family-name'} placeholder={name === 'first_name' ? 'e.g. Aline' : 'e.g. Uwase'} maxLength={80} required onChange={() => clearFieldError(name)} {...errorProps(name, fieldErrors)} />
               <FieldError field={name} errors={fieldErrors} />
             </div>
           ))}
         </div>
         <div>
           <label htmlFor="email" className="label">Email</label>
-          <input id="email" className={fieldClass('email', fieldErrors)} type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); clearFieldError('email'); }} required {...errorProps('email', fieldErrors)} />
+          <input id="email" className={fieldClass('email', fieldErrors)} type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => { setEmail(event.target.value); clearFieldError('email'); }} required {...errorProps('email', fieldErrors)} />
           <FieldError field="email" errors={fieldErrors} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -125,19 +130,22 @@ export default function RegisterPage() {
         </div>
         <div>
           <label htmlFor="password" className="label">Password</label>
-          <PasswordField id="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); clearFieldError('password'); clearFieldError('confirm'); }} className={fieldClass('password', fieldErrors)} required {...errorProps('password', fieldErrors)} />
+          <PasswordField id="password" autoComplete="new-password" placeholder="Create a password" value={password} onChange={(event) => { setPassword(event.target.value); clearFieldError('password'); clearFieldError('confirm'); }} className={fieldClass('password', fieldErrors)} required {...errorProps('password', fieldErrors)} />
           <FieldError field="password" errors={fieldErrors} />
           {!fieldErrors.password && <p className="mt-1 text-xs text-mute">At least 6 characters, with uppercase and lowercase letters, a number, and a symbol.</p>}
         </div>
         <div>
           <label htmlFor="confirm-password" className="label">Confirm password</label>
-          <PasswordField id="confirm-password" autoComplete="new-password" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); clearFieldError('confirm'); }} className={fieldClass('confirm', fieldErrors)} required {...errorProps('confirm', fieldErrors)} />
+          <PasswordField id="confirm-password" autoComplete="new-password" placeholder="Type the password again" value={confirmPassword} onChange={(event) => { setConfirmPassword(event.target.value); clearFieldError('confirm'); }} className={fieldClass('confirm', fieldErrors)} required {...errorProps('confirm', fieldErrors)} />
           <FieldError field="confirm" errors={fieldErrors} />
         </div>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{error}</p>}
         <button type="submit" disabled={busy} className={buttonClass('primary', 'lg', 'w-full')}>
           {busy ? 'Creating account…' : 'Create account'}
         </button>
+        <p className="text-center text-sm text-mute">
+          Already registered? <Link href="/login" className="font-semibold text-pitch-dark underline-offset-4 hover:underline">Sign in</Link>
+        </p>
       </form>
     </div>
   );

@@ -14,9 +14,9 @@
 }
 
 @layer components {
-  .container-page { @apply mx-auto w-full max-w-6xl px-4 md:px-6; }
+  .container-page { @apply mx-auto w-full max-w-[1200px] px-4 md:px-6; }
   .field {
-    @apply min-h-[44px] w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-mute;
+    @apply min-h-[44px] w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink shadow-sm shadow-ink/[0.02] transition-colors placeholder:text-mute hover:border-mute/40;
   }
   .field:focus,
   .field:focus-visible {
@@ -24,7 +24,9 @@
   }
   .field:disabled { @apply bg-chalk text-mute; }
   .label { @apply mb-1 block text-sm font-medium text-ink; }
-  .panel { @apply rounded-xl border border-line bg-white; }
+  .panel { @apply rounded-2xl border border-line/70 bg-white shadow-card; }
+  .card { @apply rounded-2xl border border-line/70 bg-white shadow-card; }
+  .eyebrow { @apply text-xs font-bold uppercase tracking-[0.14em]; }
 }
 
 /* Leaflet event pins (divIcon, so no image assets are needed) */

@@ -10,7 +10,8 @@ import { SelectField } from '@/components/ui/SelectField';
 
 const num = (v: string): number | '' => (v === '' ? '' : Number(v));
 
-export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (f: Filters) => void }) {
+/** `showPhysical` is off for live search until the API stores height and jump measurements. */
+export function FilterBar({ filters, onChange, showPhysical = true }: { filters: Filters; onChange: (f: Filters) => void; showPhysical?: boolean }) {
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => onChange({ ...filters, [key]: value });
   const positions = filters.sport ? SPORT_CONFIG[filters.sport].positions : [];
 
@@ -22,6 +23,18 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
       </div>
 
       <SelectField id="f-sport" label="Sport" placeholder="All sports" value={filters.sport} onValueChange={(sport) => onChange({ ...filters, sport: sport as SportKey, positions: [] })} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} />
+
+      <div>
+        <SelectField
+          id="f-sort"
+          label="Sort by"
+          value={filters.sort === 'rating' && filters.sport ? 'rating' : 'default'}
+          onValueChange={(value) => onChange({ ...filters, sort: value === 'rating' ? 'rating' : '' })}
+          disabled={!filters.sport}
+          options={[{ value: 'default', label: 'Verified first, youngest first' }, { value: 'rating', label: 'Best verified rating' }]}
+        />
+        {!filters.sport && <p className="mt-1 text-xs text-mute">Choose a sport to sort by rating.</p>}
+      </div>
 
       {positions.length > 0 && (
         <fieldset>
@@ -60,7 +73,7 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
         onChange={(v) => onChange({ ...filters, ...v })}
       />
 
-      <fieldset>
+      {showPhysical && <fieldset>
         <legend className="label">Physical attributes</legend>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -72,7 +85,7 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
             <input id="f-jump" className="field" type="number" inputMode="numeric" placeholder="e.g. 60" value={filters.minJump} onChange={(e) => set('minJump', num(e.target.value))} />
           </div>
         </div>
-      </fieldset>
+      </fieldset>}
 
       <label className="flex min-h-[44px] items-center gap-3 text-sm font-medium">
         <input type="checkbox" className="h-5 w-5 accent-[#1D6B45]" checked={filters.verifiedOnly} onChange={(e) => set('verifiedOnly', e.target.checked)} />

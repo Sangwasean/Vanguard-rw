@@ -6,5 +6,6 @@ import { useSession, type RoleKey } from '@/lib/session';
 export function RoleGate({ allow, children, fallback = null }: { allow: RoleKey[]; children: React.ReactNode; fallback?: React.ReactNode }) {
   const { user, ready } = useSession();
   if (!ready) return null;
-  return <>{allow.includes(user.role) ? children : fallback}</>;
+  const role = user?.role;
+  return <>{role && allow.includes(role) ? children : fallback}</>;
 }

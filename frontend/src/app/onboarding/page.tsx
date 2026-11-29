@@ -13,9 +13,7 @@ import {
 } from 'lucide-react';
 import { SetupFrame } from '@/components/layout/SetupFrame';
 import { StepBasics } from '@/components/wizard/StepBasics';
-import { StepMedia } from '@/components/wizard/StepMedia';
 import { StepReview } from '@/components/wizard/StepReview';
-import { StepSportDetails } from '@/components/wizard/StepSportDetails';
 import { StepSports } from '@/components/wizard/StepSports';
 import { StepVerify } from '@/components/wizard/StepVerify';
 import {
@@ -35,6 +33,7 @@ import {
   fromPayload,
   toPayload,
   validateStep,
+  FAMILY_STEP_KEYS,
   type Draft,
   type Errors,
 } from '@/lib/wizard';
@@ -43,14 +42,14 @@ const GOALS = [
   {
     key: 'my_profile',
     label: 'Create my athlete profile',
-    description: 'Build a private sports portfolio with your stats, clips, and milestones.',
+    description: 'For athletes aged 18 or over. Your club’s registrar adds your positions, statistics and milestones.',
     icon: UserRound,
     next: '/dashboard',
   },
   {
     key: 'manage_athlete',
     label: 'Manage a child’s profile',
-    description: 'Set up a youth athlete profile under parent or legal guardian consent.',
+    description: 'Set up a profile for an athlete you are the parent or legal guardian of.',
     icon: UsersRound,
     next: '/dashboard',
   },
@@ -93,6 +92,8 @@ export default function OnboardingPage() {
   const steps = athleteMode ? ONBOARDING_ATHLETE_STEPS : ONBOARDING_QUICK_STEPS;
   const lastStep = steps.length - 1;
   const athleteStep = step - 1;
+  const athleteStepKey = FAMILY_STEP_KEYS[athleteStep];
+  const validateOptions = { isAthlete: goal === 'my_profile' };
 
   useEffect(() => {
     if (ready && apiUser?.is_onboarded) {
@@ -130,8 +131,8 @@ export default function OnboardingPage() {
   function updateDraft(patch: Partial<Draft>) {
     const next = { ...draft, ...patch };
     setDraft(next);
-    if (Object.keys(errors).length && athleteStep >= 0) {
-      setErrors(validateStep(athleteStep, next));
+    if (Object.keys(errors).length && athleteStepKey) {
+      setErrors(validateStep(athleteStepKey, next, validateOptions));
     }
   }
 
@@ -190,14 +191,14 @@ export default function OnboardingPage() {
     }
 
     if (step < lastStep) {
-      const problems = validateStep(athleteStep, draft);
+      const problems = validateStep(athleteStepKey, draft, validateOptions);
       if (Object.keys(problems).length) return showErrors(step, problems);
       go(step + 1);
       return;
     }
 
     for (let idx = 0; idx < LAST_STEP; idx++) {
-      const problems = validateStep(idx, draft);
+      const problems = validateStep(FAMILY_STEP_KEYS[idx], draft, validateOptions);
       if (Object.keys(problems).length) return showErrors(idx + 1, problems);
     }
 
@@ -317,7 +318,7 @@ export default function OnboardingPage() {
           {!athleteMode && step === 1 && (
             <dl className="mt-6 divide-y divide-line rounded-xl border border-line px-4">
               {[
-                ['Name', user.name],
+                ['Name', user?.name ?? ''],
                 ['Email', apiUser.email],
                 ['Mobile', apiUser.phone],
                 ['Your starting path', selected?.label],
@@ -334,14 +335,13 @@ export default function OnboardingPage() {
 
           {athleteMode && step > 0 && (
             <div className="mt-6">
-              {athleteStep === 0 && <StepBasics {...stepProps} />}
-              {athleteStep === 1 && <StepSports {...stepProps} />}
-              {athleteStep === 2 && <StepSportDetails {...stepProps} />}
-              {athleteStep === 3 && <StepMedia {...stepProps} />}
-              {athleteStep === 4 && <StepVerify {...stepProps} />}
-              {athleteStep === LAST_STEP && (
+              {athleteStepKey === 'basics' && <StepBasics {...stepProps} />}
+              {athleteStepKey === 'sports' && <StepSports {...stepProps} />}
+              {athleteStepKey === 'consent' && <StepVerify {...stepProps} isAthlete={goal === 'my_profile'} />}
+              {athleteStepKey === 'review' && (
                 <StepReview
                   d={draft}
+                  steps={FAMILY_STEP_KEYS}
                   stepOffset={1}
                   go={(index) => {
                     if (!busy) go(index);

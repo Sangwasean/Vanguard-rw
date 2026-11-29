@@ -1,119 +1,145 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useSession, type RoleKey } from './session';
+import { useSession } from './session';
 import {
-  DEFAULT_PREFS, EMPTY_STORED, demoNotification, seedNotifications,
-  type Channel, type NotifCategory, type Notification, type Prefs, type Stored,
-} from './notifications';
+  dismissNotification, getNotificationPreferences, listNotifications, markAllNotificationsRead,
+  markNotificationRead, updateNotificationPreference,
+} from './api-account';
+import type { NotifCategory, Notification, Prefs } from './notifications';
 
 interface Value {
   items: Notification[];
   unreadCount: number;
+  /** False until the first load finishes, and always false when signed out. */
   ready: boolean;
-  prefs: Prefs;
+  signedIn: boolean;
+  error: string;
+  prefs: Prefs | null;
+  prefsError: string;
   markRead: (id: string) => void;
   markAllRead: () => void;
   remove: (id: string) => void;
-  setPref: (c: NotifCategory, ch: Channel, on: boolean) => void;
-  /** Demo only: simulates a notification arriving in real time. */
-  addDemo: () => void;
+  setEmailPref: (category: NotifCategory, email: boolean) => void;
+  refresh: () => void;
 }
 
 const Ctx = createContext<Value | null>(null);
-const storeKey = (r: RoleKey) => `vanguard:notif:${r}`;
-const PREFS_KEY = 'vanguard:notif-prefs';
+const POLL_MS = 30_000;
 
 /**
- * Keeps notification state per role. In production, replace the seed with
- * GET /notifications and subscribe to a Supabase Realtime channel for live updates.
+ * Notifications for the signed-in account, loaded from the API and refreshed every 30 seconds while the tab is
+ * visible. Nothing is stored on the device. Signed-out visitors get an empty list.
  */
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
-  const { user, ready: sessionReady } = useSession();
-  const [seed, setSeed] = useState<Notification[]>([]);
-  const [stored, setStored] = useState<Stored>(EMPTY_STORED);
-  const [loadedRole, setLoadedRole] = useState<RoleKey | null>(null);
-  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
-  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const { accessToken, ready: sessionReady } = useSession();
+  const [items, setItems] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [prefsError, setPrefsError] = useState('');
+  const [tick, setTick] = useState(0);
 
-  // Load this role's notifications whenever the role changes
+  // Forget everything as soon as the account changes or signs out.
   useEffect(() => {
-    if (!sessionReady) return;
-    setSeed(seedNotifications(user.role, Date.now()));
-    let data = EMPTY_STORED;
-    try {
-      const raw = localStorage.getItem(storeKey(user.role));
-      if (raw) data = { ...EMPTY_STORED, ...JSON.parse(raw) };
-    } catch { /* ignore */ }
-    setStored(data);
-    setLoadedRole(user.role);
-  }, [user.role, sessionReady]);
-
-  // Save only after the matching role has loaded, so one role never overwrites another's data
-  useEffect(() => {
-    if (loadedRole !== user.role) return;
-    try { localStorage.setItem(storeKey(user.role), JSON.stringify(stored)); } catch { /* ignore */ }
-  }, [stored, loadedRole, user.role]);
+    setItems([]);
+    setUnreadCount(0);
+    setLoadedFor(null);
+    setPrefs(null);
+    setError('');
+  }, [accessToken]);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      if (raw) setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(raw) });
-    } catch { /* ignore */ }
-    setPrefsLoaded(true);
-  }, []);
+    if (!sessionReady || !accessToken) return;
+    let active = true;
+    const load = () => {
+      if (document.visibilityState !== 'visible') return;
+      listNotifications(accessToken)
+        .then((page) => {
+          if (!active) return;
+          setItems(page.data);
+          setUnreadCount(page.meta.unread_count);
+          setLoadedFor(accessToken);
+          setError('');
+        })
+        .catch((cause) => {
+          if (!active) return;
+          setLoadedFor(accessToken);
+          setError(cause instanceof Error ? cause.message : 'Could not load notifications.');
+        });
+    };
+    load();
+    const timer = window.setInterval(load, POLL_MS);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [sessionReady, accessToken, tick]);
 
   useEffect(() => {
-    if (!prefsLoaded) return;
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
-  }, [prefs, prefsLoaded]);
+    if (!sessionReady || !accessToken) return;
+    let active = true;
+    getNotificationPreferences(accessToken)
+      .then((saved) => { if (active) setPrefs(saved); })
+      .catch(() => { if (active) setPrefsError('Could not load your email choices.'); });
+    return () => { active = false; };
+  }, [sessionReady, accessToken]);
 
-  const ready = loadedRole === user.role;
-
-  const items = useMemo(() => {
-    if (!ready) return [];
-    return [...stored.extra, ...seed]
-      .filter((n) => !stored.removed.includes(n.id))
-      .map((n) => ({ ...n, readAt: stored.read[n.id] ?? n.readAt }))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [ready, seed, stored]);
-
-  const unreadCount = items.filter((n) => !n.readAt).length;
+  const refresh = useCallback(() => setTick((n) => n + 1), []);
 
   const markRead = useCallback((id: string) => {
-    setStored((s) => (s.read[id] ? s : { ...s, read: { ...s.read, [id]: new Date().toISOString() } })); // PATCH /notifications/:id/read
-  }, []);
+    if (!accessToken) return;
+    const target = items.find((n) => n.id === id);
+    if (!target || target.readAt) return;
+    setItems((list) => list.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)));
+    setUnreadCount((count) => Math.max(0, count - 1));
+    markNotificationRead(accessToken, id).catch(refresh);
+  }, [accessToken, items, refresh]);
 
   const markAllRead = useCallback(() => {
-    setStored((s) => {
-      const now = new Date().toISOString();
-      const read = { ...s.read };
-      for (const n of [...s.extra, ...seed]) if (!read[n.id] && !n.readAt) read[n.id] = now;
-      return { ...s, read };
-    }); // POST /notifications/read-all
-  }, [seed]);
+    if (!accessToken) return;
+    const now = new Date().toISOString();
+    setItems((list) => list.map((n) => (n.readAt ? n : { ...n, readAt: now })));
+    setUnreadCount(0);
+    markAllNotificationsRead(accessToken).catch(refresh);
+  }, [accessToken, refresh]);
 
   const remove = useCallback((id: string) => {
-    setStored((s) => ({ ...s, removed: [...s.removed, id] })); // DELETE /notifications/:id
-  }, []);
+    if (!accessToken) return;
+    const target = items.find((n) => n.id === id);
+    setItems((list) => list.filter((n) => n.id !== id));
+    if (target && !target.readAt) setUnreadCount((count) => Math.max(0, count - 1));
+    dismissNotification(accessToken, id).catch(refresh);
+  }, [accessToken, items, refresh]);
 
-  const setPref = useCallback((c: NotifCategory, ch: Channel, on: boolean) => {
-    setPrefs((p) => ({ ...p, [c]: { ...p[c], [ch]: on } })); // PUT /me/notification-preferences
-  }, []);
+  const setEmailPref = useCallback((category: NotifCategory, email: boolean) => {
+    if (!accessToken || !prefs) return;
+    const previous = prefs;
+    setPrefs({ ...prefs, [category]: { email } });
+    setPrefsError('');
+    updateNotificationPreference(accessToken, category, email)
+      .then(setPrefs)
+      .catch(() => {
+        setPrefs(previous);
+        setPrefsError('Could not save that choice. Try again.');
+      });
+  }, [accessToken, prefs]);
 
-  const addDemo = useCallback(() => {
-    setStored((s) => ({ ...s, extra: [demoNotification(user.role, s.extra.length), ...s.extra] }));
-  }, [user.role]);
+  const signedIn = Boolean(accessToken);
+  const ready = signedIn && loadedFor === accessToken;
 
-  const value = useMemo(
-    () => ({ items, unreadCount, ready, prefs, markRead, markAllRead, remove, setPref, addDemo }),
-    [items, unreadCount, ready, prefs, markRead, markAllRead, remove, setPref, addDemo]
-  );
+  const value = useMemo(() => ({
+    items, unreadCount, ready, signedIn, error, prefs, prefsError, markRead, markAllRead, remove, setEmailPref, refresh,
+  }), [items, unreadCount, ready, signedIn, error, prefs, prefsError, markRead, markAllRead, remove, setEmailPref, refresh]);
+
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useNotifications(): Value {
-  const v = useContext(Ctx);
-  if (!v) throw new Error('useNotifications must be used inside <NotificationsProvider>');
-  return v;
+  const value = useContext(Ctx);
+  if (!value) throw new Error('useNotifications must be used inside <NotificationsProvider>');
+  return value;
 }

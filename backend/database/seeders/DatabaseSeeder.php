@@ -2,19 +2,17 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Seed the application's database.
      */
     public function run(): void
     {
-        // DB seeds go here
+        if ($this->command && app()->environment('local')) {
+            $this->call(DemoDataSeeder::class);
+        }
     }
 }

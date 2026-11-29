@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\User;
-use Laravel\Sanctum\Sanctum;
 
 it('revokes only the current token', function () {
     $user = User::factory()->create();
@@ -21,7 +20,7 @@ it('makes the revoked token unusable', function () {
     $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk();
 
     $this->app['auth']->forgetGuards();
-    $this->withToken($token)->getJson('/api/user')
+    $this->withToken($token)->getJson('/api/v1/me')
         ->assertUnauthorized()
         ->assertJsonPath('code', 'AUTHENTICATION_REQUIRED');
 });

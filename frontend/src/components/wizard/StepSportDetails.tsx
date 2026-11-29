@@ -34,7 +34,7 @@ export function StepSportDetails({ d, errors, update }: StepProps) {
                 </Field>
               )}
               <Field id={fid(key('yearsPlaying'))} label="Years playing (optional)" error={errors[key('yearsPlaying')]}>
-                <input id={fid(key('yearsPlaying'))} className="field" type="number" min={0} max={20} inputMode="numeric" value={details.yearsPlaying} onChange={(event) => change({ yearsPlaying: event.target.value })} {...ariaErr(fid(key('yearsPlaying')), errors[key('yearsPlaying')])} />
+                <input placeholder="e.g. 4" id={fid(key('yearsPlaying'))} className="field" type="number" min={0} max={20} inputMode="numeric" value={details.yearsPlaying} onChange={(event) => change({ yearsPlaying: event.target.value })} {...ariaErr(fid(key('yearsPlaying')), errors[key('yearsPlaying')])} />
               </Field>
             </div>
           </fieldset>

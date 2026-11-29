@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\NotificationCategory;
+use App\Enums\Role;
+use App\Enums\RosterStatus;
 use App\Notifications\Auth\ResetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -21,7 +27,6 @@ use Laravel\Sanctum\HasApiTokens;
     'email_verified_at',
     'email_verification_token_hash',
     'email_verification_token_expires_at',
-    'account_type',
     'is_onboarded',
     'onboarding_step',
 ])]
@@ -43,7 +48,107 @@ class User extends Authenticatable
             'email_verification_token_expires_at' => 'datetime',
             'password' => 'hashed',
             'is_onboarded' => 'boolean',
+            'account_type' => Role::class,
+            'notification_preferences' => 'array',
         ];
+    }
+
+    /**
+     * Email choices per notification category, filled in with defaults for categories never set.
+     *
+     * @return array<string, array{email: bool}>
+     */
+    public function notificationPreferences(): array
+    {
+        $saved = $this->notification_preferences ?? [];
+
+        return collect(NotificationCategory::defaultPreferences())
+            ->map(fn (array $default, string $category): array => ['email' => (bool) ($saved[$category]['email'] ?? $default['email'])])
+            ->all();
+    }
+
+    public function wantsEmailFor(NotificationCategory $category): bool
+    {
+        return $this->notificationPreferences()[$category->value]['email'];
+    }
+
+    /** @return HasMany<AthleteProfile, $this> */
+    public function athleteProfiles(): HasMany
+    {
+        return $this->hasMany(AthleteProfile::class, 'owner_id');
+    }
+
+    public function hasRole(Role ...$roles): bool
+    {
+        return in_array($this->account_type, $roles, true);
+    }
+
+    /**
+     * Scouts must be vetted by an administrator before they can search or open athlete portfolios.
+     */
+    public function canViewTalent(): bool
+    {
+        if ($this->hasRole(Role::Scout)) {
+            return $this->isApprovedScout();
+        }
+
+        return $this->hasRole(...Role::talentViewers());
+    }
+
+    /** @return BelongsToMany<Organization, $this> */
+    public function registrarOrganizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'organization_registrars')->withPivot('appointed_by_id')->withTimestamps();
+    }
+
+    public function ownsAthleteProfiles(): bool
+    {
+        return $this->hasRole(...Role::profileOwners());
+    }
+
+    /**
+     * A registrar may manage an athlete their organisation created, or one confirmed on their organisation's roster.
+     */
+    public function isRegistrarFor(AthleteProfile $athlete): bool
+    {
+        if (! $this->hasRole(Role::Registrar)) {
+            return false;
+        }
+
+        $organizationIds = $this->registrarOrganizations()->pluck('organizations.id');
+
+        if ($athlete->managed_by_organization_id && $organizationIds->contains($athlete->managed_by_organization_id)) {
+            return true;
+        }
+
+        return OrganizationRosterEntry::query()
+            ->where('athlete_profile_id', $athlete->id)
+            ->whereIn('organization_id', $organizationIds)
+            ->where('status', RosterStatus::Confirmed)
+            ->exists();
+    }
+
+    /** @return HasOne<ScoutApplication, $this> */
+    public function scoutApplication(): HasOne
+    {
+        return $this->hasOne(ScoutApplication::class);
+    }
+
+    public function isApprovedScout(): bool
+    {
+        return $this->hasRole(Role::Scout) && (bool) $this->scoutApplication?->isApproved();
+    }
+
+    /**
+     * Apply the role a user picked during onboarding without ever replacing a role an administrator granted.
+     */
+    public function assignSelfSelectedRole(Role $role): void
+    {
+        if ($this->account_type !== null && ! $this->account_type->isSelfAssignable()) {
+            return;
+        }
+
+        $this->account_type = $role;
     }
 
     /** @param string $token */
