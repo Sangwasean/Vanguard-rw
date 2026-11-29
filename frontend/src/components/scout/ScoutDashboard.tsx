@@ -172,7 +172,9 @@ export function ScoutDashboard() {
         <div className="panel mx-auto max-w-xl p-6">
           <h1 className="text-2xl font-extrabold">Discovery is for scouts, coaches and clubs</h1>
           <p className="mt-2 text-sm text-mute">
-            {role
+            {role === 'COACH'
+              ? 'Your coach account is ready. Ask your club’s admin to add you to its staff on Vanguard, then you can search athletes and follow your squad.'
+              : role
               ? `Your account is set up as ${ROLE_LABEL[role].toLowerCase()}. Athlete search protects young players, so only scout, coach and club accounts can use it.`
               : 'Finish setting up your account and choose “Discover athletes” to search athlete portfolios.'}
           </p>

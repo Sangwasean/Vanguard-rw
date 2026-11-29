@@ -57,12 +57,26 @@ class DemoDataSeeder extends Seeder
         $pendingScout = $this->user('pending.scout@vanguard.test', 'Eric', 'Mugabo', Role::Scout);
         $clubAdmin = $this->user('club@vanguard.test', 'Claudine', 'Mutesi', Role::OrgAdmin);
         $organizer = $this->user('organizer@vanguard.test', 'Eric', 'Ndayisaba', Role::EventOrganizer);
+        $organizer->organizerProfile()->create([
+            'organisation' => 'Lake Kivu Youth Sports Association',
+            'bio' => 'We run open tryouts, holiday camps and youth tournaments across Rwanda, working with district sports offices and local academies.',
+            'sports' => ['SOCCER', 'BASKETBALL', 'VOLLEYBALL'],
+            'districts' => ['Gasabo', 'Kicukiro', 'Rwamagana'],
+        ]);
         $adultAthlete = $this->user('athlete@vanguard.test', 'Olivier', 'Habimana', Role::Athlete);
         $registrar = $this->user('registrar@vanguard.test', 'Alice', 'Uwimana', Role::Registrar);
+        $coach = $this->user('coach@vanguard.test', 'Didier', 'Nshimiyimana', Role::Coach);
+        $this->user('newcoach@vanguard.test', 'Samuel', 'Kayitare', Role::Coach);
         $this->user('newuser@vanguard.test', 'Grace', 'Iradukunda', null, onboarded: false);
 
         $this->scoutApplication($scout, 'Remera Football Academy', ScoutApplicationStatus::Approved, $admin);
         $this->scoutApplication($pendingScout, 'Huye Basketball Club', ScoutApplicationStatus::Pending);
+        $scout->scoutApplication->update([
+            'scout_role' => 'SCOUT',
+            'bio' => 'Talent scout for Remera Football Academy since 2019. I look for U14 to U18 players who read the game well, and I always speak to parents before any trial.',
+            'sports' => ['SOCCER', 'BASKETBALL'],
+            'districts' => ['Gasabo', 'Kicukiro', 'Nyarugenge', 'Huye'],
+        ]);
 
         $divine = $this->athlete($guardian, 'Divine', 'Uwase', 15, 'FEMALE', 'Gasabo', 'Gisozi', [
             ['sport' => 'SOCCER', 'isPrimary' => true, 'position' => 'LW', 'dominantSide' => 'LEFT', 'yearsPlaying' => 5, 'style' => null],
@@ -100,6 +114,13 @@ class DemoDataSeeder extends Seeder
         $club->forceFill(['slug' => 'remera-football-academy', 'verified_at' => now()])->save();
         $club->admins()->attach($clubAdmin);
         $club->registrars()->attach($registrar->id, ['appointed_by_id' => $clubAdmin->id]);
+        $club->coaches()->attach($coach->id, ['appointed_by_id' => $clubAdmin->id, 'title' => 'Head coach, U16 girls']);
+        $coach->coachProfile()->create([
+            'bio' => 'Former Rwanda Premier League midfielder. I coach the Remera U16 girls and focus on technique, game understanding and enjoying the sport.',
+            'sports' => ['SOCCER'],
+            'years_experience' => 8,
+            'qualifications' => 'CAF C licence, FERWAFA youth coaching certificate',
+        ]);
         $club->followers()->attach($guardian);
         $club->announcements()->create(['body' => 'Open tryouts for U16 players are coming up. Register through the events page.']);
 
@@ -131,6 +152,12 @@ class DemoDataSeeder extends Seeder
 
         $this->eventRegistrationService->register($guardian, $tryout, $divine);
 
+        $divine->coachNotes()->create([
+            'organization_id' => $club->id,
+            'author_id' => $coach->id,
+            'body' => 'Great pace on the left. This month we are working on her weaker right foot and tracking back after losing the ball.',
+        ]);
+
         // Entered by the club's registrar; Jean (guardian2) still has to confirm it from his dashboard.
         $this->athleteProfileService->createForOrganization($registrar, $club, [
             'firstName' => 'Junior',
@@ -157,10 +184,12 @@ class DemoDataSeeder extends Seeder
             ['guardian2@vanguard.test', 'Parent (1 athlete, 1 entered by the club waiting for confirmation)'],
             ['athlete@vanguard.test', 'Athlete aged 19 managing his own profile'],
             ['registrar@vanguard.test', 'Registrar (Remera Football Academy)'],
-            ['scout@vanguard.test', 'Scout (approved)'],
+            ['coach@vanguard.test', 'Coach (Remera Football Academy, public profile, note on Divine)'],
+            ['newcoach@vanguard.test', 'Coach not yet added to a club'],
+            ['scout@vanguard.test', 'Scout (approved, with a public profile)'],
             ['pending.scout@vanguard.test', 'Scout (waiting for approval)'],
             ['club@vanguard.test', 'Club admin (Remera Football Academy)'],
-            ['organizer@vanguard.test', 'Event organiser (3 events)'],
+            ['organizer@vanguard.test', 'Event organiser (3 events, public profile)'],
             ['newuser@vanguard.test', 'New account (not onboarded)'],
             ['families@vanguard.test', 'Parent owning 54 fictional ranked athletes (for rankings)'],
         ]);

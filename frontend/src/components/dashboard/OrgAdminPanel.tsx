@@ -25,6 +25,7 @@ import { Chip } from '@/components/ui/Chip';
 import { OrgDetailsForm } from '@/components/orgs/OrgDetailsForm';
 import { Empty, Section } from './parts';
 import { RegistrarsSection } from '@/components/registrar/RegistrarsSection';
+import { CoachesSection } from '@/components/coach/CoachesSection';
 
 const STATUS_LABEL: Record<RosterStatus, string> = {
   PENDING: 'Waiting for guardian',
@@ -265,6 +266,12 @@ function OrgTools({ org, token, onUpdated }: { org: Org; token: string; onUpdate
       {keepsRoster && (
         <div className="mt-6 border-t border-line pt-4">
           <RegistrarsSection token={token} orgSlug={org.slug} orgName={org.name} />
+        </div>
+      )}
+
+      {keepsRoster && (
+        <div className="mt-6 border-t border-line pt-4">
+          <CoachesSection token={token} orgSlug={org.slug} orgName={org.name} />
         </div>
       )}
 

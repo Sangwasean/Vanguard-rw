@@ -18,6 +18,8 @@ export interface ApiEvent extends EventItem {
   isOrganizer: boolean;
   /** The academy or club hosting the event, when it is hosted as one. */
   organization: { slug: string; name: string } | null;
+  /** The event organiser who created it, when they hold the organiser role. */
+  organizer?: { id: string; name: string } | null;
 }
 
 export interface EventPass {

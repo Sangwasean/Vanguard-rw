@@ -10,9 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A scout's request to be vetted. Scouts cannot see athletes until an administrator approves it.
+ * A scout's request to be vetted. Scouts cannot see athletes until an administrator approves it. Once approved, the
+ * bio, sports and districts form the scout's public profile; phone and reference stay with administrators.
  */
-#[Fillable(['organisation', 'scout_role', 'phone', 'reference', 'reason'])]
+#[Fillable(['organisation', 'scout_role', 'phone', 'reference', 'reason', 'bio', 'sports', 'districts'])]
 class ScoutApplication extends Model
 {
     /** @use HasFactory<ScoutApplicationFactory> */
@@ -30,6 +31,8 @@ class ScoutApplication extends Model
         return [
             'status' => ScoutApplicationStatus::class,
             'reviewed_at' => 'datetime',
+            'sports' => 'array',
+            'districts' => 'array',
         ];
     }
 

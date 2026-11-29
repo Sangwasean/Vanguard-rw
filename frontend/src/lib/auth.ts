@@ -11,6 +11,8 @@ export interface AuthUser {
   account_type: string | null;
   /** Vetting state for scout accounts; scouts can only view athletes once approved. */
   scout_status?: 'pending' | 'approved' | 'rejected' | null;
+  /** For coaches: whether a club has added them to its staff. */
+  coach_linked?: boolean | null;
   onboarding_goal?: OnboardingGoal | null;
   is_onboarded: boolean;
   onboarding_step: string | null;
@@ -111,7 +113,7 @@ export async function register(details: {
   await authRequest('register', details);
 }
 
-export type OnboardingGoal = 'my_profile' | 'manage_athlete' | 'discover' | 'organize';
+export type OnboardingGoal = 'my_profile' | 'manage_athlete' | 'discover' | 'coach' | 'organize';
 
 export async function completeOnboarding(token: string, goal: OnboardingGoal): Promise<AuthUser> {
   const { data } = await request<{ data: AuthUser }>(`${API_BASE_URL}/api/v1/onboarding`, { goal }, token, 'PUT');

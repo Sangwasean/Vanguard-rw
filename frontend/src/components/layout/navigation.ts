@@ -14,6 +14,8 @@ import {
   Trophy,
   ClipboardList,
   UserRoundPlus,
+  UsersRound,
+  Contact,
   type LucideIcon,
 } from 'lucide-react';
 import { apiRole, canViewTalent } from '@/lib/session';
@@ -48,15 +50,20 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
   const role = apiRole(apiUser);
   const talent = canViewTalent(apiUser);
   // Unvetted scouts cannot contact families yet, so they get neither messages nor sent requests.
-  const contacts = role === 'ORG_ADMIN' || (role === 'SCOUT' && talent);
+  const contacts = role === 'ORG_ADMIN' || ((role === 'SCOUT' || role === 'COACH') && talent);
   const owner = role === 'GUARDIAN' || role === 'ATHLETE';
   const messaging = owner || contacts;
 
   const main: NavItem[] = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    ...(role === 'COACH' ? [
+      { href: '/coach', label: 'My squad', icon: UsersRound },
+      { href: '/coach/profile', label: 'My coach profile', icon: Contact },
+    ] : []),
     ...(talent ? [{ href: '/scout', label: 'Discover talent', icon: Search }] : []),
     ...(talent ? [{ href: '/rankings', label: 'Rankings', icon: Trophy }] : []),
     ...(role === 'SCOUT' && !talent ? [{ href: '/scout/apply', label: 'Scout verification', icon: BadgeCheck }] : []),
+    ...(role === 'SCOUT' && talent ? [{ href: '/scout/profile', label: 'My scout profile', icon: Contact }] : []),
     ...(messaging ? [{ href: '/inbox', label: 'Messages', icon: MessageSquare }] : []),
     ...(contacts ? [{ href: '/requests', label: 'Sent requests', icon: Send }] : []),
     { href: '/feed', label: 'Feed', icon: Newspaper },
@@ -76,6 +83,7 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
       { href: '/registrar/new', label: 'Register an athlete', icon: UserRoundPlus },
     ] : []),
     ...(role === 'EVENT_ORGANIZER' || role === 'ORG_ADMIN' || role === 'SUPER_ADMIN' ? [{ href: '/events/new', label: 'Create event', icon: CalendarPlus }] : []),
+    ...(role === 'EVENT_ORGANIZER' ? [{ href: '/organizer/profile', label: 'My organiser profile', icon: Contact }] : []),
   ];
 
   const admin: NavItem[] = role === 'SUPER_ADMIN'

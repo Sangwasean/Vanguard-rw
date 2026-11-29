@@ -12,12 +12,14 @@ use App\Models\User;
 class AthleteStatLinePolicy
 {
     /**
-     * The family, the athlete's registrars, and approved scouts and clubs (for published athletes) can read stats.
+     * The family, the athlete's registrars and coaches, and approved scouts and clubs (for published athletes) can
+     * read stats.
      */
     public function viewAny(User $user, AthleteProfile $athlete): bool
     {
         return ($athlete->owner_id === $user->id && $athlete->owner_confirmed_at !== null)
             || $user->isRegistrarFor($athlete)
+            || $user->isCoachFor($athlete)
             || ($athlete->isPublished() && $user->canViewTalent());
     }
 

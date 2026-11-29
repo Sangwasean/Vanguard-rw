@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable([
@@ -92,6 +93,10 @@ class User extends Authenticatable
             return $this->isApprovedScout();
         }
 
+        if ($this->hasRole(Role::Coach)) {
+            return $this->isLinkedCoach();
+        }
+
         return $this->hasRole(...Role::talentViewers());
     }
 
@@ -111,21 +116,76 @@ class User extends Authenticatable
      */
     public function isRegistrarFor(AthleteProfile $athlete): bool
     {
-        if (! $this->hasRole(Role::Registrar)) {
-            return false;
+        return $this->hasRole(Role::Registrar)
+            && $this->organizationsResponsibleFor($athlete, $this->registrarOrganizations()->pluck('organizations.id'))->isNotEmpty();
+    }
+
+    /** @return BelongsToMany<Organization, $this> */
+    public function coachOrganizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'organization_coaches')->withPivot(['appointed_by_id', 'title'])->withTimestamps();
+    }
+
+    /** @return HasOne<OrganizerProfile, $this> */
+    public function organizerProfile(): HasOne
+    {
+        return $this->hasOne(OrganizerProfile::class);
+    }
+
+    /** @return HasOne<CoachProfile, $this> */
+    public function coachProfile(): HasOne
+    {
+        return $this->hasOne(CoachProfile::class);
+    }
+
+    /**
+     * Coaches only gain access once an organisation adds them to its staff.
+     */
+    public function isLinkedCoach(): bool
+    {
+        return $this->hasRole(Role::Coach) && $this->coachOrganizations()->exists();
+    }
+
+    /**
+     * The ids of this coach's organisations that the athlete belongs to: empty when they do not coach the athlete.
+     *
+     * @return Collection<int, int>
+     */
+    public function coachingOrganizationIdsFor(AthleteProfile $athlete): Collection
+    {
+        if (! $this->hasRole(Role::Coach)) {
+            return collect();
         }
 
-        $organizationIds = $this->registrarOrganizations()->pluck('organizations.id');
+        return $this->organizationsResponsibleFor($athlete, $this->coachOrganizations()->pluck('organizations.id'));
+    }
 
-        if ($athlete->managed_by_organization_id && $organizationIds->contains($athlete->managed_by_organization_id)) {
-            return true;
+    public function isCoachFor(AthleteProfile $athlete): bool
+    {
+        return $this->coachingOrganizationIdsFor($athlete)->isNotEmpty();
+    }
+
+    /**
+     * Of the given organisations, those that manage the athlete or have them on their confirmed roster.
+     *
+     * @param  Collection<int, int>  $organizationIds
+     * @return Collection<int, int>
+     */
+    private function organizationsResponsibleFor(AthleteProfile $athlete, Collection $organizationIds): Collection
+    {
+        if ($organizationIds->isEmpty()) {
+            return collect();
         }
 
-        return OrganizationRosterEntry::query()
+        $rostered = OrganizationRosterEntry::query()
             ->where('athlete_profile_id', $athlete->id)
             ->whereIn('organization_id', $organizationIds)
             ->where('status', RosterStatus::Confirmed)
-            ->exists();
+            ->pluck('organization_id');
+
+        return $organizationIds
+            ->filter(fn (int $id): bool => $id === (int) $athlete->managed_by_organization_id || $rostered->contains($id))
+            ->values();
     }
 
     /** @return HasOne<ScoutApplication, $this> */
