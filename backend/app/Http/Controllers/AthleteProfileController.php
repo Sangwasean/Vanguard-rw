@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\SaveAthleteDraftRequest;
+use App\Http\Resources\AthleteProfileResource;
+use App\Models\AthleteProfile;
+use App\Services\Athletes\AthleteProfileService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
+
+class AthleteProfileController extends Controller
+{
+    public function __construct(
+        private readonly AthleteProfileService $athleteProfileService,
+    ) {}
+
+    /**
+     * The athlete profiles the signed-in parent, guardian or adult athlete owns.
+     */
+    public function mine(Request $request): AnonymousResourceCollection
+    {
+        $profiles = $request->user()->athleteProfiles()
+            ->with(['sports', 'milestones'])
+            ->latest('id')
+            ->get();
+
+        return AthleteProfileResource::collection($profiles);
+    }
+
+    public function store(SaveAthleteDraftRequest $request): JsonResponse
+    {
+        Gate::authorize('create', AthleteProfile::class);
+
+        $profile = $this->athleteProfileService->publish($request->user(), $request->validated());
+
+        return (new AthleteProfileResource($profile))
+            ->response()
+            ->setStatusCode(201)
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function show(AthleteProfile $athlete): JsonResponse
+    {
+        Gate::authorize('view', $athlete);
+
+        $athlete->load(['sports', 'milestones']);
+
+        return (new AthleteProfileResource($athlete))
+            ->response()
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function update(SaveAthleteDraftRequest $request, AthleteProfile $athlete): JsonResponse
+    {
+        Gate::authorize('update', $athlete);
+
+        $profile = $this->athleteProfileService->update($athlete, $request->validated());
+
+        return (new AthleteProfileResource($profile))
+            ->response()
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function destroy(AthleteProfile $athlete): Response
+    {
+        Gate::authorize('delete', $athlete);
+
+        $athlete->delete();
+
+        return response()->noContent();
+    }
+}

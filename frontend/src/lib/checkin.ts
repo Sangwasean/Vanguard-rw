@@ -1,4 +1,3 @@
-import { makePassToken } from './events';
 
 export interface Attendee {
   id: string;
@@ -11,35 +10,6 @@ export interface Attendee {
 }
 
 export interface CheckinRecord { attendeeId: string; at: string; synced: boolean; method: 'scan' | 'manual' }
-
-/** Demo-only short code. In production the server issues random codes with the pass. */
-export function shortCode(token: string): string {
-  let h = 5381;
-  for (const ch of token) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
-  return h.toString(36).toUpperCase().padStart(6, '0').slice(-6);
-}
-
-const PEOPLE = [
-  { athleteId: 'a-aline', name: 'Aline Uwase', age: 16, verified: true },
-  { athleteId: 'a-david', name: 'David Mugisha', age: 14, verified: true },
-  { athleteId: 'x-olivier', name: 'Olivier Hakizimana', age: 16, verified: false },
-  { athleteId: 'x-yvonne', name: 'Yvonne Uwera', age: 15, verified: true },
-  { athleteId: 'x-samuel', name: 'Samuel Nkurunziza', age: 17, verified: true },
-  { athleteId: 'x-beata', name: 'Beata Mukashema', age: 13, verified: false },
-  { athleteId: 'x-innocent', name: 'Innocent Tuyisenge', age: 17, verified: true },
-  { athleteId: 'x-clarisse', name: 'Clarisse Umutoni', age: 12, verified: true },
-];
-
-/**
- * Replace with GET /events/:id/registrations. Aline and David are in every list so the
- * passes on the "My passes" page can be scanned during testing.
- */
-export function getAttendees(eventId: string): Attendee[] {
-  return PEOPLE.map((p) => {
-    const token = makePassToken(eventId, p.athleteId);
-    return { id: p.athleteId, ...p, token, code: shortCode(token) };
-  });
-}
 
 export type ScanResult =
   | { kind: 'ok'; attendee: Attendee }

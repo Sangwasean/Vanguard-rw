@@ -317,7 +317,7 @@ export default function OnboardingPage() {
           {!athleteMode && step === 1 && (
             <dl className="mt-6 divide-y divide-line rounded-xl border border-line px-4">
               {[
-                ['Name', user.name],
+                ['Name', user?.name ?? ''],
                 ['Email', apiUser.email],
                 ['Mobile', apiUser.phone],
                 ['Your starting path', selected?.label],

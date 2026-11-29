@@ -1,0 +1,337 @@
+<?php
+
+namespace App\Services\Notifications;
+
+use App\Enums\ContactRequestStatus;
+use App\Enums\NotificationKind;
+use App\Enums\Role;
+use App\Enums\RosterStatus;
+use App\Models\AthleteProfile;
+use App\Models\AthleteVerification;
+use App\Models\ContactRequest;
+use App\Models\EventRegistration;
+use App\Models\Message;
+use App\Models\OrganizationRosterEntry;
+use App\Models\ScoutApplication;
+use App\Models\User;
+use App\Notifications\PlatformNotification;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
+
+/**
+ * Writes every platform notification. Child-safety rules for names:
+ * - the athlete's own family sees the athlete's first name;
+ * - anyone else sees a minor as first name plus last initial, never a date of birth;
+ * - requesters only ever see a guardian's first name.
+ */
+class Notifier
+{
+    private const DASHBOARD = '/dashboard';
+
+    private const INBOX = '/inbox';
+
+    public function contactRequestReceived(ContactRequest $request): void
+    {
+        $athlete = $request->athleteProfile;
+        $requester = $request->requester;
+        $organisation = $requester->scoutApplication?->organisation;
+
+        $this->send($request->guardian, new PlatformNotification(
+            NotificationKind::ContactRequest,
+            "New request to contact {$athlete->first_name}",
+            $this->fullName($requester).($organisation ? " from {$organisation}" : '')
+                ." wants to message you about {$athlete->first_name}. Nothing is shared until you approve.",
+            self::DASHBOARD,
+            ['contact_request_id' => $request->id],
+        ));
+    }
+
+    public function contactRequestDecided(ContactRequest $request): void
+    {
+        $athleteName = $this->athleteNameForOthers($request->athleteProfile);
+        $approved = $request->status === ContactRequestStatus::Approved;
+
+        $this->send($request->requester, $approved
+            ? new PlatformNotification(
+                NotificationKind::RequestApproved,
+                'Request approved',
+                "{$this->firstName($request->guardian)} approved your request about {$athleteName}. You can message now, and the guardian sees every message.",
+                self::INBOX,
+                ['contact_request_id' => $request->id],
+            )
+            : new PlatformNotification(
+                NotificationKind::RequestDenied,
+                'Request declined',
+                "The guardian declined your request about {$athleteName}.",
+                null,
+                ['contact_request_id' => $request->id],
+            ));
+    }
+
+    /**
+     * New chat messages collapse: the recipient gets one unread notification per conversation, not one per message.
+     */
+    public function messageSent(Message $message): void
+    {
+        $conversation = $message->conversation;
+        $recipient = $conversation->requester_id === $message->sender_id ? $conversation->guardian : $conversation->requester;
+        $recipientIsGuardian = $recipient->id === $conversation->guardian_id;
+        $lastRead = $recipientIsGuardian ? $conversation->guardian_last_read_at : $conversation->requester_last_read_at;
+
+        // Messages written while the recipient already had the conversation open (or seeded on approval) need no alert.
+        if ($lastRead && $lastRead->greaterThanOrEqualTo($message->created_at)) {
+            return;
+        }
+
+        $athlete = $conversation->athleteProfile;
+        $athleteName = $recipientIsGuardian ? $athlete->first_name : $this->athleteNameForOthers($athlete);
+        $senderName = $recipientIsGuardian ? $this->fullName($message->sender) : $this->firstName($message->sender);
+
+        if ($message->isTrialInvite()) {
+            $this->send($recipient, new PlatformNotification(
+                NotificationKind::TrialInvite,
+                "Trial invite for {$athleteName}",
+                "{$senderName} invited {$athleteName} to {$message->trial_event_title}"
+                    .($message->trial_venue ? " at {$message->trial_venue}" : '').'.',
+                self::INBOX,
+                ['conversation_id' => $conversation->id],
+            ));
+
+            return;
+        }
+
+        if ($this->hasUnread($recipient, NotificationKind::NewMessage, 'conversation_id', $conversation->id)) {
+            return;
+        }
+
+        $this->send($recipient, new PlatformNotification(
+            NotificationKind::NewMessage,
+            "New message about {$athleteName}",
+            "{$senderName} sent you a message.",
+            self::INBOX,
+            ['conversation_id' => $conversation->id],
+        ));
+    }
+
+    public function trialAnswered(Message $message): void
+    {
+        $conversation = $message->conversation;
+        $accepted = $message->trial_response === Message::TRIAL_ACCEPTED;
+
+        $this->send($conversation->requester, new PlatformNotification(
+            NotificationKind::TrialResponse,
+            $accepted ? 'Trial invite accepted' : 'Trial invite declined',
+            "{$this->firstName($conversation->guardian)} ".($accepted ? 'accepted' : 'declined')
+                ." your invite to {$message->trial_event_title} for {$this->athleteNameForOthers($conversation->athleteProfile)}.",
+            self::INBOX,
+            ['conversation_id' => $conversation->id],
+        ));
+    }
+
+    public function rosterEntryCreated(OrganizationRosterEntry $entry): void
+    {
+        $organization = $entry->organization;
+        $athlete = $entry->athleteProfile;
+
+        if ($entry->isGuardianRequest()) {
+            $this->sendMany($organization->admins, new PlatformNotification(
+                NotificationKind::RosterRequest,
+                'New request to join your roster',
+                "{$this->athleteNameForOthers($athlete)}'s guardian asked to join {$organization->name}.",
+                self::DASHBOARD,
+                ['roster_entry_id' => $entry->id],
+            ));
+
+            return;
+        }
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::RosterInvite,
+            "{$organization->name} invited {$athlete->first_name}",
+            "{$organization->name} wants to list {$athlete->first_name} on its roster. Nothing is shown until you accept.",
+            self::DASHBOARD,
+            ['roster_entry_id' => $entry->id],
+        ));
+    }
+
+    /**
+     * The side that did not start the roster request hears the answer.
+     */
+    public function rosterEntryAnswered(OrganizationRosterEntry $entry): void
+    {
+        if (! in_array($entry->status, [RosterStatus::Confirmed, RosterStatus::Declined], true)) {
+            return;
+        }
+
+        $organization = $entry->organization;
+        $athlete = $entry->athleteProfile;
+        $confirmed = $entry->status === RosterStatus::Confirmed;
+        $kind = $confirmed ? NotificationKind::RosterConfirm : NotificationKind::RosterDeclined;
+
+        if ($entry->isGuardianRequest()) {
+            $this->send($athlete->owner, new PlatformNotification(
+                $kind,
+                $confirmed ? "{$athlete->first_name} joined {$organization->name}" : "{$organization->name} declined the request",
+                $confirmed
+                    ? "{$organization->name} accepted {$athlete->first_name} onto its roster."
+                    : "{$organization->name} did not add {$athlete->first_name} to its roster.",
+                "/orgs/{$organization->slug}",
+                ['roster_entry_id' => $entry->id],
+            ));
+
+            return;
+        }
+
+        $this->sendMany($organization->admins, new PlatformNotification(
+            $kind,
+            $confirmed ? 'Guardian confirmed a roster spot' : 'Guardian declined a roster invite',
+            "{$this->athleteNameForOthers($athlete)}'s guardian ".($confirmed ? 'confirmed' : 'declined')." the invite to {$organization->name}.",
+            self::DASHBOARD,
+            ['roster_entry_id' => $entry->id],
+        ));
+    }
+
+    public function registrationCreated(EventRegistration $registration): void
+    {
+        $event = $registration->event;
+        $athlete = $registration->athleteProfile;
+
+        $this->send($registration->registeredBy, new PlatformNotification(
+            NotificationKind::RegistrationConfirmed,
+            "{$athlete->first_name} is registered",
+            "{$event->title}. Show the QR pass (code {$registration->pass_code}) at the gate.",
+            '/me/passes',
+            ['event_id' => $event->id],
+        ));
+
+        $organizer = $event->organizer;
+        $registered = $event->registrations()->count();
+
+        if ($registered >= $event->capacity) {
+            $this->send($organizer, new PlatformNotification(
+                NotificationKind::EventFull,
+                "{$event->title} is full",
+                "All {$event->capacity} spots are taken.",
+                "/events/{$event->id}",
+                ['event_id' => $event->id],
+            ));
+
+            return;
+        }
+
+        if ($this->hasUnread($organizer, NotificationKind::RegistrationNew, 'event_id', $event->id)) {
+            return;
+        }
+
+        $this->send($organizer, new PlatformNotification(
+            NotificationKind::RegistrationNew,
+            'New registrations',
+            "{$event->title} now has {$registered} of {$event->capacity} spots taken.",
+            "/events/{$event->id}",
+            ['event_id' => $event->id],
+        ));
+    }
+
+    public function scoutApplicationSubmitted(ScoutApplication $application): void
+    {
+        $this->sendMany($this->superAdmins(), new PlatformNotification(
+            NotificationKind::ScoutApproval,
+            'Scout waiting for approval',
+            "{$this->fullName($application->user)} ({$application->organisation}) applied to search athletes.",
+            '/admin/scouts',
+            ['scout_application_id' => $application->id],
+        ));
+    }
+
+    public function scoutApplicationDecided(ScoutApplication $application): void
+    {
+        $approved = $application->isApproved();
+
+        $this->send($application->user, new PlatformNotification(
+            $approved ? NotificationKind::ScoutApproved : NotificationKind::ScoutRejected,
+            $approved ? 'Your scout account is approved' : 'Your scout application was not approved',
+            $approved
+                ? 'You can now search athletes, request contact and send trial invites.'
+                : 'Open your application to see the reason and apply again.',
+            $approved ? '/scout' : '/scout/apply',
+            ['scout_application_id' => $application->id],
+        ));
+    }
+
+    public function verificationSubmitted(AthleteVerification $verification): void
+    {
+        $this->sendMany($this->superAdmins(), new PlatformNotification(
+            NotificationKind::IdQueue,
+            'New ID check waiting',
+            "A document for {$this->athleteNameForOthers($verification->athleteProfile)} needs review.",
+            '/admin/verifications',
+            ['verification_id' => $verification->id],
+        ));
+    }
+
+    public function verificationDecided(AthleteVerification $verification): void
+    {
+        $athlete = $verification->athleteProfile;
+        $approved = $verification->status->value === 'APPROVED';
+
+        $this->send($athlete->owner, new PlatformNotification(
+            $approved ? NotificationKind::VerificationApproved : NotificationKind::VerificationRejected,
+            $approved ? "{$athlete->first_name}'s ID is verified" : "{$athlete->first_name}'s ID check was not approved",
+            $approved
+                ? 'The verified badge now shows on the portfolio.'
+                : 'Open the portfolio to see the reason and upload a new document.',
+            "/athletes/{$athlete->slug}",
+            ['verification_id' => $verification->id],
+        ));
+    }
+
+    private function send(?User $recipient, PlatformNotification $notification): void
+    {
+        $recipient?->notify($notification);
+    }
+
+    /**
+     * @param  Collection<int, User>  $recipients
+     */
+    private function sendMany(Collection $recipients, PlatformNotification $notification): void
+    {
+        if ($recipients->isNotEmpty()) {
+            Notification::send($recipients, $notification);
+        }
+    }
+
+    /** @return Collection<int, User> */
+    private function superAdmins(): Collection
+    {
+        return User::query()->where('account_type', Role::SuperAdmin->value)->get();
+    }
+
+    private function hasUnread(User $recipient, NotificationKind $kind, string $subjectKey, int $subjectId): bool
+    {
+        return $recipient->unreadNotifications()
+            ->where('type', PlatformNotification::class)
+            ->latest()
+            ->limit(50)
+            ->get()
+            ->contains(fn (DatabaseNotification $notification): bool => ($notification->data['kind'] ?? null) === $kind->value
+                && ($notification->data['subject'][$subjectKey] ?? null) === $subjectId);
+    }
+
+    private function athleteNameForOthers(AthleteProfile $athlete): string
+    {
+        return $athlete->isMinor()
+            ? $athlete->first_name.' '.mb_substr($athlete->last_name, 0, 1).'.'
+            : "{$athlete->first_name} {$athlete->last_name}";
+    }
+
+    private function firstName(User $user): string
+    {
+        return $user->first_name ?: 'The guardian';
+    }
+
+    private function fullName(User $user): string
+    {
+        return trim("{$user->first_name} {$user->last_name}") ?: 'A Vanguard user';
+    }
+}

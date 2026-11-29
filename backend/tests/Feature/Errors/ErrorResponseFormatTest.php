@@ -32,7 +32,7 @@ it('returns the validation error shape', function () {
 })->skip(fn () => false);
 
 it('returns the authentication-required shape', function () {
-    $this->getJson('/api/user')
+    $this->getJson('/api/v1/me')
         ->assertUnauthorized()
         ->assertJsonPath('code', 'AUTHENTICATION_REQUIRED');
 });

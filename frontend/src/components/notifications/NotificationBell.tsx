@@ -5,7 +5,8 @@ import { Bell } from 'lucide-react';
 import { useNotifications } from '@/lib/notifications-context';
 
 export function NotificationBell() {
-  const { unreadCount, ready } = useNotifications();
+  const { unreadCount, ready, signedIn } = useNotifications();
+  if (!signedIn) return null;
   const count = ready ? unreadCount : 0;
   return (
     <Link

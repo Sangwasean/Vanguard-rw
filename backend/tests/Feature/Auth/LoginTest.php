@@ -17,9 +17,9 @@ it('logs in a verified user and returns a working token', function () {
         ->and($user->tokens()->first()->name)->toBe('access_token');
 
     $this->withToken($response->json('data.access_token'))
-        ->getJson('/api/user')
+        ->getJson('/api/v1/me')
         ->assertOk()
-        ->assertJsonPath('email', $user->email);
+        ->assertJsonPath('data.email', $user->email);
 });
 
 it('issues a separate token for each login', function () {

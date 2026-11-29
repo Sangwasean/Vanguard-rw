@@ -2,21 +2,22 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  AlertTriangle, BadgeCheck, Bell, CalendarCheck, CalendarPlus, Check, Clock, Flag,
-  MessageCircle, ShieldCheck, Ticket, UserCheck, Users, X, type LucideIcon,
-} from 'lucide-react';
+import { useSession } from '@/lib/session';
+import { AlertTriangle, BadgeCheck, Bell, CalendarCheck, CalendarPlus, Check, MessageCircle, ShieldAlert, ShieldCheck, Ticket, UserCheck, UserPlus, UserX, Users, X, type LucideIcon } from 'lucide-react';
 import { CATEGORY_LABEL, KIND_CATEGORY, dayKey, timeAgo, type NotifCategory, type NotifKind, type Notification } from '@/lib/notifications';
 import { useNotifications } from '@/lib/notifications-context';
 import { buttonClass } from '@/lib/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { PreferencesPanel } from './PreferencesPanel';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 const ICONS: Record<NotifKind, LucideIcon> = {
-  CONTACT_REQUEST: UserCheck, REQUEST_APPROVED: UserCheck, TRIAL_INVITE: CalendarPlus, TRIAL_RESPONSE: CalendarCheck, ROSTER_CONFIRM: Users,
-  EVENT_REMINDER: Clock, REGISTRATION_CONFIRMED: Ticket, REGISTRATION_NEW: Users, EVENT_FULL: Ticket,
+  CONTACT_REQUEST: UserCheck, REQUEST_APPROVED: UserCheck, REQUEST_DENIED: UserX, TRIAL_INVITE: CalendarPlus, TRIAL_RESPONSE: CalendarCheck,
+  ROSTER_INVITE: UserPlus, ROSTER_REQUEST: UserPlus, ROSTER_CONFIRM: Users, ROSTER_DECLINED: UserX,
+  REGISTRATION_CONFIRMED: Ticket, REGISTRATION_NEW: Users, EVENT_FULL: Ticket,
   NEW_MESSAGE: MessageCircle,
-  VERIFICATION_APPROVED: BadgeCheck, SCOUT_APPROVED: BadgeCheck, ID_QUEUE: ShieldCheck, REPORT_OPEN: Flag, SCOUT_APPROVAL: AlertTriangle,
+  VERIFICATION_APPROVED: BadgeCheck, VERIFICATION_REJECTED: ShieldAlert, SCOUT_APPROVED: BadgeCheck, SCOUT_REJECTED: ShieldAlert,
+  ID_QUEUE: ShieldCheck, SCOUT_APPROVAL: AlertTriangle,
 };
 
 function Item({ n, now }: { n: Notification; now: number }) {
@@ -48,7 +49,8 @@ function Item({ n, now }: { n: Notification; now: number }) {
 }
 
 export function NotificationsCentre() {
-  const { items, unreadCount, ready, markAllRead, addDemo } = useNotifications();
+  const { ready: sessionReady } = useSession();
+  const { items, unreadCount, ready, signedIn, error, markAllRead, refresh } = useNotifications();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [cat, setCat] = useState<NotifCategory | 'all'>('all');
   const [now, setNow] = useState(() => Date.now());
@@ -79,23 +81,33 @@ export function NotificationsCentre() {
     return out;
   }, [visible, now]);
 
+  if (sessionReady && !signedIn) {
+    return (
+      <div className="panel mx-auto max-w-xl p-6">
+        <h1 className="text-2xl font-extrabold">Sign in to see your notifications</h1>
+        <p className="mt-2 text-sm text-mute">Requests, approvals, registrations and messages for your account show up here.</p>
+        <Link href="/login" className={buttonClass('primary', 'md', 'mt-5')}>Sign in</Link>
+      </div>
+    );
+  }
+
   if (!ready) {
     return <div aria-busy="true" className="space-y-3"><div className="h-9 w-56 animate-pulse rounded bg-line" /><div className="h-24 animate-pulse rounded-xl bg-line" /><div className="h-24 animate-pulse rounded-xl bg-line" /></div>;
   }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-extrabold">Notifications</h1>
-          <p className="mt-1 text-sm text-mute" role="status" aria-live="polite">
-            {unreadCount === 0 ? 'You are all caught up.' : `${unreadCount} unread`}
-          </p>
-        </div>
-        <button type="button" onClick={markAllRead} disabled={unreadCount === 0} className={buttonClass('outline', 'md')}>
-          <Check className="h-4 w-4" aria-hidden="true" />Mark all as read
-        </button>
-      </div>
+      <PageHeader
+        icon={Bell}
+        title="Notifications"
+        className="mb-0"
+        description={<span role="status" aria-live="polite">{unreadCount === 0 ? 'You are all caught up.' : `${unreadCount} unread`}</span>}
+        actions={
+          <button type="button" onClick={markAllRead} disabled={unreadCount === 0} className={buttonClass('outline', 'md')}>
+            <Check className="h-4 w-4" aria-hidden="true" />Mark all as read
+          </button>
+        }
+      />
 
       <div className="space-y-3">
         <div className="flex gap-1" role="group" aria-label="Show">
@@ -114,6 +126,13 @@ export function NotificationsCentre() {
         </div>
       </div>
 
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 p-3 text-sm text-danger">
+          <span>{error}</span>
+          <button type="button" onClick={refresh} className={buttonClass('outline', 'sm')}>Try again</button>
+        </div>
+      )}
+
       {groups.length === 0 ? (
         <div className="panel p-8 text-center">
           <Bell className="mx-auto h-8 w-8 text-mute" aria-hidden="true" />
@@ -130,12 +149,6 @@ export function NotificationsCentre() {
       )}
 
       <PreferencesPanel />
-
-      <details className="panel p-4 text-sm">
-        <summary className="cursor-pointer font-semibold">Demo tools</summary>
-        <p className="mt-2 text-mute">Simulates a notification arriving live. Watch the bell in the header and the unread count above.</p>
-        <button type="button" onClick={addDemo} className={buttonClass('outline', 'sm', 'mt-2')}>Send me a test notification</button>
-      </details>
     </div>
   );
 }

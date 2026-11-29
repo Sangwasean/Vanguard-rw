@@ -17,7 +17,7 @@ export function OrgCard({ org, athleteCount, eventCount }: { org: Org; athleteCo
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {org.verified && <VerifiedBadge compact />}
+        {org.verified && <VerifiedBadge compact organisation />}
         <Chip>{ORG_TYPE_LABEL[org.type]}</Chip>
         {org.sports.map((s) => <Chip key={s} tone="green">{SPORT_CONFIG[s].label}</Chip>)}
       </div>
