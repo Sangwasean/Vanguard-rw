@@ -11,6 +11,7 @@ import { AthletePortfolio } from './AthletePortfolio';
 import { VerifyAthletePanel } from './VerifyAthletePanel';
 import { AthleteHistory } from '@/components/registrar/AthleteHistory';
 import { EditAthleteModal } from './EditAthleteModal';
+import { CoachNotesPanel } from '@/components/coach/CoachNotesPanel';
 import { CheckCircle2, Pencil } from 'lucide-react';
 
 type State =
@@ -61,6 +62,8 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
   }
 
   if (state.status === 'ready') {
+    const role = apiRole(apiUser);
+    const staff = role === 'COACH' || role === 'REGISTRAR';
     return (
       <>
         {state.athlete.isOwner && (
@@ -99,9 +102,10 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
           <VerifyAthletePanel token={accessToken} slug={state.athlete.slug} verified={state.athlete.verified} />
         )}
         <AthletePortfolio athlete={state.athlete} />
-        {state.athlete.isOwner && (
-          <div className="container-page -mt-24 pb-32">
-            <AthleteHistory key={historyKey} token={accessToken} slug={state.athlete.slug} />
+        {(state.athlete.isOwner || staff) && (
+          <div className="container-page -mt-24 space-y-6 pb-32">
+            <CoachNotesPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} />
+            {state.athlete.isOwner && <AthleteHistory key={historyKey} token={accessToken} slug={state.athlete.slug} />}
           </div>
         )}
       </>

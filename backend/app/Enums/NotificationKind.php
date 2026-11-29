@@ -27,6 +27,8 @@ enum NotificationKind: string
     case IdQueue = 'ID_QUEUE';
     case ScoutApproval = 'SCOUT_APPROVAL';
     case AthleteClaim = 'ATHLETE_CLAIM';
+    case CoachAppointed = 'COACH_APPOINTED';
+    case CoachNote = 'COACH_NOTE';
 
     public function category(): NotificationCategory
     {
@@ -35,9 +37,9 @@ enum NotificationKind: string
             self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined,
             self::AthleteClaim => NotificationCategory::Requests,
             self::RegistrationConfirmed, self::RegistrationNew, self::EventFull => NotificationCategory::Events,
-            self::NewMessage => NotificationCategory::Messages,
+            self::NewMessage, self::CoachNote => NotificationCategory::Messages,
             self::VerificationApproved, self::VerificationRejected, self::ScoutApproved, self::ScoutRejected,
-            self::IdQueue, self::ScoutApproval => NotificationCategory::Account,
+            self::IdQueue, self::ScoutApproval, self::CoachAppointed => NotificationCategory::Account,
         };
     }
 }

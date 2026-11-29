@@ -9,7 +9,7 @@ export type NotifKind =
   | 'REGISTRATION_CONFIRMED' | 'REGISTRATION_NEW' | 'EVENT_FULL'
   | 'NEW_MESSAGE'
   | 'VERIFICATION_APPROVED' | 'VERIFICATION_REJECTED' | 'SCOUT_APPROVED' | 'SCOUT_REJECTED' | 'ID_QUEUE' | 'SCOUT_APPROVAL'
-  | 'ATHLETE_CLAIM';
+  | 'ATHLETE_CLAIM' | 'COACH_APPOINTED' | 'COACH_NOTE';
 
 export interface Notification {
   id: string;
@@ -29,6 +29,8 @@ export const KIND_CATEGORY: Record<NotifKind, NotifCategory> = {
   VERIFICATION_APPROVED: 'account', VERIFICATION_REJECTED: 'account', SCOUT_APPROVED: 'account', SCOUT_REJECTED: 'account',
   ID_QUEUE: 'account', SCOUT_APPROVAL: 'account',
   ATHLETE_CLAIM: 'requests',
+  COACH_APPOINTED: 'account',
+  COACH_NOTE: 'messages',
 };
 
 export const CATEGORY_LABEL: Record<NotifCategory, { title: string; hint: string }> = {

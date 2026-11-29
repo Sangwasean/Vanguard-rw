@@ -53,7 +53,7 @@ class AuthController extends Controller
     public function completeOnboarding(Request $request): UserResource
     {
         $validated = $request->validate([
-            'goal' => ['required', 'in:my_profile,manage_athlete,discover,organize'],
+            'goal' => ['required', 'in:my_profile,manage_athlete,discover,coach,organize'],
         ]);
 
         $user = $request->user();

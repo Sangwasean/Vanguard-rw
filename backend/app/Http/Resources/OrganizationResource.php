@@ -5,11 +5,12 @@ namespace App\Http\Resources;
 use App\Models\Organization;
 use App\Models\OrganizationAnnouncement;
 use App\Models\OrganizationRosterEntry;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * An organization in the shape of the frontend `Org` type. The confirmed roster and announcements
+ * An organization in the shape of the frontend `Org` type. The confirmed roster, coaches and announcements
  * are included when they were loaded (the detail page), and only a roster count otherwise.
  *
  * @mixin Organization
@@ -43,6 +44,12 @@ class OrganizationResource extends JsonResource
                     'id' => (string) $announcement->id,
                     'body' => $announcement->body,
                     'date' => $announcement->created_at->toIso8601String(),
+                ])->all(), []),
+            'coaches' => $this->whenLoaded('coaches', fn (): array => $this->coaches
+                ->map(fn (User $coach): array => [
+                    'id' => (string) $coach->id,
+                    'name' => trim("{$coach->first_name} {$coach->last_name}") ?: 'Coach',
+                    'title' => $coach->pivot->title,
                 ])->all(), []),
             'roster' => $this->whenLoaded('confirmedRosterEntries', fn () => RosterAthleteResource::collection(
                 $this->confirmedRosterEntries->map(fn (OrganizationRosterEntry $entry) => $entry->athleteProfile),

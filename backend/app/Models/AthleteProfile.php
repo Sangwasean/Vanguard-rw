@@ -104,6 +104,12 @@ class AthleteProfile extends Model
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /** @return HasMany<AthleteCoachNote, $this> */
+    public function coachNotes(): HasMany
+    {
+        return $this->hasMany(AthleteCoachNote::class)->latest('id');
+    }
+
     /** @return HasMany<AthleteSport, $this> */
     public function sports(): HasMany
     {

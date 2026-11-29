@@ -8,7 +8,7 @@ import { Chip } from '@/components/ui/Chip';
 import { EventLocationMap } from './EventLocationMap';
 
 /** The event page layout. `aside` holds the registration panel. */
-export function EventDetail({ event, aside, notice }: { event: EventItem & { organization?: { slug: string; name: string } | null }; aside: React.ReactNode; notice?: React.ReactNode }) {
+export function EventDetail({ event, aside, notice }: { event: EventItem & { organization?: { slug: string; name: string } | null; organizer?: { id: string; name: string } | null }; aside: React.ReactNode; notice?: React.ReactNode }) {
   const left = spotsLeft(event);
   const fill = event.capacity ? Math.min(100, Math.round((event.registered / event.capacity) * 100)) : 0;
   const place = [event.sector, event.district, event.province].filter(Boolean).join(', ');
@@ -26,6 +26,12 @@ export function EventDetail({ event, aside, notice }: { event: EventItem & { org
         {event.organization
           ? <Link href={`/orgs/${event.organization.slug}`} className="font-semibold text-lake hover:underline">{event.organization.name}</Link>
           : event.host}
+        {event.organizer && (
+          <>
+            {' · organised by '}
+            <Link href={`/organizers/${event.organizer.id}`} className="font-semibold text-lake hover:underline">{event.organizer.name}</Link>
+          </>
+        )}
       </p>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_360px]">

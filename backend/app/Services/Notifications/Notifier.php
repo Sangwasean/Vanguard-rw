@@ -6,11 +6,13 @@ use App\Enums\ContactRequestStatus;
 use App\Enums\NotificationKind;
 use App\Enums\Role;
 use App\Enums\RosterStatus;
+use App\Models\AthleteCoachNote;
 use App\Models\AthleteProfile;
 use App\Models\AthleteVerification;
 use App\Models\ContactRequest;
 use App\Models\EventRegistration;
 use App\Models\Message;
+use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
 use App\Models\ScoutApplication;
 use App\Models\User;
@@ -312,6 +314,33 @@ class Notifier
             "{$organization} entered {$athlete->first_name}'s details on Vanguard. Check them and confirm before the profile can be published.",
             self::DASHBOARD,
             ['athlete_profile_id' => $athlete->id],
+        ));
+    }
+
+    public function coachAppointed(User $coach, Organization $organization): void
+    {
+        $this->send($coach, new PlatformNotification(
+            NotificationKind::CoachAppointed,
+            "You are now a coach at {$organization->name}",
+            "You can follow {$organization->name}'s athletes and keep notes for their families.",
+            '/coach',
+            ['organization_id' => $organization->id],
+        ));
+    }
+
+    /**
+     * Tell the family a coach wrote about their athlete. The note itself stays on the portfolio.
+     */
+    public function coachNoteAdded(AthleteCoachNote $note): void
+    {
+        $athlete = $note->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::CoachNote,
+            "New coach note for {$athlete->first_name}",
+            "{$this->fullName($note->author)} ({$note->organization->name}) added a note to {$athlete->first_name}'s profile.",
+            "/athletes/{$athlete->slug}#coach-notes",
+            ['athlete_profile_id' => $athlete->id, 'coach_note_id' => $note->id],
         ));
     }
 

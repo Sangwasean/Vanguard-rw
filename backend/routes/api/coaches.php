@@ -1,0 +1,33 @@
+<?php
+
+use App\Http\Controllers\Coach\AthleteCoachNoteController;
+use App\Http\Controllers\Coach\CoachProfileController;
+use App\Http\Controllers\Coach\CoachSquadController;
+use App\Http\Controllers\Coach\OrganizationCoachController;
+use App\Http\Controllers\Scout\ScoutProfileController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * coaches and scout profile routes. Loaded inside the /api/v1 prefix group in routes/api.php.
+ * Each route declares its own auth and role middleware.
+ */
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/coach/squad', CoachSquadController::class)->middleware('role:COACH');
+
+    Route::get('/organizations/{organization}/coaches', [OrganizationCoachController::class, 'index']);
+    Route::post('/organizations/{organization}/coaches', [OrganizationCoachController::class, 'store'])
+        ->middleware('throttle:roster-invites');
+    Route::delete('/organizations/{organization}/coaches/{coach}', [OrganizationCoachController::class, 'destroy']);
+
+    Route::get('/athletes/{athlete}/coach-notes', [AthleteCoachNoteController::class, 'index']);
+    Route::post('/athletes/{athlete}/coach-notes', [AthleteCoachNoteController::class, 'store'])
+        ->middleware('throttle:roster-invites');
+    Route::delete('/coach-notes/{note}', [AthleteCoachNoteController::class, 'destroy']);
+
+    Route::get('/coaches/{coach}', [CoachProfileController::class, 'show'])->whereNumber('coach');
+    Route::put('/me/coach-profile', [CoachProfileController::class, 'update'])->middleware('throttle:scout-application');
+
+    Route::get('/scouts/{scout}', [ScoutProfileController::class, 'show'])->whereNumber('scout');
+    Route::put('/me/scout-profile', [ScoutProfileController::class, 'update'])->middleware('throttle:scout-application');
+});

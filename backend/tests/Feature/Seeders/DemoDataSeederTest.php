@@ -28,6 +28,9 @@ it('seeds working demo accounts and data locally', function () {
         ->and(EventRegistration::count())->toBe(1)
         ->and(User::where('email', 'athlete@vanguard.test')->first()->athleteProfiles()->count())->toBe(1)
         ->and(User::where('email', 'registrar@vanguard.test')->first()->registrarOrganizations()->count())->toBe(1)
+        ->and(User::where('email', 'coach@vanguard.test')->first()->canViewTalent())->toBeTrue()
+        ->and(User::where('email', 'newcoach@vanguard.test')->first()->canViewTalent())->toBeFalse()
+        ->and(User::where('email', 'scout@vanguard.test')->first()->scoutApplication->districts)->toContain('Gasabo')
         ->and(AthleteProfile::whereNull('owner_confirmed_at')->where('owner_email', 'guardian2@vanguard.test')->count())->toBe(1);
 
     $this->postJson('/api/v1/auth/login', [
@@ -36,5 +39,5 @@ it('seeds working demo accounts and data locally', function () {
     ])->assertOk();
 
     $this->seed(DemoDataSeeder::class);
-    expect(User::count())->toBe(11);
+    expect(User::count())->toBe(13);
 });

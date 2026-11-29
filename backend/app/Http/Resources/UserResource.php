@@ -29,6 +29,7 @@ class UserResource extends JsonResource
             'email_verified_at' => $this->email_verified_at,
             'account_type' => $this->account_type?->value,
             'scout_status' => $this->hasRole(Role::Scout) ? $this->scoutApplication?->status->value : null,
+            'coach_linked' => $this->hasRole(Role::Coach) ? $this->isLinkedCoach() : null,
             'onboarding_goal' => $this->onboarding_goal,
             'is_onboarded' => $this->is_onboarded,
             'onboarding_step' => $this->onboarding_step,

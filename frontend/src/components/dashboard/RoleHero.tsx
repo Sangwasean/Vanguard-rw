@@ -9,6 +9,7 @@ import { getContactRequests, type ContactRequestItem } from '@/lib/api-messaging
 import { getMyOrganizations, getOrganizationRoster, type RosterEntry } from '@/lib/api-orgs';
 import { getAdminOverview, type AdminOverview } from '@/lib/api-admin';
 import { getRegistrarAthletes } from '@/lib/api-registrars';
+import { getCoachSquad } from '@/lib/api-coaches';
 import type { Org } from '@/lib/orgs';
 import type { AthleteProfile } from '@/lib/types';
 import { apiRole, canViewTalent } from '@/lib/session';
@@ -45,6 +46,7 @@ export function RoleHero({ apiUser, token }: { apiUser: AuthUser; token: string 
   if (role === 'ATHLETE') return <GuardianHero token={token} self />;
   if (role === 'REGISTRAR') return <RegistrarHero token={token} />;
   if (role === 'SCOUT') return canViewTalent(apiUser) ? <ScoutHero token={token} /> : <ScoutVettingHero apiUser={apiUser} />;
+  if (role === 'COACH') return <CoachHero token={token} />;
   if (role === 'ORG_ADMIN') return <ClubHero token={token} />;
   if (role === 'EVENT_ORGANIZER') return <OrganizerHero token={token} />;
   if (role === 'SUPER_ADMIN') return <AdminHero token={token} />;
@@ -198,6 +200,48 @@ function TalentHero({ requests, eyebrow = 'Discover talent' }: { requests: Conta
       primary={{ href: '/scout', label: 'Search athletes' }}
       secondary={{ href: '/requests', label: 'Sent requests' }}
       ring={{ value: decided ? (approved.length / decided) * 100 : 0, caption: 'requests approved', label: 'Share of answered requests that families approved' }}
+    />
+  );
+}
+
+/* ---------- Coaches ---------- */
+
+function CoachHero({ token }: { token: string }) {
+  const { data, failed } = useLoad(() => getCoachSquad(token), [token]);
+  if (failed) return <HeroError />;
+  if (!data) return <HeroSkeleton />;
+
+  if (data.length === 0) {
+    return (
+      <HeroCard
+        eyebrow="Coach"
+        title="Ask your club to add you"
+        subtitle="Your club or academy admin adds you to its staff on Vanguard, using the email you signed up with. Then you can follow your athletes, see their rankings and keep notes."
+        primary={{ href: '/orgs', label: 'Find your club' }}
+        secondary={{ href: '/events', label: 'Browse events' }}
+        ring={{ value: 50, caption: 'set up', label: 'Coach account set-up' }}
+      />
+    );
+  }
+
+  const athletes = data.flatMap((squad) => squad.athletes);
+  const ranked = athletes.filter((athlete) => athlete.bestRank).length;
+  const withoutNotes = athletes.filter((athlete) => athlete.coachNoteCount === 0);
+  const next = withoutNotes[0];
+
+  return (
+    <HeroCard
+      eyebrow="Coach"
+      badge={data.length === 1 ? data[0].organization.name : `${data.length} clubs`}
+      title={athletes.length ? 'Follow your squad' : 'Your squad is empty for now'}
+      subtitle={athletes.length
+        ? 'See each athlete’s statistics and national rank, and keep notes on what they are working on. Families read every note.'
+        : 'Athletes appear here once your club’s registrar adds them and their families confirm.'}
+      facts={[`${athletes.length} athletes`, `${ranked} ranked`, `${athletes.length - withoutNotes.length} with notes`]}
+      upNext={next ? { icon: Users, label: 'No notes yet', title: `${next.firstName} ${next.lastName}`, href: `/athletes/${next.slug}#coach-notes` } : undefined}
+      primary={{ href: '/coach', label: 'My squad' }}
+      secondary={{ href: '/rankings', label: 'Rankings' }}
+      ring={{ value: athletes.length ? ((athletes.length - withoutNotes.length) / athletes.length) * 100 : 0, caption: 'with notes', label: 'Share of your athletes with at least one coach note' }}
     />
   );
 }
