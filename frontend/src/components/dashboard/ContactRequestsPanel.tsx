@@ -66,7 +66,17 @@ export function ContactRequestsPanel({ token }: { token: string }) {
           {items.map((item) => (
             <li key={item.id} className="py-3 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-semibold">{item.requester.name}</p>
+                {item.requester.role === 'SCOUT' || item.requester.role === 'COACH' ? (
+                  <Link
+                    href={`/${item.requester.role === 'SCOUT' ? 'scouts' : 'coaches'}/${item.requester.id}`}
+                    className="font-semibold text-pitch-dark underline-offset-2 hover:underline"
+                  >
+                    {item.requester.name}
+                    <span className="font-normal text-mute"> · {item.requester.role === 'SCOUT' ? 'Scout' : 'Coach'}</span>
+                  </Link>
+                ) : (
+                  <p className="font-semibold">{item.requester.name}</p>
+                )}
                 {item.requester.verified && <VerifiedBadge compact />}
                 <span className="text-sm text-mute">about {fullName(item.athlete)}</span>
                 <span className="ml-auto text-xs font-semibold text-mute">{STATUS_TEXT[item.status]}</span>

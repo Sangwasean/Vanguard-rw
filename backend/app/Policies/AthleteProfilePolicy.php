@@ -9,13 +9,14 @@ use App\Models\User;
 class AthleteProfilePolicy
 {
     /**
-     * Owners always see their own profiles; registrars see athletes they manage; scouts, clubs and admins see
-     * published ones.
+     * Owners always see their own profiles; registrars and coaches see their organisation's athletes; scouts, clubs
+     * and admins see published ones.
      */
     public function view(User $user, AthleteProfile $profile): bool
     {
         return $this->owns($user, $profile)
             || $user->isRegistrarFor($profile)
+            || $user->isCoachFor($profile)
             || ($profile->isPublished() && $user->canViewTalent());
     }
 
@@ -39,6 +40,25 @@ class AthleteProfilePolicy
         }
 
         return ! $user->hasRole(Role::Athlete) || ! $user->athleteProfiles()->exists();
+    }
+
+    /**
+     * Coach notes are read by the athlete's coaches and registrars, and by the family, so nothing about a child is
+     * written behind their parents' backs.
+     */
+    public function viewCoachNotes(User $user, AthleteProfile $profile): bool
+    {
+        return $this->owns($user, $profile)
+            || $user->isCoachFor($profile)
+            || $user->isRegistrarFor($profile);
+    }
+
+    /**
+     * Only the athlete's own coaches write notes.
+     */
+    public function addCoachNote(User $user, AthleteProfile $profile): bool
+    {
+        return $user->isCoachFor($profile);
     }
 
     public function update(User $user, AthleteProfile $profile): bool

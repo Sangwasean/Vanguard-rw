@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ClipboardList } from 'lucide-react';
+import { AlertCircle, ClipboardList, UsersRound } from 'lucide-react';
 import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
 import { navigationFor } from '@/components/layout/navigation';
 import { AddAthleteModal } from '@/components/wizard/ProfileWizard';
@@ -21,6 +21,7 @@ import { RoleHero } from './RoleHero';
 import { CardLink, CardSkeleton, Section } from './parts';
 import { RegistrarAthleteList } from '@/components/registrar/RegistrarAthleteList';
 import { AthleteClaimsPanel } from '@/components/registrar/AthleteClaimsPanel';
+import { CoachSquadList } from '@/components/coach/CoachSquadList';
 import { HeroSkeleton } from './HeroCard';
 
 /** Time-of-day greeting in Kigali, with the Kinyarwanda welcome. */
@@ -90,6 +91,14 @@ export function DashboardRouter() {
   if (role === 'SCOUT' && talent) {
     main.push(<ScoutOverviewPanel key="scout" token={accessToken} apiUser={apiUser} />);
     side.push(<MessagesCard key="messages" token={accessToken} />);
+  }
+  if (role === 'COACH') {
+    main.push(
+      <Section key="squad" id="coach-squad" icon={UsersRound} title="Your squad" description="Athletes at the clubs you coach for." action={<CardLink href="/coach">All athletes</CardLink>}>
+        <CoachSquadList token={accessToken} limit={5} />
+      </Section>,
+    );
+    if (talent) side.push(<MessagesCard key="messages" token={accessToken} />);
   }
   if (role === 'ORG_ADMIN') {
     main.push(

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
 use App\Models\Event;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -38,6 +39,10 @@ class EventResource extends JsonResource
             'organization' => $this->whenLoaded('organization', fn (): ?array => $this->organization ? [
                 'slug' => $this->organization->slug,
                 'name' => $this->organization->name,
+            ] : null, null),
+            'organizer' => $this->whenLoaded('organizer', fn (): ?array => $this->organizer?->hasRole(Role::EventOrganizer) ? [
+                'id' => (string) $this->organizer->id,
+                'name' => trim("{$this->organizer->first_name} {$this->organizer->last_name}") ?: 'Event organiser',
             ] : null, null),
             'province' => $this->province,
             'district' => $this->district,

@@ -50,6 +50,11 @@ class UserFactory extends Factory
         return $this->scout()->has(ScoutApplication::factory()->approved(), 'scoutApplication');
     }
 
+    public function coach(): static
+    {
+        return $this->withRole(Role::Coach);
+    }
+
     public function unverified(): static
     {
         return $this->state(fn () => ['email_verified_at' => null]);

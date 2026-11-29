@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter } from 'next/navigation';
 import { ACCESS_TOKEN_KEY, getCurrentUser, logout as revokeToken, type AuthUser } from '@/lib/auth';
 
-export type RoleKey = 'GUARDIAN' | 'ATHLETE' | 'SCOUT' | 'ORG_ADMIN' | 'REGISTRAR' | 'EVENT_ORGANIZER' | 'SUPER_ADMIN';
+export type RoleKey = 'GUARDIAN' | 'ATHLETE' | 'SCOUT' | 'COACH' | 'ORG_ADMIN' | 'REGISTRAR' | 'EVENT_ORGANIZER' | 'SUPER_ADMIN';
 
 /** Roles that own athlete profiles (mirrors Role::profileOwners on the backend). */
 export const PROFILE_OWNER_ROLES: RoleKey[] = ['GUARDIAN', 'ATHLETE'];
@@ -12,7 +12,8 @@ export const PROFILE_OWNER_ROLES: RoleKey[] = ['GUARDIAN', 'ATHLETE'];
 export const ROLE_LABEL: Record<RoleKey, string> = {
   GUARDIAN: 'Parent or guardian',
   ATHLETE: 'Athlete',
-  SCOUT: 'Scout or coach',
+  SCOUT: 'Scout',
+  COACH: 'Coach',
   ORG_ADMIN: 'Academy or club',
   REGISTRAR: 'Registrar',
   EVENT_ORGANIZER: 'Event organiser',
@@ -20,7 +21,7 @@ export const ROLE_LABEL: Record<RoleKey, string> = {
 };
 
 /** Roles the API lets search athletes and open portfolios (mirrors Role::talentViewers on the backend). */
-export const TALENT_VIEWER_ROLES: RoleKey[] = ['SCOUT', 'ORG_ADMIN', 'SUPER_ADMIN'];
+export const TALENT_VIEWER_ROLES: RoleKey[] = ['SCOUT', 'COACH', 'ORG_ADMIN', 'SUPER_ADMIN'];
 
 /** The role the API actually granted, or null when the account has not finished onboarding. */
 export function apiRole(apiUser: AuthUser | null): RoleKey | null {
@@ -28,10 +29,14 @@ export function apiRole(apiUser: AuthUser | null): RoleKey | null {
   return normalized && normalized in ROLE_LABEL ? (normalized as RoleKey) : null;
 }
 
-/** Whether the API will let this account search and open athlete portfolios. Scouts must be approved first. */
+/**
+ * Whether the API will let this account search and open athlete portfolios. Scouts must be approved first, and
+ * coaches must be on a club's staff.
+ */
 export function canViewTalent(apiUser: AuthUser | null): boolean {
   const role = apiRole(apiUser);
   if (role === 'SCOUT') return apiUser?.scout_status === 'approved';
+  if (role === 'COACH') return apiUser?.coach_linked === true;
   return role !== null && TALENT_VIEWER_ROLES.includes(role);
 }
 
