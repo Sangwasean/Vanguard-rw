@@ -96,7 +96,7 @@ class OrganizationController extends Controller
     private function loadPublicDetail(Organization $organization): Organization
     {
         return $organization
-            ->load(['announcements', 'confirmedRosterEntries.athleteProfile.sports'])
+            ->load(['announcements', 'confirmedRosterEntries.athleteProfile.sports', 'coaches' => fn ($query) => $query->orderBy('first_name')])
             ->loadCount(['confirmedRosterEntries', 'followers']);
     }
 

@@ -26,7 +26,7 @@ class EventController extends Controller
                 'organization',
                 fn ($organization) => $organization->where('slug', $slug),
             ))
-            ->with('organization')
+            ->with(['organization', 'organizer'])
             ->withCount('registrations')
             ->orderBy('starts_at')
             ->limit(200)
@@ -46,7 +46,7 @@ class EventController extends Controller
             abort(404);
         }
 
-        return new EventResource($event->load('organization')->loadCount('registrations'));
+        return new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations'));
     }
 
     /**
@@ -56,7 +56,7 @@ class EventController extends Controller
     {
         $events = Event::query()
             ->where('organizer_id', $request->user()->id)
-            ->with('organization')
+            ->with(['organization', 'organizer'])
             ->withCount('registrations')
             ->orderByDesc('starts_at')
             ->get();
@@ -74,7 +74,7 @@ class EventController extends Controller
         $event->published_at = now();
         $event->save();
 
-        return (new EventResource($event->load('organization')->loadCount('registrations')))
+        return (new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations')))
             ->response()
             ->setStatusCode(201);
     }
@@ -96,7 +96,7 @@ class EventController extends Controller
         $event->organization()->associate($request->hostingOrganization());
         $event->save();
 
-        return new EventResource($event->load('organization')->loadCount('registrations'));
+        return new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations'));
     }
 
     /**
@@ -110,6 +110,6 @@ class EventController extends Controller
             $event->forceFill(['cancelled_at' => now()])->save();
         }
 
-        return new EventResource($event->load('organization')->loadCount('registrations'));
+        return new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations'));
     }
 }

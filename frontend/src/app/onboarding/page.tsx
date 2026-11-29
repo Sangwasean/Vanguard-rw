@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  ClipboardList,
   Search,
   UserRound,
   UsersRound,
@@ -59,6 +60,13 @@ const GOALS = [
     description: 'Filter verified athletes by sport, position, age, and Rwanda location.',
     icon: Search,
     next: '/scout',
+  },
+  {
+    key: 'coach',
+    label: 'Coach a team',
+    description: 'For club and academy coaches. Your club adds you to its staff, then you can follow your athletes and keep notes.',
+    icon: ClipboardList,
+    next: '/coach',
   },
   {
     key: 'organize',
