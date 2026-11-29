@@ -43,6 +43,7 @@ class AthleteProfile extends Model
             'date_of_birth' => 'date',
             'verified_at' => 'datetime',
             'published_at' => 'datetime',
+            'owner_confirmed_at' => 'datetime',
         ];
     }
 
@@ -61,10 +62,40 @@ class AthleteProfile extends Model
         });
     }
 
+    /** @return HasMany<AthleteStatLine, $this> */
+    public function statLines(): HasMany
+    {
+        return $this->hasMany(AthleteStatLine::class);
+    }
+
     /** @return HasMany<AthleteVerification, $this> */
     public function verifications(): HasMany
     {
         return $this->hasMany(AthleteVerification::class);
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function managingOrganization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'managed_by_organization_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    /** @return HasMany<AthleteRecordChange, $this> */
+    public function recordChanges(): HasMany
+    {
+        return $this->hasMany(AthleteRecordChange::class);
+    }
+
+    /** True for a profile a registrar entered that the family has not yet confirmed. */
+    public function isAwaitingOwner(): bool
+    {
+        return $this->owner_confirmed_at === null;
     }
 
     /** @return BelongsTo<User, $this> */

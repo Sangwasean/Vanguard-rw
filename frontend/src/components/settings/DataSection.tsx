@@ -112,7 +112,7 @@ export function DataSection({ kids }: { kids: ChildOption[] }) {
           {accountOpen && (
             <form onSubmit={(event) => void deleteAccount(event)} className="mt-4 rounded-lg bg-red-50 p-4">
               <Field id="delete-password" label="Enter your password to confirm">
-                <PasswordField id="delete-password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+                <PasswordField placeholder="Your password" id="delete-password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
               </Field>
               {accountError && <p role="alert" className="mt-3 text-sm text-danger">{accountError}</p>}
               <div className="mt-4 flex flex-wrap gap-3">

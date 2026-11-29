@@ -39,6 +39,7 @@ class AthleteProfileResource extends JsonResource
             'sector' => $this->sector ?? '',
             'verified' => $this->isVerified(),
             'published' => $this->isPublished(),
+            'bestRank' => $this->whenHas('best_rank'),
             'affiliations' => [],
             'sports' => $this->sports->map(fn (AthleteSport $sport): array => [
                 'sport' => $sport->sport,

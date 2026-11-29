@@ -13,7 +13,8 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { Empty, Section } from './parts';
 
 /** The athlete profiles a signed-in parent, guardian or adult athlete has published. */
-export function MyAthletesPanel({ token }: { token: string }) {
+/** `single` is for adult athlete accounts, which manage only their own profile. */
+export function MyAthletesPanel({ token, single = false }: { token: string; single?: boolean }) {
   const [athletes, setAthletes] = useState<AthleteProfile[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -35,15 +36,15 @@ export function MyAthletesPanel({ token }: { token: string }) {
     <Section
       icon={UsersRound}
       id="my-athletes-h"
-      title="Your athletes"
-      action={<Link href="/athletes/new" className={buttonClass('outline', 'sm')}><Plus className="h-4 w-4" aria-hidden="true" />Add athlete</Link>}
+      title={single ? 'Your profile' : 'Your athletes'}
+      action={single && athletes?.length ? undefined : <Link href="/dashboard?add=athlete" className={buttonClass('outline', 'sm')}><Plus className="h-4 w-4" aria-hidden="true" />{single ? 'Create profile' : 'Add athlete'}</Link>}
     >
       {failed ? (
         <Empty>Could not load your athletes. Refresh the page to try again.</Empty>
       ) : athletes === null ? (
         <p className="text-sm text-mute" role="status">Loading your athletes…</p>
       ) : athletes.length === 0 ? (
-        <Empty>No published profiles yet. <Link href="/athletes/new" className="font-semibold text-lake underline">Create a profile</Link></Empty>
+        <Empty>No published profiles yet. <Link href="/dashboard?add=athlete" className="font-semibold text-lake underline">Create a profile</Link></Empty>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {athletes.map((a) => (

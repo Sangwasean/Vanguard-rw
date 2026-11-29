@@ -132,6 +132,8 @@ export interface AthleteProfile extends Athlete {
   cell?: string | null;
   village?: string | null;
   guardianRelationship?: 'parent' | 'legal_guardian' | null;
+  /** Best national rank, included in discovery results. */
+  bestRank?: import('./api-rankings').RankSummary | null;
 }
 
 export interface Paginated<T> {

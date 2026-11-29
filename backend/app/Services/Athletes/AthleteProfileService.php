@@ -2,13 +2,22 @@
 
 namespace App\Services\Athletes;
 
+use App\Enums\RosterInitiator;
+use App\Enums\RosterStatus;
 use App\Models\AthleteProfile;
+use App\Models\AthleteRecordChange;
+use App\Models\Organization;
+use App\Models\OrganizationRosterEntry;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Turns a validated athlete payload (the camelCase shape of SaveAthleteDraftRequest) into stored profile rows.
+ * Turns a validated athlete payload (the camelCase shape of SaveAthleteDraftRequest) into stored profile rows, and
+ * records every creation and change in the athlete's history.
+ *
+ * Families enter the basics. Sport details (position, dominant side, style, years playing) and milestones are entered by
+ * a club registrar so scouts can rely on them: an owner's edit keeps them.
  *
  * @phpstan-type AthletePayload array{
  *     firstName: string,
@@ -18,7 +27,7 @@ use Illuminate\Support\Str;
  *     location: array{province: string, district: string, sector?: string|null, cell?: string|null, village?: string|null},
  *     bio?: string|null,
  *     sports: list<array{sport: string, isPrimary: bool, position?: string|null, dominantSide?: string|null, yearsPlaying?: int|null, style?: string|null}>,
- *     milestones: list<array{title: string, sport: string, achievedOn: string, source?: string|null}>,
+ *     milestones?: list<array{title: string, sport: string, achievedOn: string, source?: string|null}>,
  *     guardianRelationship?: string|null,
  * }
  */
@@ -36,35 +45,135 @@ class AthleteProfileService
             $profile->owner()->associate($owner);
             $profile->slug = $this->uniqueSlug($payload['firstName'], $payload['lastName']);
             $profile->published_at = now();
+            $profile->owner_confirmed_at = now();
 
             $this->fill($profile, $payload);
 
             DB::table('athlete_drafts')->where('user_id', $owner->id)->delete();
+            $this->record($profile, $owner, AthleteRecordChange::ACTION_CREATED, $this->snapshot($profile));
 
             return $profile;
         });
     }
 
     /**
-     * Replace a profile's details, sports and milestones with the payload.
-     *
-     * Milestones are recreated, so any milestone verification is cleared when the owner edits the profile.
+     * An owner's edit. Basics and the list of sports change; sport details and milestones are kept, because families
+     * no longer enter them (on registrar-managed profiles they are the club's record).
      *
      * @param  AthletePayload  $payload
      */
-    public function update(AthleteProfile $profile, array $payload): AthleteProfile
+    public function update(AthleteProfile $profile, array $payload, ?User $actor = null): AthleteProfile
     {
-        return DB::transaction(function () use ($profile, $payload): AthleteProfile {
-            $this->fill($profile, $payload);
+        return DB::transaction(function () use ($profile, $payload, $actor): AthleteProfile {
+            $before = $this->snapshot($profile->loadMissing(['sports', 'milestones']));
+            $this->fill($profile, $payload, keepDetails: true);
+            $this->recordDifference($profile, $actor, $before);
 
             return $profile;
         });
     }
 
     /**
+     * A registrar enters an athlete for their organisation. The profile stays unpublished until the family confirms it.
+     *
      * @param  AthletePayload  $payload
      */
-    private function fill(AthleteProfile $profile, array $payload): void
+    public function createForOrganization(User $registrar, Organization $organization, array $payload, string $ownerEmail): AthleteProfile
+    {
+        return DB::transaction(function () use ($registrar, $organization, $payload, $ownerEmail): AthleteProfile {
+            $email = Str::lower(trim($ownerEmail));
+
+            $profile = new AthleteProfile;
+            $profile->slug = $this->uniqueSlug($payload['firstName'], $payload['lastName']);
+            $profile->owner_email = $email;
+            $profile->owner_id = $this->verifiedUserIdFor($email);
+            $profile->managed_by_organization_id = $organization->id;
+            $profile->created_by_id = $registrar->id;
+
+            $this->fill($profile, $payload);
+            $profile->milestones()->update(['verified_at' => now()]);
+            $profile->load(['sports', 'milestones']);
+
+            $this->record($profile, $registrar, AthleteRecordChange::ACTION_CREATED, $this->snapshot($profile));
+
+            return $profile;
+        });
+    }
+
+    /**
+     * A registrar corrects an athlete they manage: every detail, including sport details and milestones.
+     *
+     * @param  AthletePayload  $payload
+     */
+    public function updateByRegistrar(AthleteProfile $profile, User $registrar, array $payload, ?string $ownerEmail = null): AthleteProfile
+    {
+        return DB::transaction(function () use ($profile, $registrar, $payload, $ownerEmail): AthleteProfile {
+            $before = $this->snapshot($profile->loadMissing(['sports', 'milestones']));
+
+            if ($ownerEmail !== null && $profile->isAwaitingOwner()) {
+                $email = Str::lower(trim($ownerEmail));
+                $profile->owner_email = $email;
+                $profile->owner_id = $this->verifiedUserIdFor($email);
+            }
+
+            $this->fill($profile, $payload);
+            $profile->milestones()->update(['verified_at' => now()]);
+            $profile->load(['sports', 'milestones']);
+
+            $this->recordDifference($profile, $registrar, $before);
+
+            return $profile;
+        });
+    }
+
+    /**
+     * The family takes ownership of a profile a registrar entered, optionally publishing it, and the athlete is listed
+     * on the managing organisation's roster.
+     */
+    public function confirmOwnership(AthleteProfile $profile, User $owner, bool $publish, ?string $guardianRelationship): AthleteProfile
+    {
+        return DB::transaction(function () use ($profile, $owner, $publish, $guardianRelationship): AthleteProfile {
+            $profile->owner()->associate($owner);
+            $profile->owner_confirmed_at = now();
+            $profile->guardian_relationship = $profile->isMinor() ? $guardianRelationship : null;
+
+            if ($publish) {
+                $profile->published_at = now();
+            }
+
+            $profile->save();
+
+            if ($profile->managed_by_organization_id) {
+                $entry = OrganizationRosterEntry::firstOrNew([
+                    'organization_id' => $profile->managed_by_organization_id,
+                    'athlete_profile_id' => $profile->id,
+                ]);
+                $entry->forceFill([
+                    'status' => RosterStatus::Confirmed,
+                    'initiated_by' => RosterInitiator::Organization,
+                    'invited_by_id' => $profile->created_by_id,
+                    'responded_at' => now(),
+                ])->save();
+            }
+
+            $this->record($profile, $owner, AthleteRecordChange::ACTION_CONFIRMED, ['published' => $publish]);
+
+            return $profile->load(['sports', 'milestones']);
+        });
+    }
+
+    private function verifiedUserIdFor(string $email): ?int
+    {
+        return User::query()
+            ->whereRaw('lower(email) = ?', [$email])
+            ->whereNotNull('email_verified_at')
+            ->value('id');
+    }
+
+    /**
+     * @param  AthletePayload  $payload
+     */
+    private function fill(AthleteProfile $profile, array $payload, bool $keepDetails = false): void
     {
         $location = $payload['location'];
 
@@ -79,8 +188,11 @@ class AthleteProfileService
             'cell' => $location['cell'] ?? null,
             'village' => $location['village'] ?? null,
             'bio' => $payload['bio'] ?? null,
-            'guardian_relationship' => $payload['guardianRelationship'] ?? null,
         ]);
+
+        if (array_key_exists('guardianRelationship', $payload) || ! $profile->exists) {
+            $profile->guardian_relationship = $payload['guardianRelationship'] ?? null;
+        }
 
         if ($profile->exists && $profile->isDirty('date_of_birth')) {
             $profile->verified_at = null;
@@ -88,25 +200,90 @@ class AthleteProfileService
 
         $profile->save();
 
-        $profile->sports()->delete();
-        $profile->sports()->createMany(array_map(fn (array $sport): array => [
-            'sport' => $sport['sport'],
-            'is_primary' => $sport['isPrimary'],
-            'position' => $sport['position'] ?? null,
-            'dominant_side' => $sport['dominantSide'] ?? null,
-            'years_playing' => $sport['yearsPlaying'] ?? null,
-            'style' => $sport['style'] ?? null,
-        ], $payload['sports']));
+        $existing = $keepDetails ? $profile->sports()->get()->keyBy('sport') : collect();
 
-        $profile->milestones()->delete();
-        $profile->milestones()->createMany(array_map(fn (array $milestone): array => [
-            'title' => $milestone['title'],
-            'sport' => $milestone['sport'],
-            'achieved_on' => $milestone['achievedOn'],
-            'source' => $milestone['source'] ?? null,
-        ], $payload['milestones']));
+        $profile->sports()->delete();
+        $profile->sports()->createMany(array_map(function (array $sport) use ($existing, $keepDetails): array {
+            $kept = $keepDetails ? $existing->get($sport['sport']) : null;
+
+            return [
+                'sport' => $sport['sport'],
+                'is_primary' => $sport['isPrimary'],
+                'position' => $sport['position'] ?? $kept?->position,
+                'dominant_side' => $sport['dominantSide'] ?? $kept?->dominant_side,
+                'years_playing' => $sport['yearsPlaying'] ?? $kept?->years_playing,
+                'style' => $sport['style'] ?? $kept?->style,
+            ];
+        }, $payload['sports']));
+
+        if (! $keepDetails) {
+            $profile->milestones()->delete();
+            $profile->milestones()->createMany(array_map(fn (array $milestone): array => [
+                'title' => $milestone['title'],
+                'sport' => $milestone['sport'],
+                'achieved_on' => $milestone['achievedOn'],
+                'source' => $milestone['source'] ?? null,
+            ], $payload['milestones'] ?? []));
+        }
 
         $profile->load(['sports', 'milestones']);
+    }
+
+    /**
+     * The fields families and scouts care about, in a shape that is easy to compare and show in the history.
+     *
+     * @return array<string, mixed>
+     */
+    private function snapshot(AthleteProfile $profile): array
+    {
+        return [
+            'firstName' => $profile->first_name,
+            'lastName' => $profile->last_name,
+            'dateOfBirth' => $profile->date_of_birth?->toDateString(),
+            'gender' => $profile->gender,
+            'location' => implode(', ', array_filter([$profile->village, $profile->cell, $profile->sector, $profile->district, $profile->province])),
+            'bio' => $profile->bio,
+            'sports' => $profile->sports->map(fn ($sport): string => implode(' ', array_filter([
+                $sport->sport,
+                $sport->position,
+                $sport->dominant_side,
+                $sport->style,
+                $sport->years_playing !== null ? "{$sport->years_playing} years" : null,
+                $sport->is_primary ? '(main)' : null,
+            ])))->values()->all(),
+            'milestones' => $profile->milestones->map(fn ($milestone): string => "{$milestone->title} ({$milestone->achieved_on?->toDateString()})")->values()->all(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     */
+    private function recordDifference(AthleteProfile $profile, ?User $actor, array $before): void
+    {
+        $changes = [];
+
+        foreach ($this->snapshot($profile) as $field => $value) {
+            if (($before[$field] ?? null) !== $value) {
+                $changes[$field] = ['from' => $before[$field] ?? null, 'to' => $value];
+            }
+        }
+
+        if ($changes !== []) {
+            $this->record($profile, $actor, AthleteRecordChange::ACTION_UPDATED, $changes);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function record(AthleteProfile $profile, ?User $actor, string $action, array $changes): void
+    {
+        AthleteRecordChange::create([
+            'athlete_profile_id' => $profile->id,
+            'user_id' => $actor?->id,
+            'action' => $action,
+            'changes' => $changes,
+        ]);
     }
 
     /**

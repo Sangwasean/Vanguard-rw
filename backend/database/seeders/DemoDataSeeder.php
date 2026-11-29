@@ -7,6 +7,7 @@ use App\Enums\RosterInitiator;
 use App\Enums\RosterStatus;
 use App\Enums\ScoutApplicationStatus;
 use App\Models\AthleteProfile;
+use App\Models\AthleteStatLine;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
@@ -14,6 +15,8 @@ use App\Models\ScoutApplication;
 use App\Models\User;
 use App\Services\Athletes\AthleteProfileService;
 use App\Services\Events\EventRegistrationService;
+use App\Services\Rankings\RankingService;
+use App\Services\Rankings\SportStatistics;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -54,6 +57,8 @@ class DemoDataSeeder extends Seeder
         $pendingScout = $this->user('pending.scout@vanguard.test', 'Eric', 'Mugabo', Role::Scout);
         $clubAdmin = $this->user('club@vanguard.test', 'Claudine', 'Mutesi', Role::OrgAdmin);
         $organizer = $this->user('organizer@vanguard.test', 'Eric', 'Ndayisaba', Role::EventOrganizer);
+        $adultAthlete = $this->user('athlete@vanguard.test', 'Olivier', 'Habimana', Role::Athlete);
+        $registrar = $this->user('registrar@vanguard.test', 'Alice', 'Uwimana', Role::Registrar);
         $this->user('newuser@vanguard.test', 'Grace', 'Iradukunda', null, onboarded: false);
 
         $this->scoutApplication($scout, 'Remera Football Academy', ScoutApplicationStatus::Approved, $admin);
@@ -75,7 +80,7 @@ class DemoDataSeeder extends Seeder
             ['sport' => 'VOLLEYBALL', 'isPrimary' => true, 'position' => 'SETTER', 'dominantSide' => null, 'yearsPlaying' => 6, 'style' => null],
         ], 'Setter for her school team, two-time district champion.');
 
-        $this->athlete($secondGuardian, 'Olivier', 'Habimana', 19, 'MALE', 'Kicukiro', 'Niboye', [
+        $this->athlete($adultAthlete, 'Olivier', 'Habimana', 19, 'MALE', 'Kicukiro', 'Niboye', [
             ['sport' => 'SOCCER', 'isPrimary' => true, 'position' => 'ST', 'dominantSide' => 'RIGHT', 'yearsPlaying' => 9, 'style' => null],
         ], 'Strong centre forward looking for an academy trial.');
 
@@ -94,6 +99,7 @@ class DemoDataSeeder extends Seeder
         ]);
         $club->forceFill(['slug' => 'remera-football-academy', 'verified_at' => now()])->save();
         $club->admins()->attach($clubAdmin);
+        $club->registrars()->attach($registrar->id, ['appointed_by_id' => $clubAdmin->id]);
         $club->followers()->attach($guardian);
         $club->announcements()->create(['body' => 'Open tryouts for U16 players are coming up. Register through the events page.']);
 
@@ -125,17 +131,176 @@ class DemoDataSeeder extends Seeder
 
         $this->eventRegistrationService->register($guardian, $tryout, $divine);
 
+        // Entered by the club's registrar; Jean (guardian2) still has to confirm it from his dashboard.
+        $this->athleteProfileService->createForOrganization($registrar, $club, [
+            'firstName' => 'Junior',
+            'lastName' => 'Habimana',
+            'dateOfBirth' => Carbon::today(AthleteProfile::TIMEZONE)->subYears(14)->subMonths(5)->toDateString(),
+            'gender' => 'MALE',
+            'location' => ['province' => 'City of Kigali', 'district' => 'Kicukiro', 'sector' => 'Niboye'],
+            'bio' => 'Hard-working central midfielder in the academy U16 squad.',
+            'sports' => [
+                ['sport' => 'SOCCER', 'isPrimary' => true, 'position' => 'CM', 'dominantSide' => 'RIGHT', 'yearsPlaying' => 6, 'style' => null],
+            ],
+            'milestones' => [
+                ['title' => 'Academy U16 player of the month', 'sport' => 'SOCCER', 'achievedOn' => '2026-09-30', 'source' => 'Remera Football Academy'],
+            ],
+        ], 'guardian2@vanguard.test');
+
+        $this->seedStatistics($club);
+        $this->seedRankingAthletes($club);
+
         $this->command?->info('Demo data seeded. Every account below uses the password '.self::DEMO_PASSWORD);
         $this->command?->table(['Email', 'Role'], [
             ['admin@vanguard.test', 'Platform admin'],
             ['guardian@vanguard.test', 'Parent (2 athletes, 1 verified, 1 event pass)'],
-            ['guardian2@vanguard.test', 'Parent (2 athletes)'],
+            ['guardian2@vanguard.test', 'Parent (1 athlete, 1 entered by the club waiting for confirmation)'],
+            ['athlete@vanguard.test', 'Athlete aged 19 managing his own profile'],
+            ['registrar@vanguard.test', 'Registrar (Remera Football Academy)'],
             ['scout@vanguard.test', 'Scout (approved)'],
             ['pending.scout@vanguard.test', 'Scout (waiting for approval)'],
             ['club@vanguard.test', 'Club admin (Remera Football Academy)'],
             ['organizer@vanguard.test', 'Event organiser (3 events)'],
             ['newuser@vanguard.test', 'New account (not onboarded)'],
+            ['families@vanguard.test', 'Parent owning 54 fictional ranked athletes (for rankings)'],
         ]);
+    }
+
+    /**
+     * Season statistics so the rankings have data. Recorded by the club's registrar when one exists, else its admin.
+     */
+    private function seedStatistics(Organization $club): void
+    {
+        $recorder = $club->registrars()->first() ?? $club->admins()->first();
+        $season = RankingService::currentSeason();
+        $lines = [
+            ['Divine', 'SOCCER', ['matches' => 12, 'goals' => 9, 'assists' => 5]],
+            ['Olivier', 'SOCCER', ['matches' => 14, 'goals' => 11, 'assists' => 3]],
+            ['Kevin', 'BASKETBALL', ['games' => 8, 'points' => 96, 'rebounds' => 30, 'assists' => 41]],
+            ['Kevin', 'SWIMMING', ['races' => 4, 'best_50m_seconds' => 33.8]],
+            ['Sandrine', 'VOLLEYBALL', ['matches' => 10, 'kills' => 64, 'blocks' => 12, 'aces' => 18]],
+        ];
+
+        foreach ($lines as [$firstName, $sport, $metrics]) {
+            $athlete = AthleteProfile::where('first_name', $firstName)->firstOrFail();
+            (new AthleteStatLine(['sport' => $sport, 'season' => $season, 'metrics' => $metrics]))->forceFill([
+                'athlete_profile_id' => $athlete->id,
+                'rating' => SportStatistics::rating($sport, $metrics),
+                'qualified' => SportStatistics::isQualified($sport, $metrics),
+                'recorded_by_id' => $recorder?->id,
+                'organization_id' => $club->id,
+            ])->save();
+        }
+    }
+
+    /**
+     * Fictional ranked athletes across sports, age groups, categories and clubs, so rankings, tabs, filters and
+     * pagination have realistic data to show. Values come from a fixed seed, so every reseed looks the same.
+     */
+    private function seedRankingAthletes(Organization $club): void
+    {
+        mt_srand(2026);
+        $families = $this->user('families@vanguard.test', 'Demo', 'Families', Role::Guardian);
+        $season = RankingService::currentSeason();
+        $recorder = $club->registrars()->first() ?? $club->admins()->first();
+
+        $clubs = [$club];
+        foreach ([['Huye Stars Academy', 'huye-stars-academy', 'Southern Province', 'Huye', 'Ngoma'], ['Rubavu Lakeside Club', 'rubavu-lakeside-club', 'Western Province', 'Rubavu', 'Gisenyi']] as [$name, $slug, $province, $district, $sector]) {
+            $organization = new Organization([
+                'name' => $name,
+                'type' => 'ACADEMY',
+                'sports' => ['SOCCER', 'BASKETBALL', 'NETBALL'],
+                'province' => $province,
+                'district' => $district,
+                'sector' => $sector,
+                'founded' => 2016,
+                'description' => "Youth academy in {$district}.",
+                'age_groups' => ['U14', 'U16', 'U18'],
+                'schedule' => 'Tue, Thu, Sat',
+                'facilities' => 'Pitch and court',
+            ]);
+            $organization->forceFill(['slug' => $slug, 'verified_at' => now()])->save();
+            $clubs[] = $organization;
+        }
+
+        $places = [
+            ['City of Kigali', 'Gasabo', 'Remera'], ['City of Kigali', 'Kicukiro', 'Niboye'], ['City of Kigali', 'Nyarugenge', 'Nyamirambo'],
+            ['Southern Province', 'Huye', 'Ngoma'], ['Western Province', 'Rubavu', 'Gisenyi'], ['Northern Province', 'Musanze', 'Muhoza'],
+            ['Eastern Province', 'Rwamagana', 'Kigabiro'],
+        ];
+        $girls = ['Ange', 'Belyse', 'Clarisse', 'Diane', 'Esther', 'Fiona', 'Gisele', 'Honorine', 'Ines', 'Josiane', 'Keza', 'Liliane', 'Mireille', 'Nadine', 'Odile', 'Pacifique', 'Queen', 'Rosine', 'Solange', 'Teta'];
+        $boys = ['Alain', 'Bosco', 'Cedric', 'David', 'Emmanuel', 'Fabrice', 'Gilbert', 'Herve', 'Innocent', 'Jules', 'Kevin', 'Landry', 'Moise', 'Norbert', 'Olivier', 'Patrick', 'Remy', 'Samuel', 'Thierry', 'Yves'];
+        $surnames = ['Mugisha', 'Uwimana', 'Niyonzima', 'Hakizimana', 'Mukamana', 'Ndayishimiye', 'Iradukunda', 'Nshimiyimana', 'Uwase', 'Bizimana', 'Ingabire', 'Habimana', 'Kayitesi', 'Mutoni', 'Nkurunziza'];
+        $positions = ['SOCCER' => ['GK', 'CB', 'LB', 'RB', 'CM', 'CAM', 'LW', 'RW', 'ST'], 'BASKETBALL' => ['PG', 'SG', 'SF', 'PF', 'C'], 'NETBALL' => ['GS', 'GA', 'WA', 'C', 'WD', 'GD', 'GK']];
+        $plan = [
+            ['SOCCER', 'MALE', 15, 14], ['SOCCER', 'FEMALE', 15, 12], ['SOCCER', 'MALE', 13, 6], ['SOCCER', 'FEMALE', 17, 5],
+            ['BASKETBALL', 'MALE', 16, 6], ['BASKETBALL', 'FEMALE', 14, 5], ['NETBALL', 'FEMALE', 15, 6],
+        ];
+
+        foreach ($plan as [$sport, $gender, $age, $count]) {
+            foreach (range(1, $count) as $index) {
+                $firstName = ($gender === 'FEMALE' ? $girls : $boys)[mt_rand(0, 19)];
+                [$province, $district, $sector] = $places[mt_rand(0, count($places) - 1)];
+                $position = $positions[$sport][mt_rand(0, count($positions[$sport]) - 1)];
+                $athlete = $this->athleteProfileService->publish($families, [
+                    'firstName' => $firstName,
+                    'lastName' => $surnames[mt_rand(0, count($surnames) - 1)],
+                    'dateOfBirth' => Carbon::today(AthleteProfile::TIMEZONE)->subYears($age)->subMonths(mt_rand(1, 10))->toDateString(),
+                    'gender' => $gender,
+                    'location' => ['province' => $province, 'district' => $district, 'sector' => $sector],
+                    'bio' => null,
+                    'sports' => [['sport' => $sport, 'isPrimary' => true, 'position' => $position, 'dominantSide' => $sport === 'SOCCER' ? (mt_rand(0, 3) === 0 ? 'LEFT' : 'RIGHT') : null, 'yearsPlaying' => mt_rand(2, 8), 'style' => null]],
+                    'milestones' => [],
+                    'guardianRelationship' => $age < 18 ? 'parent' : null,
+                ]);
+                if (mt_rand(0, 2) === 0) {
+                    $athlete->forceFill(['verified_at' => now()])->save();
+                }
+
+                $metrics = $this->demoMetrics($sport, $position);
+                $organization = $clubs[mt_rand(0, count($clubs) - 1)];
+                (new AthleteStatLine(['sport' => $sport, 'season' => $season, 'metrics' => $metrics]))->forceFill([
+                    'athlete_profile_id' => $athlete->id,
+                    'rating' => SportStatistics::rating($sport, $metrics),
+                    'qualified' => SportStatistics::isQualified($sport, $metrics),
+                    'recorded_by_id' => $recorder?->id,
+                    'organization_id' => $organization->id,
+                ])->save();
+            }
+        }
+    }
+
+    /**
+     * Plausible season statistics for a demo athlete.
+     *
+     * @return array<string, int>
+     */
+    private function demoMetrics(string $sport, string $position): array
+    {
+        return match ($sport) {
+            'SOCCER' => (function () use ($position): array {
+                $matches = mt_rand(6, 18);
+                $attacker = in_array($position, ['ST', 'LW', 'RW', 'CAM'], true);
+
+                return [
+                    'matches' => $matches,
+                    'goals' => $position === 'GK' ? 0 : mt_rand(0, $attacker ? $matches : intdiv($matches, 3)),
+                    'assists' => $position === 'GK' ? 0 : mt_rand(0, intdiv($matches, 2)),
+                    'clean_sheets' => $position === 'GK' ? mt_rand(1, intdiv($matches, 2)) : 0,
+                ];
+            })(),
+            'BASKETBALL' => (function (): array {
+                $games = mt_rand(5, 14);
+
+                return ['games' => $games, 'points' => $games * mt_rand(4, 18), 'rebounds' => $games * mt_rand(1, 8), 'assists' => $games * mt_rand(0, 5)];
+            })(),
+            default => (function (): array {
+                $matches = mt_rand(5, 12);
+                $attempts = $matches * mt_rand(4, 12);
+
+                return ['matches' => $matches, 'goals' => (int) round($attempts * mt_rand(45, 85) / 100), 'goal_attempts' => $attempts, 'intercepts' => mt_rand(0, $matches * 2)];
+            })(),
+        };
     }
 
     private function user(string $email, string $firstName, string $lastName, ?Role $role, bool $onboarded = true): User
@@ -153,6 +318,7 @@ class DemoDataSeeder extends Seeder
             'onboarding_goal' => match ($role) {
                 Role::Guardian => 'manage_athlete',
                 Role::Scout => 'discover',
+                Role::Athlete => 'my_profile',
                 null => null,
                 default => 'organize',
             },

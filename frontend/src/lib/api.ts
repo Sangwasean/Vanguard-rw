@@ -21,6 +21,7 @@ export function discoverQuery(filters: Filters, page = 1): string {
   if (filters.ageMin !== '') params.set('age_min', String(filters.ageMin));
   if (filters.ageMax !== '') params.set('age_max', String(filters.ageMax));
   if (filters.verifiedOnly) params.set('verified', '1');
+  if (filters.sort === 'rating' && filters.sport) params.set('sort', 'rating');
   if (page > 1) params.set('page', String(page));
   return params.toString();
 }

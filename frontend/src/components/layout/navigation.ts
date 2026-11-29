@@ -11,6 +11,8 @@ import {
   Send,
   ShieldCheck,
   Ticket,
+  Trophy,
+  ClipboardList,
   UserRoundPlus,
   type LucideIcon,
 } from 'lucide-react';
@@ -47,11 +49,13 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
   const talent = canViewTalent(apiUser);
   // Unvetted scouts cannot contact families yet, so they get neither messages nor sent requests.
   const contacts = role === 'ORG_ADMIN' || (role === 'SCOUT' && talent);
-  const messaging = role === 'GUARDIAN' || contacts;
+  const owner = role === 'GUARDIAN' || role === 'ATHLETE';
+  const messaging = owner || contacts;
 
   const main: NavItem[] = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     ...(talent ? [{ href: '/scout', label: 'Discover talent', icon: Search }] : []),
+    ...(talent ? [{ href: '/rankings', label: 'Rankings', icon: Trophy }] : []),
     ...(role === 'SCOUT' && !talent ? [{ href: '/scout/apply', label: 'Scout verification', icon: BadgeCheck }] : []),
     ...(messaging ? [{ href: '/inbox', label: 'Messages', icon: MessageSquare }] : []),
     ...(contacts ? [{ href: '/requests', label: 'Sent requests', icon: Send }] : []),
@@ -61,11 +65,16 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
   const explore: NavItem[] = [
     { href: '/events', label: 'Events & tryouts', icon: CalendarDays },
     { href: '/orgs', label: 'Clubs & academies', icon: Building2 },
-    ...(role === 'GUARDIAN' ? [{ href: '/me/passes', label: 'My passes', icon: Ticket }] : []),
+    ...(owner ? [{ href: '/me/passes', label: 'My passes', icon: Ticket }] : []),
   ];
 
   const manage: NavItem[] = [
-    ...(role === 'GUARDIAN' ? [{ href: '/athletes/new', label: 'Add an athlete', icon: UserRoundPlus }] : []),
+    ...(role === 'GUARDIAN' ? [{ href: '/dashboard?add=athlete', label: 'Add an athlete', icon: UserRoundPlus }] : []),
+    ...(role === 'ATHLETE' ? [{ href: '/dashboard?add=athlete', label: 'My profile', icon: UserRoundPlus }] : []),
+    ...(role === 'REGISTRAR' ? [
+      { href: '/registrar', label: 'Athletes', icon: ClipboardList },
+      { href: '/registrar/new', label: 'Register an athlete', icon: UserRoundPlus },
+    ] : []),
     ...(role === 'EVENT_ORGANIZER' || role === 'ORG_ADMIN' || role === 'SUPER_ADMIN' ? [{ href: '/events/new', label: 'Create event', icon: CalendarPlus }] : []),
   ];
 
@@ -79,9 +88,9 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
 
   return [
     { items: main },
-    { label: 'Explore', items: explore },
-    ...(manage.length ? [{ label: 'Manage', items: manage }] : []),
-    ...(admin.length ? [{ label: 'Admin', items: admin }] : []),
+    { items: explore },
+    ...(manage.length ? [{ items: manage }] : []),
+    ...(admin.length ? [{ items: admin }] : []),
   ];
 }
 

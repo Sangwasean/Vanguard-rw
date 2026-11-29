@@ -6,6 +6,7 @@ import { SportTabs } from '@/components/athlete/SportTabs';
 import { MilestoneTimeline } from '@/components/athlete/MilestoneTimeline';
 import { ActionBar } from '@/components/athlete/ActionBar';
 import { RoleGate } from '@/components/session/RoleGate';
+import { AthleteStatsSection } from '@/components/rankings/AthleteStatsSection';
 
 /** The full portfolio layout for a profile loaded from the API. */
 export function AthletePortfolio({ athlete: a }: { athlete: Athlete }) {
@@ -17,6 +18,7 @@ export function AthletePortfolio({ athlete: a }: { athlete: Athlete }) {
       <div className="container-page grid gap-8 py-6 pb-32 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-8">
           <SportTabs athlete={a} />
+          <AthleteStatsSection slug={a.slug} />
           <section aria-labelledby="milestones-heading">
             <h2 id="milestones-heading" className="mb-4 text-xl font-bold">
               Milestones

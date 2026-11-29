@@ -39,7 +39,7 @@ export function StepMedia({ d, update }: StepProps) {
             <DatePicker id={fid('ms-date')} label="Milestone date" max={today} value={entry.achievedOn} onChange={(achievedOn) => setEntry({ ...entry, achievedOn })} />
           </Field>
           <Field id={fid('ms-source')} label="Organization (optional)" className="sm:col-span-2">
-            <input id={fid('ms-source')} className="field" maxLength={100} value={entry.source} onChange={(event) => setEntry({ ...entry, source: event.target.value })} />
+            <input placeholder="e.g. Gasabo district sports office" id={fid('ms-source')} className="field" maxLength={100} value={entry.source} onChange={(event) => setEntry({ ...entry, source: event.target.value })} />
           </Field>
           <div className="sm:col-span-2">
             <button type="button" onClick={addMilestone} className={buttonClass('outline')}><Plus size={16} aria-hidden="true" />Add milestone</button>

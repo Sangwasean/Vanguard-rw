@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { AlertCircle } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AlertCircle, ClipboardList } from 'lucide-react';
 import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
 import { navigationFor } from '@/components/layout/navigation';
+import { AddAthleteModal } from '@/components/wizard/ProfileWizard';
 import { MyAthletesPanel } from './MyAthletesPanel';
 import { ContactRequestsPanel } from './ContactRequestsPanel';
 import { OrgAdminPanel } from './OrgAdminPanel';
@@ -17,7 +18,9 @@ import { OrganizerPanel } from './OrganizerPanel';
 import { MessagesCard } from './MessagesCard';
 import { QuickActionsCard } from './QuickActionsCard';
 import { RoleHero } from './RoleHero';
-import { CardSkeleton } from './parts';
+import { CardLink, CardSkeleton, Section } from './parts';
+import { RegistrarAthleteList } from '@/components/registrar/RegistrarAthleteList';
+import { AthleteClaimsPanel } from '@/components/registrar/AthleteClaimsPanel';
 import { HeroSkeleton } from './HeroCard';
 
 /** Time-of-day greeting in Kigali, with the Kinyarwanda welcome. */
@@ -34,7 +37,20 @@ function greeting(): string {
  */
 export function DashboardRouter() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, apiUser, accessToken, ready } = useSession();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [publishedInModal, setPublishedInModal] = useState(false);
+  const addingAthlete = searchParams.get('add') === 'athlete';
+
+  /** Closing the "Add an athlete" modal drops ?add=athlete; a newly published profile refreshes the cards below. */
+  const closeAddAthlete = useCallback(() => {
+    router.replace('/dashboard', { scroll: false });
+    if (publishedInModal) {
+      setRefreshKey((key) => key + 1);
+      setPublishedInModal(false);
+    }
+  }, [router, publishedInModal]);
 
   useEffect(() => {
     if (ready && !apiUser) router.replace('/login');
@@ -64,8 +80,11 @@ export function DashboardRouter() {
   const main: React.ReactNode[] = [];
   const side: React.ReactNode[] = [];
 
-  if (role === 'GUARDIAN') {
-    main.push(<MyAthletesPanel key="athletes" token={accessToken} />, <ContactRequestsPanel key="requests" token={accessToken} />);
+  if (role === 'GUARDIAN' || role === 'ATHLETE') {
+    main.push(
+      <MyAthletesPanel key="athletes" token={accessToken} single={role === 'ATHLETE'} />,
+      <ContactRequestsPanel key="requests" token={accessToken} />,
+    );
     side.push(<UpcomingPassesPanel key="passes" token={accessToken} />, <RosterInvitesPanel key="roster" token={accessToken} />, <MessagesCard key="messages" token={accessToken} />);
   }
   if (role === 'SCOUT' && talent) {
@@ -78,6 +97,13 @@ export function DashboardRouter() {
       <OrganizerPanel key="events" token={accessToken} />,
     );
     side.push(<ScoutOverviewPanel key="scout" token={accessToken} apiUser={apiUser} />, <MessagesCard key="messages" token={accessToken} />);
+  }
+  if (role === 'REGISTRAR') {
+    main.push(
+      <Section key="registrar" id="registrar-athletes" icon={ClipboardList} title="Your athletes" description="Athletes you entered and athletes on your club’s confirmed roster." action={<CardLink href="/registrar">All athletes</CardLink>}>
+        <RegistrarAthleteList token={accessToken} limit={6} />
+      </Section>,
+    );
   }
   if (role === 'EVENT_ORGANIZER') {
     main.push(<OrganizerPanel key="events" token={accessToken} />);
@@ -111,12 +137,20 @@ export function DashboardRouter() {
         </div>
       )}
 
+      <div key={refreshKey} className="space-y-6">
       <RoleHero apiUser={apiUser} token={accessToken} />
+
+      {(role === null || role === 'GUARDIAN' || role === 'ATHLETE') && <AthleteClaimsPanel token={accessToken} />}
 
       <div className={main.length ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'grid gap-6'}>
         {main.length > 0 && <div className="min-w-0 space-y-6">{main}</div>}
         <div className="min-w-0 space-y-6">{side}</div>
       </div>
+      </div>
+
+      {addingAthlete && (role === 'GUARDIAN' || role === 'ATHLETE') && (
+        <AddAthleteModal onClose={closeAddAthlete} onPublished={() => setPublishedInModal(true)} />
+      )}
     </div>
   );
 }

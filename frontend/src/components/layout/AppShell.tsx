@@ -151,10 +151,7 @@ function SidebarContents({ groups, pathname, collapsed, showSettings }: { groups
       </div>
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-3">
         {groups.map((group, index) => (
-          <div key={group.label ?? index} className={cn(index > 0 && 'mt-5')}>
-            {group.label && (
-              <p className={cn('eyebrow mb-2 px-3 text-[10px] text-mute/80', collapsed && 'sr-only')}>{group.label}</p>
-            )}
+          <div key={group.label ?? index} className={cn(index > 0 && 'mt-1')}>
             <ul className="space-y-1">
               {group.items.map(({ href, label, icon: Icon }) => {
                 const active = isActive(pathname, href, allHrefs);

@@ -18,9 +18,11 @@ const EventsMap = dynamic(() => import('./EventsMap'), {
 });
 
 export function EventsExplorer({ events }: { events: EventItem[] }) {
-  const searchedFor = useSearchParams().get('q');
+  const params = useSearchParams();
+  const searchedFor = params.get('q');
+  const sportParam = params.get('sport') as SportKey | null;
   const [query, setQuery] = useState(searchedFor ?? '');
-  const [sport, setSport] = useState<SportKey | ''>('');
+  const [sport, setSport] = useState<SportKey | ''>(sportParam && SPORT_KEYS.includes(sportParam) ? sportParam : '');
   const [type, setType] = useState<EventType | ''>('');
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 

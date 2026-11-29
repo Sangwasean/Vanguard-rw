@@ -34,6 +34,6 @@ class EventPolicy
      */
     public function register(User $user, Event $event): bool
     {
-        return $user->hasVerifiedEmail() && $user->hasRole(Role::Guardian);
+        return $user->hasVerifiedEmail() && $user->ownsAthleteProfiles();
     }
 }

@@ -12,11 +12,13 @@ export interface Filters {
   minHeight: number | '';
   minJump: number | '';
   verifiedOnly: boolean;
+  /** 'rating' orders by verified rating in the chosen sport; it needs a sport. */
+  sort: '' | 'rating';
 }
 
 export const emptyFilters: Filters = {
   query: '', sport: '', province: '', district: '', sector: '',
-  ageMin: '', ageMax: '', positions: [], minHeight: '', minJump: '', verifiedOnly: false,
+  ageMin: '', ageMax: '', positions: [], minHeight: '', minJump: '', verifiedOnly: false, sort: '',
 };
 
 export function activeFilterCount(f: Filters): number {

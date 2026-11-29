@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Enums\NotificationCategory;
 use App\Enums\Role;
+use App\Enums\RosterStatus;
 use App\Notifications\Auth\ResetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -91,6 +93,39 @@ class User extends Authenticatable
         }
 
         return $this->hasRole(...Role::talentViewers());
+    }
+
+    /** @return BelongsToMany<Organization, $this> */
+    public function registrarOrganizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'organization_registrars')->withPivot('appointed_by_id')->withTimestamps();
+    }
+
+    public function ownsAthleteProfiles(): bool
+    {
+        return $this->hasRole(...Role::profileOwners());
+    }
+
+    /**
+     * A registrar may manage an athlete their organisation created, or one confirmed on their organisation's roster.
+     */
+    public function isRegistrarFor(AthleteProfile $athlete): bool
+    {
+        if (! $this->hasRole(Role::Registrar)) {
+            return false;
+        }
+
+        $organizationIds = $this->registrarOrganizations()->pluck('organizations.id');
+
+        if ($athlete->managed_by_organization_id && $organizationIds->contains($athlete->managed_by_organization_id)) {
+            return true;
+        }
+
+        return OrganizationRosterEntry::query()
+            ->where('athlete_profile_id', $athlete->id)
+            ->whereIn('organization_id', $organizationIds)
+            ->where('status', RosterStatus::Confirmed)
+            ->exists();
     }
 
     /** @return HasOne<ScoutApplication, $this> */

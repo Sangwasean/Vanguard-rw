@@ -29,7 +29,7 @@ export function SettingsView({ kids }: { kids: ChildOption[] }) {
     );
   }
 
-  const isGuardian = apiRole(apiUser) === 'GUARDIAN';
+  const isGuardian = apiRole(apiUser) === 'GUARDIAN' || apiRole(apiUser) === 'ATHLETE';
   const links = [
     ['account', 'Account'],
     ...(isGuardian ? [['privacy', 'Privacy']] : []),

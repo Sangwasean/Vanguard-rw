@@ -56,6 +56,12 @@ class Organization extends Model
         return $this->belongsToMany(User::class, 'organization_admins')->withTimestamps();
     }
 
+    /** @return BelongsToMany<User, $this> */
+    public function registrars(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'organization_registrars')->withPivot('appointed_by_id')->withTimestamps();
+    }
+
     /** @return HasMany<OrganizationRosterEntry, $this> */
     public function rosterEntries(): HasMany
     {

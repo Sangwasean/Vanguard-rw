@@ -8,6 +8,7 @@ import { getMyEvents, getMyPasses, type ApiEvent, type EventPass } from '@/lib/a
 import { getContactRequests, type ContactRequestItem } from '@/lib/api-messaging';
 import { getMyOrganizations, getOrganizationRoster, type RosterEntry } from '@/lib/api-orgs';
 import { getAdminOverview, type AdminOverview } from '@/lib/api-admin';
+import { getRegistrarAthletes } from '@/lib/api-registrars';
 import type { Org } from '@/lib/orgs';
 import type { AthleteProfile } from '@/lib/types';
 import { apiRole, canViewTalent } from '@/lib/session';
@@ -41,6 +42,8 @@ function untilLabel(iso: string): string {
 export function RoleHero({ apiUser, token }: { apiUser: AuthUser; token: string }) {
   const role = apiRole(apiUser);
   if (role === 'GUARDIAN') return <GuardianHero token={token} />;
+  if (role === 'ATHLETE') return <GuardianHero token={token} self />;
+  if (role === 'REGISTRAR') return <RegistrarHero token={token} />;
   if (role === 'SCOUT') return canViewTalent(apiUser) ? <ScoutHero token={token} /> : <ScoutVettingHero apiUser={apiUser} />;
   if (role === 'ORG_ADMIN') return <ClubHero token={token} />;
   if (role === 'EVENT_ORGANIZER') return <OrganizerHero token={token} />;
@@ -63,15 +66,16 @@ function profileStrength(athlete: AthleteProfile): { pct: number; missing: strin
   const checks: [boolean, string][] = [
     [true, 'Publish the profile'],
     [Boolean(athlete.bio?.trim()), 'Add a short bio'],
-    [athlete.sports.some((sport) => sport.position || sport.yearsPlaying), 'Add sport details'],
-    [athlete.milestones.length > 0, 'Record a milestone'],
+    [athlete.sports.some((sport) => sport.position || sport.yearsPlaying), 'Ask your club’s registrar to add sport details'],
+    [athlete.milestones.length > 0, 'Ask your club’s registrar to record a milestone'],
     [athlete.verified, 'Verify the athlete’s ID'],
   ];
   const done = checks.filter(([ok]) => ok).length;
   return { pct: Math.round((done / checks.length) * 100), missing: checks.filter(([ok]) => !ok).map(([, label]) => label) };
 }
 
-function GuardianHero({ token }: { token: string }) {
+/** `self` phrases the card for an adult athlete managing their own profile. */
+function GuardianHero({ token, self = false }: { token: string; self?: boolean }) {
   const { data, failed } = useLoad(
     () => Promise.all([getMyAthleteProfiles(token), getMyPasses(token)]),
     [token],
@@ -84,9 +88,11 @@ function GuardianHero({ token }: { token: string }) {
     return (
       <HeroCard
         eyebrow="Get started"
-        title="Create your first athlete profile"
-        subtitle="Build a private portfolio in a few minutes. You decide when it is published, and every scout must ask you before making contact."
-        primary={{ href: '/athletes/new', label: 'Create a profile' }}
+        title={self ? 'Create your athlete profile' : 'Create your first athlete profile'}
+        subtitle={self
+          ? 'Add your basics in a few minutes. Your club’s registrar adds positions, statistics and milestones, and every scout must ask you before making contact.'
+          : 'Build a private portfolio in a few minutes. You decide when it is published, and every scout must ask you before making contact.'}
+        primary={{ href: '/dashboard?add=athlete', label: self ? 'Create my profile' : 'Create a profile' }}
         secondary={{ href: '/events', label: 'Browse tryouts' }}
         ring={{ value: 0, caption: 'profile strength', label: 'Profile strength' }}
       />
@@ -102,15 +108,40 @@ function GuardianHero({ token }: { token: string }) {
 
   return (
     <HeroCard
-      eyebrow={focus.pct < 100 ? 'Strengthen a profile' : 'Profile ready'}
+      eyebrow={focus.pct < 100 ? (self ? 'Strengthen your profile' : 'Strengthen a profile') : 'Profile ready'}
       badge={primarySport ? SPORT_CONFIG[primarySport.sport].label : undefined}
       title={fullName(focus.athlete)}
       subtitle={focus.missing.length ? `Next: ${focus.missing[0].toLowerCase()}. Complete profiles get noticed by more scouts.` : 'This portfolio is complete and visible to approved scouts and clubs.'}
-      facts={[`Age ${focus.athlete.age}`, focus.athlete.district, focus.athlete.verified ? 'ID verified' : 'ID not verified', `${athletes.length} ${athletes.length === 1 ? 'athlete' : 'athletes'}`]}
+      facts={[`Age ${focus.athlete.age}`, focus.athlete.district, focus.athlete.verified ? 'ID verified' : 'ID not verified', ...(self ? [] : [`${athletes.length} ${athletes.length === 1 ? 'athlete' : 'athletes'}`])]}
       upNext={nextPass ? { icon: Ticket, label: `Up next · ${nextPass.athleteName}`, title: nextPass.eventTitle, meta: untilLabel(nextPass.startsAt), href: '/me/passes' } : undefined}
       primary={{ href: `/athletes/${focus.athlete.slug}`, label: focus.athlete.verified ? 'View portfolio' : 'Verify ID' }}
       secondary={{ href: '/events', label: 'Find tryouts' }}
       ring={{ value: focus.pct, caption: 'profile strength', label: `Profile strength for ${focus.athlete.firstName}` }}
+    />
+  );
+}
+
+/* ---------- Registrars ---------- */
+
+function RegistrarHero({ token }: { token: string }) {
+  const { data, failed } = useLoad(() => getRegistrarAthletes(token), [token]);
+  if (failed) return <HeroError />;
+  if (!data) return <HeroSkeleton />;
+  const awaiting = data.filter((athlete) => athlete.status === 'AWAITING_FAMILY');
+  const published = data.filter((athlete) => athlete.status === 'PUBLISHED').length;
+  const club = data.find((athlete) => athlete.managedHere)?.organization?.name;
+
+  return (
+    <HeroCard
+      eyebrow="Registrar"
+      badge={club}
+      title={data.length ? 'Keep your athletes’ records up to date' : 'Register your first athlete'}
+      subtitle="Enter checked details, milestones and match statistics. Statistics you record are what rank athletes for scouts."
+      facts={[`${data.length} athletes`, `${awaiting.length} awaiting family`, `${published} published`]}
+      upNext={awaiting[0] ? { icon: Users, label: 'Waiting for the family', title: `${awaiting[0].firstName} ${awaiting[0].lastName}`, href: `/registrar/athletes/${awaiting[0].slug}` } : undefined}
+      primary={{ href: '/registrar/new', label: 'Register an athlete' }}
+      secondary={{ href: '/registrar', label: 'All athletes' }}
+      ring={{ value: data.length ? (published / data.length) * 100 : 0, caption: 'published', label: 'Share of your athletes whose families published the profile' }}
     />
   );
 }

@@ -20,11 +20,28 @@ class RateLimitServiceProvider extends ServiceProvider
         $this->registerPasswordResetLimiter();
         $this->registerPasswordChangeLimiter();
         $this->registerDiscoverLimiter();
+        $this->registerStatsEntryLimiter();
         $this->registerScoutApplicationLimiter();
         $this->registerRosterInviteLimiter();
         $this->registerEventLimiters();
         $this->registerMessagingLimiters();
         $this->registerContactFormLimiter();
+        $this->registerRegistrarEntryLimiter();
+    }
+
+    /**
+     * Registrars enter whole squads, so allow bursts, but cap what one account can write in a day.
+     */
+    private function registerRegistrarEntryLimiter(): void
+    {
+        RateLimiter::for('registrar-entries', function (Request $request) {
+            $key = (string) ($request->user()?->id ?: $request->ip());
+
+            return [
+                Limit::perMinute(30)->by('registrar-entries-minute:'.$key),
+                Limit::perDay(500)->by('registrar-entries-day:'.$key),
+            ];
+        });
     }
 
     /**
@@ -90,6 +107,16 @@ class RateLimitServiceProvider extends ServiceProvider
     /**
      * Athlete search returns minors' portfolios, so cap how fast one account can page through it.
      */
+    /**
+     * Registrars entering a squad's statistics one athlete at a time.
+     */
+    private function registerStatsEntryLimiter(): void
+    {
+        RateLimiter::for('stats-entry', function (Request $request) {
+            return Limit::perMinute(60)->by('stats-entry:'.($request->user()?->id ?: $request->ip()));
+        });
+    }
+
     private function registerDiscoverLimiter(): void
     {
         RateLimiter::for('discover', function (Request $request) {
