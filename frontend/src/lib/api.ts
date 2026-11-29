@@ -46,3 +46,9 @@ export async function publishAthleteProfile(token: string, payload: AthleteDraft
   const { data } = await request<{ data: AthleteProfile }>(`${V1}/athletes`, { ...payload }, token);
   return data;
 }
+
+/** Saves an owner's changes to a published profile. Sport details and milestones are kept as the registrar recorded them. */
+export async function updateAthleteProfile(token: string, slug: string, payload: AthleteDraftPayload): Promise<AthleteProfile> {
+  const { data } = await request<{ data: AthleteProfile }>(`${V1}/athletes/${encodeURIComponent(slug)}`, { ...payload }, token, 'PUT');
+  return data;
+}

@@ -36,12 +36,15 @@ export function StepReview({
   go,
   stepOffset = 0,
   steps = FAMILY_STEP_KEYS,
+  editing = false,
 }: {
   d: Draft;
   go: (index: number) => void;
   stepOffset?: number;
   /** The steps this form shows; sections for steps that are not shown are left out. */
   steps?: readonly StepKey[];
+  /** True when editing a published profile rather than preparing a private draft. */
+  editing?: boolean;
 }) {
   const age = ageFromDob(d.dob);
   const indexOf = (key: StepKey) => steps.indexOf(key) + stepOffset;
@@ -106,8 +109,9 @@ export function StepReview({
         <p className="text-sm text-mute">The family checks and confirms these details before the profile can be published.</p>
       ) : (
         <p className="text-sm text-mute">
-          Only you can open this private draft. Positions, statistics and milestones are added by your club’s registrar, so
-          scouts know they have been checked.
+          {editing
+            ? 'Your changes appear on the published profile as soon as you save. Positions, statistics and milestones stay as your club’s registrar recorded them, and every change is kept in the profile’s history.'
+            : 'Only you can open this private draft. Positions, statistics and milestones are added by your club’s registrar, so scouts know they have been checked.'}
         </p>
       )}
     </div>

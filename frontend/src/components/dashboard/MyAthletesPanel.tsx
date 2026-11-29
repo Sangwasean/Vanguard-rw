@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Plus, UsersRound } from 'lucide-react';
+import { Pencil, Plus, UsersRound } from 'lucide-react';
 import { getMyAthleteProfiles } from '@/lib/api';
 import { SPORT_CONFIG } from '@/lib/sports';
 import type { AthleteProfile } from '@/lib/types';
@@ -10,6 +10,7 @@ import { buttonClass } from '@/lib/ui';
 import { fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { EditAthleteModal } from '@/components/athlete/EditAthleteModal';
 import { Empty, Section } from './parts';
 
 /** The athlete profiles a signed-in parent, guardian or adult athlete has published. */
@@ -17,6 +18,7 @@ import { Empty, Section } from './parts';
 export function MyAthletesPanel({ token, single = false }: { token: string; single?: boolean }) {
   const [athletes, setAthletes] = useState<AthleteProfile[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [editing, setEditing] = useState<AthleteProfile | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -62,10 +64,24 @@ export function MyAthletesPanel({ token, single = false }: { token: string; sing
               </div>
               <div className="mt-3 flex gap-2">
                 <Link href={`/athletes/${a.slug}`} className={buttonClass('outline', 'sm')}>View portfolio</Link>
+                <button type="button" onClick={() => setEditing(a)} className={buttonClass('ghost', 'sm')}>
+                  <Pencil className="size-4" aria-hidden="true" />
+                  Edit
+                </button>
               </div>
             </li>
           ))}
         </ul>
+      )}
+      {editing && (
+        <EditAthleteModal
+          athlete={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            setAthletes((list) => list?.map((item) => (item.id === updated.id ? updated : item)) ?? null);
+            setEditing(null);
+          }}
+        />
       )}
     </Section>
   );

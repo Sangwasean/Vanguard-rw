@@ -10,6 +10,8 @@ import { buttonClass } from '@/lib/ui';
 import { AthletePortfolio } from './AthletePortfolio';
 import { VerifyAthletePanel } from './VerifyAthletePanel';
 import { AthleteHistory } from '@/components/registrar/AthleteHistory';
+import { EditAthleteModal } from './EditAthleteModal';
+import { CheckCircle2, Pencil } from 'lucide-react';
 
 type State =
   | { status: 'loading' }
@@ -23,6 +25,9 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
   const { accessToken, apiUser, ready } = useSession();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [retry, setRetry] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [historyKey, setHistoryKey] = useState(0);
 
   useEffect(() => {
     if (!ready || !accessToken) return;
@@ -58,8 +63,37 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
   if (state.status === 'ready') {
     return (
       <>
-        {state.athlete.isOwner && !state.athlete.published && (
-          <p className="container-page mt-4 rounded-lg bg-pitch-soft p-3 text-sm">Only you can see this profile. It is not published.</p>
+        {state.athlete.isOwner && (
+          <div className="container-page mt-4">
+            <div className="flex flex-col gap-3 rounded-2xl border border-line/70 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm">
+                <span className="font-semibold">You manage this profile.</span>{' '}
+                <span className="text-mute">{state.athlete.published ? 'Approved scouts and clubs can see it.' : 'Only you can see it. It is not published.'}</span>
+              </p>
+              <button type="button" onClick={() => { setSavedNotice(false); setEditing(true); }} className={buttonClass('primary', 'sm', 'shrink-0 rounded-xl')}>
+                <Pencil className="size-4" aria-hidden="true" />
+                Edit profile
+              </button>
+            </div>
+            {savedNotice && (
+              <p role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-pitch-soft p-3 text-sm font-medium text-pitch-dark">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                Your changes are saved.
+              </p>
+            )}
+          </div>
+        )}
+        {editing && state.athlete.isOwner && (
+          <EditAthleteModal
+            athlete={state.athlete}
+            onClose={() => setEditing(false)}
+            onSaved={(updated) => {
+              setState({ status: 'ready', athlete: updated });
+              setEditing(false);
+              setSavedNotice(true);
+              setHistoryKey((key) => key + 1);
+            }}
+          />
         )}
         {state.athlete.isOwner && (
           <VerifyAthletePanel token={accessToken} slug={state.athlete.slug} verified={state.athlete.verified} />
@@ -67,7 +101,7 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
         <AthletePortfolio athlete={state.athlete} />
         {state.athlete.isOwner && (
           <div className="container-page -mt-24 pb-32">
-            <AthleteHistory token={accessToken} slug={state.athlete.slug} />
+            <AthleteHistory key={historyKey} token={accessToken} slug={state.athlete.slug} />
           </div>
         )}
       </>
