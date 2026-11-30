@@ -84,9 +84,6 @@ jobs:
     needs: security-scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Reports known vulnerabilities without blocking merges, because some current Symfony advisories need a
-    # dependency update first. Make this blocking once the audit is clean.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
