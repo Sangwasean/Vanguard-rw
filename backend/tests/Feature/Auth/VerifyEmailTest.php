@@ -44,10 +44,16 @@ it('does not let a token be used twice', function () {
         ->assertJsonPath('code', 'INVALID_VERIFICATION_TOKEN');
 });
 
-it('rejects an already-verified account with no pending token', function () {
-    User::factory()->create();
+it('rejects a token once the account is verified and has no pending token', function () {
+    $this->user->forceFill([
+        'email_verified_at' => now(),
+        'email_verification_token_hash' => null,
+        'email_verification_token_expires_at' => null,
+    ])->save();
 
-    $this->postJson('/api/v1/auth/verify-email', ['token' => $this->token])->assertStatus(422);
+    $this->postJson('/api/v1/auth/verify-email', ['token' => $this->token])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'INVALID_VERIFICATION_TOKEN');
 });
 
 it('rejects a missing token', function () {

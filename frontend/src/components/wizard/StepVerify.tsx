@@ -1,5 +1,5 @@
 import { ageFromDob, fid, type StepProps } from '@/lib/wizard';
-import { Field, ariaErr } from './Field';
+import { ariaErr } from './Field';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 
 /**
