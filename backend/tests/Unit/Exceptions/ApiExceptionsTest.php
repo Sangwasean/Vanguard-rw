@@ -1,8 +1,8 @@
 <?php
 
 use App\Exceptions\EmailNotVerifiedException;
-use App\Exceptions\InvalidCredentialsException;
 use App\Exceptions\EmailVerificationException;
+use App\Exceptions\InvalidCredentialsException;
 use App\Exceptions\PasswordResetException;
 use App\Exceptions\ResourceNotFoundException;
 use App\Exceptions\utils\ApiException;
@@ -16,7 +16,7 @@ dataset('api exceptions', [
 ]);
 
 it('exposes the right status, code and default message', function (string $class, int $status, string $code, string $message) {
-    $exception = new $class();
+    $exception = new $class;
 
     expect($exception)->toBeInstanceOf(ApiException::class)
         ->and($exception->status())->toBe($status)

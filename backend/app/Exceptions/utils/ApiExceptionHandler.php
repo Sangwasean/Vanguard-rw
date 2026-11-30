@@ -9,10 +9,10 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
-use Laravel\Sanctum\PersonalAccessToken;
 
 final class ApiExceptionHandler
 {
@@ -55,8 +55,7 @@ final class ApiExceptionHandler
     private function registerJsonRendering(Exceptions $exceptions): void
     {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request, Throwable $e): bool =>
-            $this->isApiRequest($request)
+            fn (Request $request, Throwable $e): bool => $this->isApiRequest($request)
         );
     }
 
@@ -66,8 +65,7 @@ final class ApiExceptionHandler
     private function registerReporting(Exceptions $exceptions): void
     {
         $exceptions->dontReportWhen(
-            fn (Throwable $e): bool =>
-                $e instanceof ApiException && $e->status() < 500
+            fn (Throwable $e): bool => $e instanceof ApiException && $e->status() < 500
         );
     }
 
@@ -385,10 +383,6 @@ final class ApiExceptionHandler
             );
         });
     }
-
-
-
-
 
     /**
      * Helper functions

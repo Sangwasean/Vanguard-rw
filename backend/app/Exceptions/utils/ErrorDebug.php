@@ -17,7 +17,7 @@ final class ErrorDebug
 
         return [
             'exception' => $root::class,
-            'message'   => $root->getMessage(),
+            'message' => $root->getMessage(),
             'thrown_at' => self::format($root->getFile(), $root->getLine()),
             'app_trace' => $appFrames,
         ];

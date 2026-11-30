@@ -19,7 +19,7 @@ it('keeps only frames from app/ and routes/', function () {
     $frames = [];
 
     try {
-        (new AuthService())->verifyEmailToken(str_repeat('a', 64));
+        (new AuthService)->verifyEmailToken(str_repeat('a', 64));
     } catch (EmailVerificationException $e) {
         $frames = ErrorDebug::describe($e)['app_trace'];
     }

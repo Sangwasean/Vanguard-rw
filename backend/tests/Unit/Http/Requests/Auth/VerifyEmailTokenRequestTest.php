@@ -3,7 +3,7 @@
 use App\Http\Requests\Auth\VerifyEmailTokenRequest;
 
 beforeEach(function () {
-    $this->rules = (new VerifyEmailTokenRequest())->rules();
+    $this->rules = (new VerifyEmailTokenRequest)->rules();
 });
 
 it('requires a token', function () {

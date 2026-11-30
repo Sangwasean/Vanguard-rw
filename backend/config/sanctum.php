@@ -50,7 +50,7 @@ return [
     |
     */
 
-    'expiration' => (int) env('ACCESS_TOKEN_EXPIRES_IN', 60*24*14),
+    'expiration' => (int) env('ACCESS_TOKEN_EXPIRES_IN', 60 * 24 * 14),
 
     /*
     |--------------------------------------------------------------------------

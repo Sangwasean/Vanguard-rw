@@ -14,7 +14,6 @@ class ResourceNotFoundException extends ApiException
         parent::__construct($message, 0, $previous);
     }
 
-
     public function status(): int
     {
         return 404;
@@ -22,6 +21,6 @@ class ResourceNotFoundException extends ApiException
 
     public function errorCode(): string
     {
-        return "RESOURCE_NOT_FOUND";
+        return 'RESOURCE_NOT_FOUND';
     }
 }

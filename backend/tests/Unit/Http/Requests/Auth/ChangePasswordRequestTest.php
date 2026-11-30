@@ -3,7 +3,7 @@
 use App\Http\Requests\Auth\ChangePasswordRequest;
 
 beforeEach(function () {
-    $this->rules = (new ChangePasswordRequest())->rules();
+    $this->rules = (new ChangePasswordRequest)->rules();
 });
 
 it('requires current and new password', function () {

@@ -12,7 +12,7 @@ class ResetPasswordRequest extends FormRequest
         return [
             'email' => ['required', 'email'],
             'token' => ['required', 'string'],
-            'password' => ['required', Password::defaults()]
+            'password' => ['required', Password::defaults()],
         ];
     }
 
