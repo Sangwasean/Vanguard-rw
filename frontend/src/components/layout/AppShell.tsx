@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LifeBuoy, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
@@ -14,6 +14,16 @@ import { UserMenu } from './UserMenu';
 
 const COLLAPSED_KEY = 'vanguard:sidebar-collapsed';
 
+const subscribeToNothing = () => () => {};
+function readStoredCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false; // storage unavailable: keep the sidebar open
+  }
+}
+const expandedOnServer = () => false;
+
 /**
  * The signed-in application frame: a collapsible sidebar on desktop, a slide-in drawer on phones,
  * and a top bar with search, help, notifications and the account menu.
@@ -21,19 +31,18 @@ const COLLAPSED_KEY = 'vanguard:sidebar-collapsed';
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { apiUser, ready } = useSession();
-  const [collapsed, setCollapsed] = useState(false);
+  const storedCollapsed = useSyncExternalStore(subscribeToNothing, readStoredCollapsed, expandedOnServer);
+  const [toggledCollapsed, setToggledCollapsed] = useState<boolean | null>(null);
+  const collapsed = toggledCollapsed ?? storedCollapsed;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const groups = navigationFor(apiUser);
 
-  useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(COLLAPSED_KEY) === '1');
-    } catch { /* storage unavailable: keep the sidebar open */ }
-  }, []);
-
-  useEffect(() => {
+  // Navigating closes the phone drawer.
+  const [drawerPath, setDrawerPath] = useState(pathname);
+  if (drawerPath !== pathname) {
+    setDrawerPath(pathname);
     setDrawerOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -49,12 +58,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [drawerOpen]);
 
   function toggleCollapsed() {
-    setCollapsed((current) => {
-      try {
-        localStorage.setItem(COLLAPSED_KEY, current ? '0' : '1');
-      } catch { /* storage unavailable */ }
-      return !current;
-    });
+    const next = !collapsed;
+    try {
+      localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
+    } catch { /* storage unavailable */ }
+    setToggledCollapsed(next);
   }
 
   return (

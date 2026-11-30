@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { PasswordField } from '@/components/ui/PasswordField';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,15 +8,16 @@ import { AuthApiError, meetsPasswordPolicy, normalizeRwandanMobilePhone, VERIFIC
 import { buttonClass } from '@/lib/ui';
 import { SelectField } from '@/components/ui/SelectField';
 
+const subscribeToNothing = () => () => {};
+const readInvitedEmail = () => new URLSearchParams(window.location.search).get('email') ?? '';
+const noInvitedEmailOnServer = () => '';
+
 export default function RegisterPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
-
   /** A club registrar's invitation links here with ?email=, so the family signs up with the address the club used. */
-  useEffect(() => {
-    const invited = new URLSearchParams(window.location.search).get('email');
-    if (invited) setEmail((current) => current || invited);
-  }, []);
+  const invitedEmail = useSyncExternalStore(subscribeToNothing, readInvitedEmail, noInvitedEmailOnServer);
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? invitedEmail;
   const [gender, setGender] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

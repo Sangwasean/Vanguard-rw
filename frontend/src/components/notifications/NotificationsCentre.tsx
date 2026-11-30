@@ -21,6 +21,8 @@ const ICONS: Record<NotifKind, LucideIcon> = {
   ATHLETE_CLAIM: ShieldCheck,
   COACH_APPOINTED: ClipboardPen,
   COACH_NOTE: NotebookPen,
+  COACH_REQUEST: UserPlus,
+  COACH_REQUEST_DECLINED: UserX,
 };
 
 function Item({ n, now }: { n: Notification; now: number }) {

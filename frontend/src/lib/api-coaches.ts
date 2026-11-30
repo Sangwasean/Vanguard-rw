@@ -130,3 +130,44 @@ export async function saveScoutProfile(
   const { data } = await request<{ data: ScoutProfile }>(`${V1}/me/scout-profile`, { ...profile }, token, 'PUT');
   return data;
 }
+
+/* ---------- Coach join requests ---------- */
+
+/** A coach's request to join a club. Admins see `coach`; the coach sees `organization`. */
+export interface CoachJoinRequest {
+  id: string;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  message: string | null;
+  createdAt: string | null;
+  respondedAt: string | null;
+  coach?: { id: string; name: string; email: string };
+  organization?: { slug: string; name: string; type: OrgType; district: string };
+}
+
+export async function getMyCoachRequests(token: string): Promise<CoachJoinRequest[]> {
+  const { data } = await request<{ data: CoachJoinRequest[] }>(`${V1}/me/coach-requests`, undefined, token);
+  return data;
+}
+
+export async function askToCoach(token: string, slug: string, message: string): Promise<CoachJoinRequest> {
+  const { data } = await request<{ data: CoachJoinRequest }>(`${orgPath(slug)}/coach-requests`, { message: message || null }, token);
+  return data;
+}
+
+export async function withdrawCoachRequest(token: string, requestId: string): Promise<void> {
+  await request(`${V1}/coach-requests/${encodeURIComponent(requestId)}`, undefined, token, 'DELETE');
+}
+
+export async function getClubCoachRequests(token: string, slug: string): Promise<CoachJoinRequest[]> {
+  const { data } = await request<{ data: CoachJoinRequest[] }>(`${orgPath(slug)}/coach-requests`, undefined, token);
+  return data;
+}
+
+export async function acceptCoachRequest(token: string, slug: string, requestId: string): Promise<Coach> {
+  const { data } = await request<{ data: Coach }>(`${orgPath(slug)}/coach-requests/${encodeURIComponent(requestId)}/accept`, {}, token);
+  return data;
+}
+
+export async function declineCoachRequest(token: string, slug: string, requestId: string): Promise<void> {
+  await request(`${orgPath(slug)}/coach-requests/${encodeURIComponent(requestId)}/decline`, {}, token);
+}

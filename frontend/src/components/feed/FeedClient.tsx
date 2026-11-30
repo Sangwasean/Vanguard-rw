@@ -22,15 +22,14 @@ export function FeedClient() {
   const { accessToken, ready } = useSession();
   const [feed, setFeed] = useState<FeedState | null>(null);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  // Starts true: the first page is requested as soon as the session has a token.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (!accessToken) return;
     let active = true;
-    setLoading(true);
-    setError('');
     getFeed(accessToken, page)
       .then((response) => {
         if (!active) return;
@@ -75,7 +74,7 @@ export function FeedClient() {
       {error && (
         <div role="alert" className="panel p-6 text-center">
           <p className="font-semibold text-danger">{error}</p>
-          <button type="button" onClick={() => setRetry((n) => n + 1)} className={buttonClass('primary', 'md', 'mt-4')}>
+          <button type="button" onClick={() => { setLoading(true); setError(''); setRetry((n) => n + 1); }} className={buttonClass('primary', 'md', 'mt-4')}>
             Try again
           </button>
         </div>
@@ -95,7 +94,7 @@ export function FeedClient() {
 
       {feed && feed.page < feed.lastPage && (
         <div className="text-center">
-          <button type="button" disabled={loading} onClick={() => setPage(feed.page + 1)} className={buttonClass('outline', 'md')}>
+          <button type="button" disabled={loading} onClick={() => { setLoading(true); setError(''); setPage(feed.page + 1); }} className={buttonClass('outline', 'md')}>
             {loading ? 'Loading…' : 'Show more'}
           </button>
         </div>

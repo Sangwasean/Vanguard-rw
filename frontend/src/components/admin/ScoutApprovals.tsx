@@ -34,8 +34,6 @@ export function ScoutApprovals() {
   useEffect(() => {
     if (!accessToken || !isAdmin) return;
     let active = true;
-    setApplications(null);
-    setFailed('');
     listScoutApplications(accessToken, tab)
       .then((page) => {
         if (!active) return;
@@ -76,7 +74,12 @@ export function ScoutApprovals() {
             type="button"
             role="tab"
             aria-selected={tab === value}
-            onClick={() => setTab(value)}
+            onClick={() => {
+              if (value === tab) return;
+              setApplications(null);
+              setFailed('');
+              setTab(value);
+            }}
             className={cn('min-h-11 rounded-lg px-4 text-sm font-semibold', tab === value ? 'bg-ink text-white' : 'ring-1 ring-line hover:bg-pitch-soft')}
           >
             {label}
@@ -87,7 +90,11 @@ export function ScoutApprovals() {
       {failed ? (
         <div role="alert" className="panel p-6">
           <p className="font-semibold text-danger">{failed}</p>
-          <button type="button" className={buttonClass('primary', 'md', 'mt-4')} onClick={() => setReload((n) => n + 1)}>Try again</button>
+          <button type="button" className={buttonClass('primary', 'md', 'mt-4')} onClick={() => {
+            setApplications(null);
+            setFailed('');
+            setReload((n) => n + 1);
+          }}>Try again</button>
         </div>
       ) : applications === null ? (
         <p role="status" className="text-mute">Loading applications…</p>

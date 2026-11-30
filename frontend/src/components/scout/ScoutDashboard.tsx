@@ -72,17 +72,29 @@ export function ScoutDashboard() {
 
   /** A new search from the top bar (?q=) replaces the name filter, even when this page is already open. */
   const searchedFor = params.get('q');
-  useEffect(() => {
-    if (searchedFor === null) return;
-    setFilters((current) => (current.query === searchedFor ? current : { ...current, query: searchedFor }));
-    setPage(1);
-  }, [searchedFor]);
+  const [lastSearchedFor, setLastSearchedFor] = useState(searchedFor);
+  if (lastSearchedFor !== searchedFor) {
+    setLastSearchedFor(searchedFor);
+    if (searchedFor !== null) {
+      setFilters((current) => (current.query === searchedFor ? current : { ...current, query: searchedFor }));
+      setPage(1);
+    }
+  }
+
+  /** Each new search shows the searching state and clears the previous error while it runs. */
+  const [lastSearch, setLastSearch] = useState<{ mode: typeof mode; accessToken: string | null; filters: Filters; page: number; retry: number } | null>(null);
+  if (!lastSearch || lastSearch.mode !== mode || lastSearch.accessToken !== accessToken || lastSearch.filters !== filters
+    || lastSearch.page !== page || lastSearch.retry !== retry) {
+    setLastSearch({ mode, accessToken, filters, page, retry });
+    if (mode === 'live' && accessToken) {
+      setSearching(true);
+      setSearchError('');
+    }
+  }
 
   useEffect(() => {
     if (mode !== 'live' || !accessToken) return;
     let active = true;
-    setSearching(true);
-    setSearchError('');
     const timer = window.setTimeout(() => {
       discoverAthletes(accessToken, filters, page)
         .then((response) => {

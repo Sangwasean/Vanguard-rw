@@ -13,7 +13,6 @@ export function LiveEventsExplorer() {
 
   useEffect(() => {
     let active = true;
-    setFailed(false);
     getLiveEvents()
       .then((list) => {
         if (active) setEvents(list);
@@ -32,7 +31,7 @@ export function LiveEventsExplorer() {
         <div role="alert" className="panel mx-auto max-w-xl p-6 text-center">
           <p className="font-semibold">Could not load events.</p>
           <p className="mt-1 text-sm text-mute">Check your connection and try again.</p>
-          <button type="button" onClick={() => setRetry((n) => n + 1)} className={buttonClass('primary', 'md', 'mt-4')}>Try again</button>
+          <button type="button" onClick={() => { setFailed(false); setRetry((n) => n + 1); }} className={buttonClass('primary', 'md', 'mt-4')}>Try again</button>
         </div>
       </div>
     );

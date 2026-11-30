@@ -45,10 +45,10 @@ export function CoachSquadList({ token, limit }: { token: string; limit?: number
         <Building2 className="mx-auto size-8 text-pitch" aria-hidden="true" />
         <p className="mt-3 font-semibold">You are not on a club’s staff yet</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-mute">
-          Ask your club or academy admin to add you as a coach on Vanguard, using the email you signed up with. You will get a
-          notification as soon as they do.
+          Open your club or academy’s page and choose “Ask to coach here”, or ask its admin to add you using the email you
+          signed up with. You will get a notification as soon as they do.
         </p>
-        <Link href="/orgs" className={buttonClass('outline', 'md', 'mt-4')}>Browse clubs and academies</Link>
+        <Link href="/orgs" className={buttonClass('outline', 'md', 'mt-4')}>Find your club</Link>
       </div>
     );
   }

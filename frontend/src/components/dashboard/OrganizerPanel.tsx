@@ -18,7 +18,6 @@ export function OrganizerPanel({ token }: { token: string }) {
 
   useEffect(() => {
     let active = true;
-    setFailed(false);
     getMyEvents(token)
       .then((mine) => { if (active) setEvents(mine); })
       .catch(() => { if (active) setFailed(true); });
@@ -40,7 +39,7 @@ export function OrganizerPanel({ token }: { token: string }) {
       <Section icon={CalendarDays} id="my-events-h" title="Your events" action={createLink}>
         <div role="alert" className="text-sm">
           <p>Could not load your events.</p>
-          <button type="button" onClick={() => setRetry((n) => n + 1)} className={buttonClass('primary', 'sm', 'mt-3')}>Try again</button>
+          <button type="button" onClick={() => { setFailed(false); setRetry((n) => n + 1); }} className={buttonClass('primary', 'sm', 'mt-3')}>Try again</button>
         </div>
       </Section>
     );

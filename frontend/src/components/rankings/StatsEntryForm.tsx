@@ -53,11 +53,14 @@ export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; 
   const definition = sport && reference ? reference.sports[sport] : null;
   const existing = useMemo(() => lines?.find((line) => line.sport === sport && line.season === season) ?? null, [lines, sport, season]);
 
-  useEffect(() => {
+  // Picking another sport or season (or the saved line changing) reloads the form with that line's values.
+  const [shownLine, setShownLine] = useState({ existing, sport, season });
+  if (shownLine.existing !== existing || shownLine.sport !== sport || shownLine.season !== season) {
+    setShownLine({ existing, sport, season });
     setErrors({});
     setSaved(null);
     setValues(existing ? Object.fromEntries(Object.entries(existing.metrics).map(([key, value]) => [key, String(value)])) : {});
-  }, [existing, sport, season]);
+  }
 
   if (loadError) return <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-danger">{loadError}</p>;
   if (!reference || !lines) return <p className="text-sm text-mute" role="status">Loading statistics…</p>;

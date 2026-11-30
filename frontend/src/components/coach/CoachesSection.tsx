@@ -1,18 +1,23 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { UserPlus, X } from 'lucide-react';
-import { addCoach, getOrganizationCoaches, removeCoach, type Coach } from '@/lib/api-coaches';
+import { Check, UserPlus, X } from 'lucide-react';
+import {
+  acceptCoachRequest, addCoach, declineCoachRequest, getClubCoachRequests, getOrganizationCoaches, removeCoach,
+  type Coach, type CoachJoinRequest,
+} from '@/lib/api-coaches';
 import { AuthApiError } from '@/lib/auth';
 import { buttonClass } from '@/lib/ui';
 import { formatDate } from '@/lib/utils';
 
 /**
- * Club admins add coaches to the club's staff. The person signs up with “Coach a team” first; coaches can then follow
- * the club's athletes and keep notes their families can read.
+ * Club admins add coaches to the club's staff, or answer coaches who asked to join. The person signs up with “Coach a
+ * team” first; coaches can then follow the club's athletes and keep notes their families can read.
  */
 export function CoachesSection({ token, orgSlug, orgName }: { token: string; orgSlug: string; orgName: string }) {
   const [coaches, setCoaches] = useState<Coach[] | null>(null);
+  const [requests, setRequests] = useState<CoachJoinRequest[]>([]);
+  const [answering, setAnswering] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,8 +28,33 @@ export function CoachesSection({ token, orgSlug, orgName }: { token: string; org
     getOrganizationCoaches(token, orgSlug)
       .then((list) => { if (active) setCoaches(list); })
       .catch(() => { if (active) setCoaches([]); });
+    getClubCoachRequests(token, orgSlug)
+      .then((list) => { if (active) setRequests(list); })
+      .catch(() => { /* no requests shown */ });
     return () => { active = false; };
   }, [token, orgSlug]);
+
+  async function answer(request: CoachJoinRequest, accept: boolean) {
+    if (answering) return;
+    setAnswering(request.id);
+    setMessage(null);
+    const name = request.coach?.name ?? 'This coach';
+    try {
+      if (accept) {
+        const coach = await acceptCoachRequest(token, orgSlug, request.id);
+        setCoaches((list) => [...(list ?? []), coach]);
+        setMessage({ tone: 'ok', text: `${coach.name} is now a coach at ${orgName}.` });
+      } else {
+        await declineCoachRequest(token, orgSlug, request.id);
+        setMessage({ tone: 'ok', text: `You declined ${name}’s request. They have been told.` });
+      }
+      setRequests((list) => list.filter((item) => item.id !== request.id));
+    } catch (cause) {
+      setMessage({ tone: 'error', text: cause instanceof AuthApiError ? cause.message : 'Could not answer this request.' });
+    } finally {
+      setAnswering(null);
+    }
+  }
 
   async function appoint(event: FormEvent) {
     event.preventDefault();
@@ -60,6 +90,34 @@ export function CoachesSection({ token, orgSlug, orgName }: { token: string; org
       <p className="mt-0.5 text-sm text-mute">
         Coaches follow {orgName}’s athletes and keep notes their families can read. Ask them to sign up with “Coach a team” first.
       </p>
+      {requests.length > 0 && (
+        <div className="mt-3 rounded-2xl border border-sun/40 bg-sun-soft/40 p-3">
+          <p className="text-sm font-semibold">
+            {requests.length === 1 ? '1 coach is asking to join' : `${requests.length} coaches are asking to join`}
+          </p>
+          <ul className="mt-2 divide-y divide-line/70">
+            {requests.map((request) => (
+              <li key={request.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{request.coach?.name}</span>
+                  <span className="block truncate text-xs text-mute">
+                    {request.coach?.email}{request.createdAt ? ` · asked ${formatDate(request.createdAt)}` : ''}
+                  </span>
+                  {request.message && <span className="mt-1 block text-sm">“{request.message}”</span>}
+                </span>
+                <span className="flex gap-2">
+                  <button type="button" disabled={answering !== null} onClick={() => void answer(request, true)} className={buttonClass('primary', 'sm')}>
+                    <Check className="size-4" aria-hidden="true" />Accept
+                  </button>
+                  <button type="button" disabled={answering !== null} onClick={() => void answer(request, false)} className={buttonClass('ghost', 'sm')}>
+                    <X className="size-4" aria-hidden="true" />Decline
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <form onSubmit={(event) => void appoint(event)} className="mt-3 flex flex-wrap gap-2">
         <label htmlFor={`coach-email-${orgSlug}`} className="sr-only">Coach email</label>
         <input

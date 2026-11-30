@@ -29,11 +29,17 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
   const [editing, setEditing] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  // Show the loading state again whenever a different portfolio (or viewer) is requested.
+  const requestKey = `${slug}|${accessToken ?? ''}`;
+  const [loadedKey, setLoadedKey] = useState(requestKey);
+  if (loadedKey !== requestKey) {
+    setLoadedKey(requestKey);
+    setState({ status: 'loading' });
+  }
 
   useEffect(() => {
     if (!ready || !accessToken) return;
     let active = true;
-    setState({ status: 'loading' });
     getAthleteProfile(accessToken, slug)
       .then((athlete) => {
         if (active) setState({ status: 'ready', athlete });
@@ -140,7 +146,7 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
 
   return (
     <Notice title="Could not load this portfolio" body={state.status === 'failed' && state.message ? state.message : 'Check your connection and try again.'}>
-      <button type="button" onClick={() => setRetry((n) => n + 1)} className={buttonClass('primary', 'md')}>Try again</button>
+      <button type="button" onClick={() => { setState({ status: 'loading' }); setRetry((n) => n + 1); }} className={buttonClass('primary', 'md')}>Try again</button>
     </Notice>
   );
 }
