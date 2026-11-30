@@ -20,6 +20,7 @@ class RateLimitServiceProvider extends ServiceProvider
         $this->registerPasswordResetLimiter();
         $this->registerPasswordChangeLimiter();
         $this->registerDiscoverLimiter();
+        $this->registerPeopleSearchLimiter();
         $this->registerStatsEntryLimiter();
         $this->registerScoutApplicationLimiter();
         $this->registerRosterInviteLimiter();
@@ -126,6 +127,16 @@ class RateLimitServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('discover-minute:'.$userKey),
                 Limit::perDay(600)->by('discover-day:'.$userKey),
             ];
+        });
+    }
+
+    /**
+     * The top-bar search asks as the user types, so it allows more requests than talent search.
+     */
+    private function registerPeopleSearchLimiter(): void
+    {
+        RateLimiter::for('people-search', function (Request $request) {
+            return Limit::perMinute(60)->by('people-search:'.($request->user()?->id ?: $request->ip()));
         });
     }
 

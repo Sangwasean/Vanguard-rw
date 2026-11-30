@@ -3,7 +3,7 @@
 use App\Http\Requests\Auth\LoginRequest;
 
 beforeEach(function () {
-    $this->rules = (new LoginRequest())->rules();
+    $this->rules = (new LoginRequest)->rules();
 });
 
 it('requires email and password', function () {

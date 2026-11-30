@@ -20,5 +20,4 @@ class EmailNotVerifiedException extends ApiException
     {
         return 'EMAIL_NOT_VERIFIED';
     }
-
 }

@@ -21,17 +21,21 @@ export function AdminOrganizations() {
   const [created, setCreated] = useState('');
   const [busySlug, setBusySlug] = useState<string | null>(null);
 
-  const load = useCallback(() => {
+  const fetchOrganizations = useCallback(() => {
     if (!accessToken) return;
-    setFailed('');
     getAdminOrganizations(accessToken)
       .then(setOrganizations)
       .catch((cause) => setFailed(cause instanceof Error ? cause.message : 'Could not load organisations.'));
   }, [accessToken]);
 
+  function load() {
+    setFailed('');
+    fetchOrganizations();
+  }
+
   useEffect(() => {
-    if (isAdmin) load();
-  }, [isAdmin, load]);
+    if (isAdmin) fetchOrganizations();
+  }, [isAdmin, fetchOrganizations]);
 
   if (!ready) return <p role="status" className="text-mute">Loading your account…</p>;
 

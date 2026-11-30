@@ -3,7 +3,7 @@
 use App\Http\Requests\Auth\ResetPasswordRequest;
 
 beforeEach(function () {
-    $this->rules = (new ResetPasswordRequest())->rules();
+    $this->rules = (new ResetPasswordRequest)->rules();
     $this->valid = ['email' => 'a@b.com', 'token' => 'abc123', 'password' => 'Str0ng!Pass'];
 });
 

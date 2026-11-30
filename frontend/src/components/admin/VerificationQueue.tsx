@@ -46,7 +46,6 @@ function LiveQueue({ token }: { token: string }) {
 
   useEffect(() => {
     let active = true;
-    setLoadError('');
     getVerificationQueue(token)
       .then((queue) => { if (active) setItems(queue); })
       .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Could not load the queue.'); });
@@ -61,7 +60,7 @@ function LiveQueue({ token }: { token: string }) {
     return (
       <div role="alert" className="panel p-6">
         <p className="font-semibold text-danger">{loadError}</p>
-        <button type="button" onClick={() => setRetry((n) => n + 1)} className={buttonClass('primary', 'md', 'mt-4')}>Try again</button>
+        <button type="button" onClick={() => { setLoadError(''); setRetry((n) => n + 1); }} className={buttonClass('primary', 'md', 'mt-4')}>Try again</button>
       </div>
     );
   }

@@ -128,11 +128,18 @@ export function RankingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
+  // Each new rankings request shows the loading state and clears the previous error while it runs.
+  const requestKey = accessToken && allowed && season ? JSON.stringify([accessToken, state, season, retry]) : null;
+  const [lastRequestKey, setLastRequestKey] = useState<string | null>(null);
+  if (requestKey !== null && requestKey !== lastRequestKey) {
+    setLastRequestKey(requestKey);
+    setLoading(true);
+    setError('');
+  }
+
   useEffect(() => {
     if (!accessToken || !allowed || !season) return;
     let active = true;
-    setLoading(true);
-    setError('');
     getRankings(accessToken, { ...state, season })
       .then((result) => { if (active) setTable(result); })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load rankings.'); })
@@ -150,7 +157,6 @@ export function RankingsPage() {
     state.q.trim() ? { key: 'q', label: `Name: “${state.q.trim()}”`, clear: () => { setSearchInput(''); update({ q: '' }); } } : null,
     state.club ? { key: 'club', label: `Club: ${table?.clubs.find((c) => c.slug === state.club)?.name ?? state.club}`, clear: () => update({ club: '' }) } : null,
     state.verified ? { key: 'verified', label: 'ID-verified only', clear: () => update({ verified: false }) } : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   ].filter((chip): chip is { key: string; label: string; clear: () => void } => chip !== null), [state, table?.clubs]);
 
   if (!ready) return <div className="container-page py-10 text-mute" role="status">Loading…</div>;

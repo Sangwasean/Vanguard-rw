@@ -3,7 +3,6 @@
 namespace App\Exceptions;
 
 use App\Exceptions\utils\ApiException;
-use Exception;
 
 class PasswordResetException extends ApiException
 {

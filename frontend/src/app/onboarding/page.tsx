@@ -88,7 +88,9 @@ export default function OnboardingPage() {
   const summary = useRef<HTMLDivElement>(null);
 
   const [step, setStep] = useState(0);
-  const [goal, setGoal] = useState<OnboardingGoal | ''>('');
+  const [chosenGoal, setGoal] = useState<OnboardingGoal | ''>('');
+  /** Until the user picks a goal, fall back to the one saved on their account. */
+  const goal: OnboardingGoal | '' = chosenGoal || apiUser?.onboarding_goal || '';
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [hasExistingDraft, setHasExistingDraft] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -125,12 +127,6 @@ export default function OnboardingPage() {
       active = false;
     };
   }, [accessToken, apiUser?.is_onboarded]);
-
-  useEffect(() => {
-    if (apiUser?.onboarding_goal && !goal) {
-      setGoal(apiUser.onboarding_goal);
-    }
-  }, [apiUser?.onboarding_goal, goal]);
 
   useEffect(() => {
     heading.current?.focus();

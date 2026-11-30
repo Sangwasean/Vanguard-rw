@@ -91,11 +91,18 @@ export function ChatShell({ initial: convs, live }: { initial: ShellConversation
   const active = convs.find((c) => c.id === (activeId ?? convs[0]?.id));
   const activeKey = active?.id;
 
-  useEffect(() => {
-    if (activeKey) live.onOpen(activeKey);
+  // Switching conversations closes the trial form and clears any error from the previous one.
+  const [shownKey, setShownKey] = useState(activeKey);
+  if (shownKey !== activeKey) {
+    setShownKey(activeKey);
     setTrialOpen(false);
     setError('');
+  }
+
+  useEffect(() => {
+    if (activeKey) live.onOpen(activeKey);
     // Only re-run when the open conversation changes, not when the handlers object is recreated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey]);
 
   async function run(action: () => Promise<void>) {

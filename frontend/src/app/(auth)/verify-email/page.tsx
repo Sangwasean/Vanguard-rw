@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { BadgeCheck, CircleAlert, LoaderCircle, Mail, RefreshCw } from 'lucide-react';
 import { AuthApiError, PENDING_EMAIL_KEY, resendVerificationLink, VERIFICATION_COMPLETED_KEY, VERIFICATION_LINK_REQUESTED_AT_KEY, verifyEmail } from '@/lib/auth';
@@ -9,40 +9,54 @@ import { buttonClass } from '@/lib/ui';
 const RESEND_COOLDOWN_SECONDS = 60;
 type VerificationState = 'checking' | 'pending' | 'verifying' | 'verified' | 'error';
 
+interface InitialVerification {
+  email: string;
+  secondsLeft: number;
+  token: string | null;
+  completed: boolean;
+}
+
+/** What this browser tab already knows: the address just registered, the resend cooldown and any token in the link. */
+function readInitialVerification(): InitialVerification {
+  const initial: InitialVerification = { email: '', secondsLeft: 0, token: null, completed: false };
+  if (typeof window === 'undefined') return initial;
+  try {
+    initial.email = sessionStorage.getItem(PENDING_EMAIL_KEY) ?? '';
+    const requestedAt = Number(sessionStorage.getItem(VERIFICATION_LINK_REQUESTED_AT_KEY) ?? 0);
+    if (requestedAt) {
+      initial.secondsLeft = Math.max(0, RESEND_COOLDOWN_SECONDS - Math.floor((Date.now() - requestedAt) / 1000));
+    }
+    initial.completed = sessionStorage.getItem(VERIFICATION_COMPLETED_KEY) === 'true';
+  } catch { /* email can be entered again when browser storage is unavailable */ }
+  initial.token = new URLSearchParams(window.location.hash.slice(1)).get('token');
+  return initial;
+}
+
+const subscribeToNothing = () => () => {};
+
 export default function VerifyEmailPage() {
   const router = useRouter();
   const tokenStarted = useRef(false);
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<VerificationState>('checking');
-  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [initial] = useState(readInitialVerification);
+  // The server cannot see browser storage or the link's #token, so the first render always shows "checking".
+  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  const [email, setEmail] = useState(initial.email);
+  const [verificationStatus, setStatus] = useState<VerificationState>(
+    initial.token ? 'verifying' : initial.completed ? 'verified' : 'pending',
+  );
+  const status: VerificationState = hydrated ? verificationStatus : 'checking';
+  const [secondsLeft, setSecondsLeft] = useState(initial.secondsLeft);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [resending, setResending] = useState(false);
 
   useEffect(() => {
-    let savedEmail = '';
-    let requestedAt = 0;
-    let verificationWasCompleted = false;
-    try {
-      savedEmail = sessionStorage.getItem(PENDING_EMAIL_KEY) ?? '';
-      requestedAt = Number(sessionStorage.getItem(VERIFICATION_LINK_REQUESTED_AT_KEY) ?? 0);
-      verificationWasCompleted = sessionStorage.getItem(VERIFICATION_COMPLETED_KEY) === 'true';
-    } catch { /* email can be entered again when browser storage is unavailable */ }
-    setEmail(savedEmail);
-    if (requestedAt) {
-      setSecondsLeft(Math.max(0, RESEND_COOLDOWN_SECONDS - Math.floor((Date.now() - requestedAt) / 1000)));
-    }
-
-    const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
 
-    if (!token) {
-      setStatus(verificationWasCompleted ? 'verified' : 'pending');
-      return;
-    }
+    const { token } = initial;
+    if (!token) return;
     if (tokenStarted.current) return;
     tokenStarted.current = true;
-    setStatus('verifying');
     void verifyEmail(token)
       .then(() => {
         setError('');
@@ -59,7 +73,7 @@ export default function VerifyEmailPage() {
           : 'We could not verify this link. Request a new one and try again.');
         setStatus('error');
       });
-  }, []);
+  }, [initial]);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;

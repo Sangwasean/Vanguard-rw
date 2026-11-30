@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { ACCESS_TOKEN_KEY, getCurrentUser, logout as revokeToken, type AuthUser } from '@/lib/auth';
 
@@ -64,11 +64,25 @@ function userFromApi(apiUser: AuthUser): SessionUser {
   return { id: String(apiUser.id), name: name || apiUser.email, role: apiRole(apiUser) };
 }
 
+const subscribeToNothing = () => () => {};
+
+function readStoredToken(): string | null {
+  try {
+    return localStorage.getItem(ACCESS_TOKEN_KEY);
+  } catch {
+    return null; // storage unavailable
+  }
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [accessToken, setAccessTokenState] = useState<string | null>(null);
   const [apiUser, setApiUser] = useState<AuthUser | null>(null);
-  const [ready, setReady] = useState(false);
+  // False on the server and while hydrating, so the first client render matches the server HTML.
+  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  // True while a token saved on this device is being checked against the API.
+  const [restoring, setRestoring] = useState(() => typeof window !== 'undefined' && readStoredToken() !== null);
+  const ready = hydrated && !restoring;
 
   const clearSession = useCallback(() => {
     setAccessTokenState(null);
@@ -104,20 +118,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try {
       // Clean up the role switcher used by the old demo mode.
       localStorage.removeItem('vanguard:demo-role');
-      const token = localStorage.getItem(ACCESS_TOKEN_KEY);
-      if (token) {
-        setAccessTokenState(token);
-        getCurrentUser(token)
-          .then(setApiUser)
-          .catch(() => {
-            localStorage.removeItem(ACCESS_TOKEN_KEY);
-            setAccessTokenState(null);
-          })
-          .finally(() => setReady(true));
-        return;
-      }
     } catch { /* storage unavailable */ }
-    setReady(true);
+    const token = readStoredToken();
+    if (!token) return;
+    getCurrentUser(token)
+      .then((profile) => {
+        setAccessTokenState(token);
+        setApiUser(profile);
+      })
+      .catch(() => {
+        try { localStorage.removeItem(ACCESS_TOKEN_KEY); } catch { /* storage unavailable */ }
+      })
+      .finally(() => setRestoring(false));
   }, []);
 
   const user = useMemo(() => (apiUser ? userFromApi(apiUser) : null), [apiUser]);

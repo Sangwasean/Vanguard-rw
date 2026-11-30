@@ -10,17 +10,17 @@ use Illuminate\Notifications\Notification;
 class ResetPasswordNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
     public int $tries = 3;
 
     public function __construct(
         private readonly string $token
-    ){}
+    ) {}
 
     public function backoff(): array
     {
         return [10, 60];
     }
-
 
     /** @param object $notifiable */
     public function via($notifiable): array
@@ -41,7 +41,7 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
 
                 [
                     'resetUrl' => $this->resetUrl($notifiable),
-                    'expiresInMinutes' => (int) config("auth.passwords.users.expire"),
+                    'expiresInMinutes' => (int) config('auth.passwords.users.expire'),
                     'appName' => config('app.name'),
                 ]
             );
@@ -65,6 +65,6 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
             'email' => $notifiable->getEmailForPasswordReset(),
         ]);
 
-        return rtrim(config('app.frontend_url'), '/') . '/reset-password#' . $fragment;
+        return rtrim(config('app.frontend_url'), '/').'/reset-password#'.$fragment;
     }
 }

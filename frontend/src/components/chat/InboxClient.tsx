@@ -12,7 +12,6 @@ import {
   toShellConversation,
   type ApiMessage,
   type ConversationSummary,
-  type ShellConversation,
 } from '@/lib/api-messaging';
 import { useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
@@ -49,14 +48,16 @@ function LiveInbox({ token }: { token: string }) {
   const [failed, setFailed] = useState(false);
   const openRef = useRef<string | null>(null);
 
-  const refreshList = useCallback(async () => {
-    try {
-      setSummaries(await getConversations(token));
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, [token]);
+  const refreshList = useCallback(
+    () => getConversations(token).then(
+      (list) => {
+        setSummaries(list);
+        setFailed(false);
+      },
+      () => setFailed(true),
+    ),
+    [token],
+  );
 
   const refreshMessages = useCallback(async (conversationId: string) => {
     const list = await getMessages(token, conversationId);

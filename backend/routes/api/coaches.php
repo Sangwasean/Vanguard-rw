@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Coach\AthleteCoachNoteController;
+use App\Http\Controllers\Coach\CoachJoinRequestController;
 use App\Http\Controllers\Coach\CoachProfileController;
 use App\Http\Controllers\Coach\CoachSquadController;
 use App\Http\Controllers\Coach\OrganizationCoachController;
+use App\Http\Controllers\Coach\OrganizationCoachRequestController;
 use App\Http\Controllers\Scout\ScoutProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +21,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/organizations/{organization}/coaches', [OrganizationCoachController::class, 'store'])
         ->middleware('throttle:roster-invites');
     Route::delete('/organizations/{organization}/coaches/{coach}', [OrganizationCoachController::class, 'destroy']);
+
+    Route::get('/me/coach-requests', [CoachJoinRequestController::class, 'index'])->middleware('role:COACH');
+    Route::post('/organizations/{organization}/coach-requests', [CoachJoinRequestController::class, 'store'])
+        ->middleware(['role:COACH', 'throttle:roster-invites']);
+    Route::delete('/coach-requests/{coachJoinRequest}', [CoachJoinRequestController::class, 'destroy']);
+
+    Route::scopeBindings()->group(function () {
+        Route::get('/organizations/{organization}/coach-requests', [OrganizationCoachRequestController::class, 'index']);
+        Route::post('/organizations/{organization}/coach-requests/{coachJoinRequest}/accept', [OrganizationCoachRequestController::class, 'accept']);
+        Route::post('/organizations/{organization}/coach-requests/{coachJoinRequest}/decline', [OrganizationCoachRequestController::class, 'decline']);
+    });
 
     Route::get('/athletes/{athlete}/coach-notes', [AthleteCoachNoteController::class, 'index']);
     Route::post('/athletes/{athlete}/coach-notes', [AthleteCoachNoteController::class, 'store'])

@@ -28,8 +28,8 @@ export function EditAthleteModal({
 }) {
   const { apiUser, accessToken } = useSession();
   const isAthlete = apiRole(apiUser) === 'ATHLETE';
-  const original = useRef(fromProfile(athlete));
-  const [draft, setDraft] = useState<Draft>(original.current);
+  const [original] = useState<Draft>(() => fromProfile(athlete));
+  const [draft, setDraft] = useState<Draft>(original);
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -39,8 +39,8 @@ export function EditAthleteModal({
 
   const stepKey = FAMILY_STEP_KEYS[step];
   const validateOptions = { isAthlete };
-  const dobChanged = draft.dob !== original.current.dob;
-  const changed = JSON.stringify({ ...draft, consent: false }) !== JSON.stringify({ ...original.current, consent: false });
+  const dobChanged = draft.dob !== original.dob;
+  const changed = JSON.stringify({ ...draft, consent: false }) !== JSON.stringify({ ...original, consent: false });
 
   useEffect(() => {
     heading.current?.focus();

@@ -19,11 +19,17 @@ export function MyPasses() {
 
   const cacheKey = apiUser ? passesCacheKey(apiUser.id) : null;
 
+  // Show the passes saved on this phone straight away (the session, and so the cache key, only exists in the browser).
+  const [cacheShownFor, setCacheShownFor] = useState<string | null>(null);
+  if (accessToken && cacheKey && cacheShownFor !== cacheKey) {
+    setCacheShownFor(cacheKey);
+    const cached = readCache<EventPass[]>(cacheKey);
+    if (cached) setPasses(cached);
+  }
+
   useEffect(() => {
     if (!accessToken || !cacheKey) return;
     let active = true;
-    const cached = readCache<EventPass[]>(cacheKey);
-    if (cached) setPasses(cached);
 
     getMyPasses(accessToken)
       .then((live) => {
@@ -35,7 +41,7 @@ export function MyPasses() {
       .catch(() => {
         if (!active) return;
         setOffline(true);
-        if (!cached) setPasses([]);
+        setPasses((current) => current ?? []);
       });
     return () => {
       active = false;

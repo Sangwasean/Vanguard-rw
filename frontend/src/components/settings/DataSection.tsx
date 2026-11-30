@@ -61,7 +61,7 @@ export function DataSection({ kids }: { kids: ChildOption[] }) {
     try {
       await deleteMyAccount(token, password);
       clearSession();
-      window.location.assign('/');
+      window.location.assign(new URL('/', window.location.origin).href);
     } catch (cause) {
       setAccountError(cause instanceof Error ? cause.message : 'Could not delete your account. Try again.');
       setAccountBusy(false);

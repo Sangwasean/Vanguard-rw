@@ -4,7 +4,7 @@ use App\Http\Requests\Auth\RegisterNewUserRequest;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->rules = (new RegisterNewUserRequest())->rules();
+    $this->rules = (new RegisterNewUserRequest)->rules();
 });
 
 it('accepts a valid email and a strong password', function (string $password) {
