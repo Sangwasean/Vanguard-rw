@@ -62,8 +62,7 @@ export function GlobalSearch() {
           onFocus={() => setOpen(true)}
           placeholder={placeholder}
           autoComplete="off"
-          aria-controls={shortcuts.length ? listId : undefined}
-          aria-expanded={open && shortcuts.length > 0}
+          aria-controls={open && trimmed ? listId : undefined}
           className="h-11 w-full rounded-full border border-line bg-white pl-11 pr-4 text-sm shadow-sm placeholder:text-mute focus:border-pitch focus:outline-none focus:ring-2 focus:ring-pitch/20"
         />
       </form>

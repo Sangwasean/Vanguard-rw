@@ -150,7 +150,6 @@ export function RankingsPage() {
     state.q.trim() ? { key: 'q', label: `Name: “${state.q.trim()}”`, clear: () => { setSearchInput(''); update({ q: '' }); } } : null,
     state.club ? { key: 'club', label: `Club: ${table?.clubs.find((c) => c.slug === state.club)?.name ?? state.club}`, clear: () => update({ club: '' }) } : null,
     state.verified ? { key: 'verified', label: 'ID-verified only', clear: () => update({ verified: false }) } : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   ].filter((chip): chip is { key: string; label: string; clear: () => void } => chip !== null), [state, table?.clubs]);
 
   if (!ready) return <div className="container-page py-10 text-mute" role="status">Loading…</div>;

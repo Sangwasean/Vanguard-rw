@@ -41,7 +41,6 @@ export function ChoiceGroup<Value extends string>({
                 value={option.value}
                 checked={selected}
                 onChange={() => onChange(option.value)}
-                aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : !error && hint ? hintId : undefined}
                 className="size-4 shrink-0 accent-pitch"
               />

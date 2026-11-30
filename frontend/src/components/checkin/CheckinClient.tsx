@@ -61,6 +61,8 @@ export function CheckinClient({ event, attendees: initialAttendees, live }: { ev
     setRecords({ ...live.initialRecords, ...saved });
     setOnline(navigator.onLine);
     setLoaded(true);
+    // Load once per event: later changes to the server list must not overwrite check-ins recorded on this phone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeKey]);
 
   useEffect(() => {
@@ -112,7 +114,7 @@ export function CheckinClient({ event, attendees: initialAttendees, live }: { ev
     const w = warningsFor(a);
     setOutcome({ tone: w.length ? 'warn' : 'ok', title: `${a.name} checked in`, lines: w.length ? w : ['Pass is valid.'] });
     navigator.vibrate?.(w.length ? [100, 60, 100] : 80);
-  }, [records, warningsFor, live]);
+  }, [records, warningsFor]);
 
   const handleRaw = useCallback(async (raw: string) => {
     const res = resolveScan(raw, event.id, attendees);

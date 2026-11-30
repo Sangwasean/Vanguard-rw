@@ -12,7 +12,6 @@ import {
   toShellConversation,
   type ApiMessage,
   type ConversationSummary,
-  type ShellConversation,
 } from '@/lib/api-messaging';
 import { useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';

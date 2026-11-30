@@ -96,6 +96,7 @@ export function ChatShell({ initial: convs, live }: { initial: ShellConversation
     setTrialOpen(false);
     setError('');
     // Only re-run when the open conversation changes, not when the handlers object is recreated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey]);
 
   async function run(action: () => Promise<void>) {
