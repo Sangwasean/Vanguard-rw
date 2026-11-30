@@ -6,13 +6,9 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // React Compiler rules added in eslint-plugin-react-hooks 7. The app uses these patterns on purpose (for example
-    // resetting loading state when an effect starts), so they warn rather than fail until the code is migrated.
-    rules: {
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/refs': 'warn',
-      'react-hooks/purity': 'warn',
-    },
+    // The homepage is frozen (no edits allowed), so its render-time Date.now() stays as it is.
+    files: ['src/app/page.tsx'],
+    rules: { 'react-hooks/purity': 'off' },
   },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts', 'public/**']),
 ]);

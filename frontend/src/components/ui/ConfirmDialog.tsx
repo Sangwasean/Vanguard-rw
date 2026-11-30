@@ -18,9 +18,15 @@ export function ConfirmDialog({
   const [typed, setTyped] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Every time the dialog opens it starts with an empty confirmation box.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) setTyped('');
+  }
+
   useEffect(() => {
     if (!open) return;
-    setTyped('');
     inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);

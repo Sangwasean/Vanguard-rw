@@ -10,8 +10,10 @@ export function Scanner({ onScan, paused }: { onScan: (text: string) => void; pa
   const onScanRef = useRef(onScan);
   const pausedRef = useRef(paused);
   const [error, setError] = useState('');
-  onScanRef.current = onScan;
-  pausedRef.current = paused;
+  useEffect(() => {
+    onScanRef.current = onScan;
+    pausedRef.current = paused;
+  }, [onScan, paused]);
 
   useEffect(() => {
     let stream: MediaStream | null = null;

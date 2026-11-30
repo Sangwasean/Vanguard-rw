@@ -128,11 +128,18 @@ export function RankingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
+  // Each new rankings request shows the loading state and clears the previous error while it runs.
+  const requestKey = accessToken && allowed && season ? JSON.stringify([accessToken, state, season, retry]) : null;
+  const [lastRequestKey, setLastRequestKey] = useState<string | null>(null);
+  if (requestKey !== null && requestKey !== lastRequestKey) {
+    setLastRequestKey(requestKey);
+    setLoading(true);
+    setError('');
+  }
+
   useEffect(() => {
     if (!accessToken || !allowed || !season) return;
     let active = true;
-    setLoading(true);
-    setError('');
     getRankings(accessToken, { ...state, season })
       .then((result) => { if (active) setTable(result); })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load rankings.'); })

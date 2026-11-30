@@ -9,6 +9,7 @@ use App\Enums\RosterStatus;
 use App\Models\AthleteCoachNote;
 use App\Models\AthleteProfile;
 use App\Models\AthleteVerification;
+use App\Models\CoachJoinRequest;
 use App\Models\ContactRequest;
 use App\Models\EventRegistration;
 use App\Models\Message;
@@ -341,6 +342,32 @@ class Notifier
             "{$this->fullName($note->author)} ({$note->organization->name}) added a note to {$athlete->first_name}'s profile.",
             "/athletes/{$athlete->slug}#coach-notes",
             ['athlete_profile_id' => $athlete->id, 'coach_note_id' => $note->id],
+        ));
+    }
+
+    public function coachJoinRequested(CoachJoinRequest $request): void
+    {
+        $organization = $request->organization;
+
+        $this->sendMany($organization->admins, new PlatformNotification(
+            NotificationKind::CoachRequest,
+            "New coach request for {$organization->name}",
+            "{$this->fullName($request->coach)} asked to join {$organization->name} as a coach.",
+            self::DASHBOARD,
+            ['coach_join_request_id' => $request->id],
+        ));
+    }
+
+    public function coachJoinDeclined(CoachJoinRequest $request): void
+    {
+        $organization = $request->organization;
+
+        $this->send($request->coach, new PlatformNotification(
+            NotificationKind::CoachRequestDeclined,
+            "{$organization->name} declined your coach request",
+            "You can ask another club, or ask {$organization->name} again in ".CoachJoinRequest::ASK_AGAIN_AFTER_DECLINE_DAYS.' days.',
+            '/coach',
+            ['coach_join_request_id' => $request->id],
         ));
     }
 

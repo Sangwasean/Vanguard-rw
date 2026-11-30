@@ -294,10 +294,11 @@ function ClubHero({ token }: { token: string }) {
 
 function OrganizerHero({ token }: { token: string }) {
   const { data, failed } = useLoad(() => getMyEvents(token), [token]);
+  const [now] = useState(() => Date.now());
   if (failed) return <HeroError />;
   if (!data) return <HeroSkeleton />;
   const upcoming = data
-    .filter((event: ApiEvent) => !event.cancelled && new Date(event.endsAt).getTime() > Date.now())
+    .filter((event: ApiEvent) => !event.cancelled && new Date(event.endsAt).getTime() > now)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const next = upcoming[0];
 

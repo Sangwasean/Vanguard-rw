@@ -37,38 +37,41 @@ export interface LiveCheckinHooks {
   initialRecords: Record<string, CheckinRecord>;
 }
 
+/**
+ * Check-ins saved on this phone, merged over the server's list. Records saved on this phone win, because they may
+ * not have reached the server yet. Only called in the browser: the gate list is fetched client-side before this renders.
+ */
+function loadSavedRecords(storeKey: string, serverRecords: Record<string, CheckinRecord>): Record<string, CheckinRecord> {
+  let saved: Record<string, CheckinRecord> = {};
+  try {
+    const raw = localStorage.getItem(storeKey);
+    if (raw) saved = JSON.parse(raw);
+  } catch { /* ignore */ }
+  return { ...serverRecords, ...saved };
+}
+
 export function CheckinClient({ event, attendees: initialAttendees, live }: { event: EventItem; attendees: Attendee[]; live: LiveCheckinHooks }) {
   const storeKey = `vanguard:checkins:${event.id}`;
   const [attendees, setAttendees] = useState<Attendee[]>(initialAttendees);
-  const [records, setRecords] = useState<Record<string, CheckinRecord>>({});
+  // Load saved check-ins so a phone restart or lost signal never loses them. Load once per event: later changes to
+  // the server list must not overwrite check-ins recorded on this phone.
+  const [records, setRecords] = useState<Record<string, CheckinRecord>>(() => loadSavedRecords(storeKey, live.initialRecords));
+  const [recordsKey, setRecordsKey] = useState(storeKey);
+  if (recordsKey !== storeKey) {
+    setRecordsKey(storeKey);
+    setRecords(loadSavedRecords(storeKey, live.initialRecords));
+  }
   const syncing = useRef(false);
-  const [loaded, setLoaded] = useState(false);
-  const [online, setOnline] = useState(true);
+  const [online, setOnline] = useState(() => navigator.onLine);
   const [camera, setCamera] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [manual, setManual] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'arrived' | 'waiting'>('all');
 
-  // Load saved check-ins so a phone restart or lost signal never loses them
   useEffect(() => {
-    let saved: Record<string, CheckinRecord> = {};
-    try {
-      const raw = localStorage.getItem(storeKey);
-      if (raw) saved = JSON.parse(raw);
-    } catch { /* ignore */ }
-    // Records saved on this phone win, because they may not have reached the server yet
-    setRecords({ ...live.initialRecords, ...saved });
-    setOnline(navigator.onLine);
-    setLoaded(true);
-    // Load once per event: later changes to the server list must not overwrite check-ins recorded on this phone.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeKey]);
-
-  useEffect(() => {
-    if (!loaded) return;
     try { localStorage.setItem(storeKey, JSON.stringify(records)); } catch { /* ignore */ }
-  }, [records, loaded, storeKey]);
+  }, [records, storeKey]);
 
   const syncNow = useCallback(() => {
     const pending = Object.values(records).filter((r) => !r.synced);
@@ -85,8 +88,8 @@ export function CheckinClient({ event, attendees: initialAttendees, live }: { ev
 
   // Send new check-ins as soon as they are saved, when there is signal
   useEffect(() => {
-    if (loaded && Object.values(records).some((r) => !r.synced)) syncNow();
-  }, [live, loaded, records, syncNow]);
+    if (Object.values(records).some((r) => !r.synced)) syncNow();
+  }, [live, records, syncNow]);
 
   useEffect(() => {
     const up = () => { setOnline(true); syncNow(); };

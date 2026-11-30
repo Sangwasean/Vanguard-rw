@@ -35,7 +35,7 @@ Route::prefix('v1')->group(function () {
     });
 
     // Feature route files
-    foreach (['scouts', 'events', 'messaging', 'organizations', 'verifications', 'admin', 'public', 'account', 'registrars', 'rankings', 'coaches', 'organizers'] as $featureRoutes) {
+    foreach (['scouts', 'events', 'messaging', 'organizations', 'verifications', 'admin', 'public', 'account', 'registrars', 'rankings', 'coaches', 'organizers', 'search'] as $featureRoutes) {
         require __DIR__."/api/{$featureRoutes}.php";
     }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CalendarDays, Search } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -26,9 +26,12 @@ export function EventsExplorer({ events }: { events: EventItem[] }) {
   const [type, setType] = useState<EventType | ''>('');
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
-  useEffect(() => {
+  // A new search from the header (?q=) replaces whatever was typed here.
+  const [lastSearchedFor, setLastSearchedFor] = useState(searchedFor);
+  if (lastSearchedFor !== searchedFor) {
+    setLastSearchedFor(searchedFor);
     if (searchedFor !== null) setQuery(searchedFor);
-  }, [searchedFor]);
+  }
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();

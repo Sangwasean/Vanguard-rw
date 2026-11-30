@@ -11,8 +11,9 @@ import type { AthleteProfile } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
 import { fullName } from '@/lib/utils';
 import { SelectField } from '@/components/ui/SelectField';
+import { CoachJoinCard } from '@/components/coach/CoachJoinCard';
 
-/** Follow, ask to join (guardians) and manage (this organization's admins), all against the API. */
+/** Follow, ask to join (guardians and coaches) and manage (this organization's admins), all against the API. */
 export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 'followers'> }) {
   const { apiUser, accessToken, ready } = useSession();
   const role = apiRole(apiUser);
@@ -138,6 +139,8 @@ export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 
           )}
         </section>
       )}
+
+      {role === 'COACH' && accessToken && <CoachJoinCard token={accessToken} org={{ slug: org.slug, name: org.name }} />}
 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">{error}</p>}
 

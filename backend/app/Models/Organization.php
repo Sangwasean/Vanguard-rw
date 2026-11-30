@@ -68,6 +68,12 @@ class Organization extends Model
         return $this->belongsToMany(User::class, 'organization_coaches')->withPivot(['appointed_by_id', 'title'])->withTimestamps();
     }
 
+    /** @return HasMany<CoachJoinRequest, $this> */
+    public function coachJoinRequests(): HasMany
+    {
+        return $this->hasMany(CoachJoinRequest::class);
+    }
+
     /** @return HasMany<OrganizationRosterEntry, $this> */
     public function rosterEntries(): HasMany
     {

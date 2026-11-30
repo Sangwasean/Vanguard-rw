@@ -42,13 +42,15 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const [tick, setTick] = useState(0);
 
   // Forget everything as soon as the account changes or signs out.
-  useEffect(() => {
+  const [tokenShown, setTokenShown] = useState(accessToken);
+  if (tokenShown !== accessToken) {
+    setTokenShown(accessToken);
     setItems([]);
     setUnreadCount(0);
     setLoadedFor(null);
     setPrefs(null);
     setError('');
-  }, [accessToken]);
+  }
 
   useEffect(() => {
     if (!sessionReady || !accessToken) return;
