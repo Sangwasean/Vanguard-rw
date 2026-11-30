@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Auth;
 
+use App\Notifications\Channels\MailpitChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -10,6 +11,7 @@ use Illuminate\Notifications\Notification;
 class VerifyEmailNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
     public int $tries = 3;
 
     /**
@@ -27,8 +29,7 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
     /**
      * Get the notification's delivery channels.
      *
-     * @param object $notifiable
-     *
+     * @param  object  $notifiable
      * @return array<int, string>
      */
     public function via($notifiable): array
@@ -36,7 +37,7 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
         $channels = ['mail'];
 
         if (config('mail.mailpit_copy_enabled')) {
-            $channels[] = \App\Notifications\Channels\MailpitChannel::class;
+            $channels[] = MailpitChannel::class;
         }
 
         return $channels;
@@ -45,15 +46,15 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
     /**
      * Get the mail representation of the notification.
      *
-     * @param object $notifiable
+     * @param  object  $notifiable
      */
     public function toMail($notifiable): MailMessage
     {
         $appName = config('app.name');
         $expiresInMinutes = config('auth.email_verification_token_expires');
         $verificationUrl = rtrim(config('auth.frontend_url'), '/')
-            . '/verify-email#token='
-            . rawurlencode($this->verificationToken);
+            .'/verify-email#token='
+            .rawurlencode($this->verificationToken);
 
         return (new MailMessage)
             ->subject('Confirm your Vanguard email address')
@@ -66,7 +67,7 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
                 [
                     'verificationUrl' => $verificationUrl,
                     'expiresInMinutes' => $expiresInMinutes,
-                    'appName' => $appName
+                    'appName' => $appName,
                 ]
             );
     }
@@ -80,8 +81,7 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
     /**
      * Get the array representation of the notification.
      *
-     * @param object $notifiable
-     *
+     * @param  object  $notifiable
      * @return array<string, mixed>
      */
     public function toArray($notifiable): array

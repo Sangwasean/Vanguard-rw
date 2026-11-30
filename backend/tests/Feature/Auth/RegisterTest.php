@@ -74,10 +74,10 @@ it('ignores fields the client must not control', function () {
     Notification::fake();
 
     $this->postJson('/api/v1/auth/register', $this->payload + [
-            'email_verified_at' => now()->toDateTimeString(),
-            'is_onboarded' => true,
-            'account_type' => 'admin',
-        ])->assertCreated();
+        'email_verified_at' => now()->toDateTimeString(),
+        'is_onboarded' => true,
+        'account_type' => 'admin',
+    ])->assertCreated();
 
     $user = User::firstWhere('email', 'jane@example.com')->fresh();
 

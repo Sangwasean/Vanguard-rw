@@ -5,7 +5,7 @@ use App\Models\User;
 use App\Services\Auth\AuthService;
 
 beforeEach(function () {
-    $this->service = new AuthService();
+    $this->service = new AuthService;
     $this->user = User::factory()->unverified()->create();
 });
 

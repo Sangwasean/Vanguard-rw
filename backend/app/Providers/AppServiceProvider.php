@@ -36,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
                 $default ?? config('pagination.default')
             );
             $perPage = max(1, min($perPage, config('pagination.max')));
+
             return $this->paginate($perPage)->withQueryString();
         });
     }

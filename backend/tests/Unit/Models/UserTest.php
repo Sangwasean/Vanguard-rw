@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Notifications\Auth\ResetPasswordNotification;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 
@@ -23,8 +24,8 @@ it('hides the password and verification token hash when serialised', function ()
 it('casts the verification fields', function () {
     $user = User::factory()->withVerificationToken('secret-link-token')->create()->fresh();
 
-    expect($user->email_verified_at)->toBeInstanceOf(Carbon\CarbonInterface::class)
-        ->and($user->email_verification_token_expires_at)->toBeInstanceOf(Carbon\CarbonInterface::class)
+    expect($user->email_verified_at)->toBeInstanceOf(CarbonInterface::class)
+        ->and($user->email_verification_token_expires_at)->toBeInstanceOf(CarbonInterface::class)
         ->and($user->is_onboarded)->toBeFalse();
 });
 
