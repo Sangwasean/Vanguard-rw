@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
 use App\Http\Resources\Concerns\DescribesParticipants;
 use App\Models\Conversation;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class ConversationResource extends JsonResource
     {
         $viewer = $request->user();
         $viewerIsGuardian = $this->isGuardian($viewer);
+        $recipientIsAthlete = $this->guardian->hasRole(Role::Athlete);
         $latest = $this->latestMessage;
 
         return [
@@ -30,7 +32,8 @@ class ConversationResource extends JsonResource
             'viewerRole' => $viewerIsGuardian ? 'guardian' : 'requester',
             'with' => $viewerIsGuardian
                 ? $this->requesterSummary($this->requester)
-                : $this->guardianSummary($this->guardian) + ['role' => 'GUARDIAN', 'verified' => false],
+                : $this->guardianSummary($this->guardian) + ['role' => $recipientIsAthlete ? 'ATHLETE' : 'GUARDIAN', 'verified' => false],
+            'recipientIsAthlete' => $recipientIsAthlete,
             'guardianName' => $this->guardianSummary($this->guardian)['name'],
             'athlete' => [
                 'slug' => $this->athleteProfile->slug,

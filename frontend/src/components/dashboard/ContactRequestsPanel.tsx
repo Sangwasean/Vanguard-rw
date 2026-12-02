@@ -7,6 +7,7 @@ import { decideContactRequest, getContactRequests, type ContactRequestItem } fro
 import { buttonClass } from '@/lib/ui';
 import { formatDate, fullName } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { MessageBody } from '@/components/chat/MessageBody';
 import { Empty, Section } from './parts';
 
 const STATUS_TEXT: Record<ContactRequestItem['status'], string> = {
@@ -78,10 +79,10 @@ export function ContactRequestsPanel({ token }: { token: string }) {
                   <p className="font-semibold">{item.requester.name}</p>
                 )}
                 {item.requester.verified && <VerifiedBadge compact />}
-                <span className="text-sm text-mute">about {fullName(item.athlete)}</span>
+                <span className="text-sm text-mute">{item.recipientIsAthlete ? 'wants to contact you' : `about ${fullName(item.athlete)}`}</span>
                 <span className="ml-auto text-xs font-semibold text-mute">{STATUS_TEXT[item.status]}</span>
               </div>
-              <p className="mt-1 whitespace-pre-line break-words text-sm">{item.message}</p>
+              <p className="mt-1 whitespace-pre-line break-words text-sm"><MessageBody body={item.message} /></p>
               {item.trial && (
                 <p className="mt-2 flex items-start gap-2 rounded-lg bg-chalk p-2 text-sm">
                   <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-pitch" aria-hidden="true" />

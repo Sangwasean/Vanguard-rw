@@ -5,15 +5,17 @@ import Link from 'next/link';
 import { QrCode } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
 import { getLiveEvent, type ApiEvent } from '@/lib/api-events';
-import { useSession } from '@/lib/session';
+import { apiRole, canViewTalent, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 import { CancelEventButton } from './CancelEventButton';
 import { EventDetail } from './EventDetail';
-import { LiveRegisterPanel } from './LiveRegisterPanel';
+import { EventParticipation } from './EventParticipation';
+import { RegisteredEventAthletes } from './RegisteredEventAthletes';
 
 /** A real event loaded from the API. Organisers also get a link to the check-in screen. */
 export function LiveEventPage({ id }: { id: string }) {
-  const { accessToken, ready } = useSession();
+  const { accessToken, apiUser, ready } = useSession();
+  const showScoutAthletes = apiRole(apiUser) === 'SCOUT' && canViewTalent(apiUser);
   const [event, setEvent] = useState<ApiEvent | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
 
@@ -60,6 +62,9 @@ export function LiveEventPage({ id }: { id: string }) {
   return (
     <EventDetail
       event={event}
+      attendees={accessToken && (event.canViewHostRegistrations || (showScoutAthletes && event.visibility === 'PUBLIC' && !event.cancelled)) ? (
+        <RegisteredEventAthletes key={`${event.id}:${apiUser?.id ?? ''}`} eventId={event.id} canOpenProfiles={canViewTalent(apiUser)} />
+      ) : undefined}
       notice={
         <>
           {event.cancelled && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm font-semibold text-danger" role="status">This event has been cancelled.</p>}
@@ -70,7 +75,7 @@ export function LiveEventPage({ id }: { id: string }) {
                 {!event.cancelled && new Date(event.startsAt) > new Date() && (
                   <Link href={`/events/${event.id}/edit`} className={buttonClass('outline', 'sm')}>Edit</Link>
                 )}
-                <CancelEventButton event={event} onCancelled={setEvent} />
+                <CancelEventButton event={event} onCancelled={(updated) => setEvent({ ...updated, canViewHostRegistrations: event.canViewHostRegistrations })} />
                 <Link href={`/events/${event.id}/checkin`} className={buttonClass('primary', 'sm')}>
                   <QrCode className="h-4 w-4" aria-hidden="true" />
                   Open check-in
@@ -80,7 +85,7 @@ export function LiveEventPage({ id }: { id: string }) {
           )}
         </>
       }
-      aside={<LiveRegisterPanel event={event} onRegistered={load} />}
+      aside={<EventParticipation key={`${event.id}:${apiUser?.id ?? ''}`} event={event} onRegistered={load} />}
     />
   );
 }

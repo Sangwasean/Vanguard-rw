@@ -10,9 +10,9 @@ import {
   DOCUMENT_TYPE_LABEL,
   decideVerification,
   getVerificationQueue,
-  openVerificationDocument,
   type QueuedVerification,
 } from '@/lib/api-verifications';
+import { VerificationDocumentPreview } from './VerificationDocumentPreview';
 
 type Decision = 'APPROVED' | 'REJECTED';
 
@@ -95,23 +95,10 @@ function LiveItem({ item, token, decision, onDecided }: {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [documentUrl, setDocumentUrl] = useState<string | null>(null);
-
-  useEffect(() => () => { if (documentUrl) URL.revokeObjectURL(documentUrl); }, [documentUrl]);
+  const [showPreview, setShowPreview] = useState(false);
 
   const mismatch = documentDob !== '' && documentDob !== item.claimedDob;
   const idPrefix = `verification-${item.id}`;
-
-  async function viewDocument() {
-    setError('');
-    try {
-      const url = await openVerificationDocument(token, item.id);
-      setDocumentUrl(url);
-      window.open(url, '_blank', 'noopener');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The document could not be opened.');
-    }
-  }
 
   async function decide(kind: 'approve' | 'reject') {
     setBusy(true);
@@ -120,8 +107,7 @@ function LiveItem({ item, token, decision, onDecided }: {
       await decideVerification(token, item.id, kind === 'approve'
         ? { decision: 'approve', documentDob }
         : { decision: 'reject', documentDob, reason: reason.trim() });
-      if (documentUrl) URL.revokeObjectURL(documentUrl);
-      setDocumentUrl(null);
+      setShowPreview(false);
       onDecided(item.id, kind === 'approve' ? 'APPROVED' : 'REJECTED');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The decision could not be saved.');
@@ -136,7 +122,7 @@ function LiveItem({ item, token, decision, onDecided }: {
         <div>
           <p className="font-semibold">{item.athleteName}</p>
           <p className="text-sm text-mute">
-            Guardian: {item.guardianName}. {DOCUMENT_TYPE_LABEL[item.documentType]}, sent {formatDate(item.submittedAt)}
+            {!item.selfManaged && <>Guardian: {item.guardianName}. </>}{DOCUMENT_TYPE_LABEL[item.documentType]}, sent {formatDate(item.submittedAt)}
           </p>
         </div>
         {decision ? (
@@ -144,15 +130,18 @@ function LiveItem({ item, token, decision, onDecided }: {
             {decision === 'APPROVED' ? 'Approved' : 'Rejected'}
           </span>
         ) : (
-          <button type="button" onClick={() => void viewDocument()} disabled={!item.documentAvailable} className={buttonClass('outline', 'sm')}>
+          <button type="button" onClick={() => setShowPreview((open) => !open)} aria-expanded={showPreview} disabled={!item.documentAvailable} className={buttonClass('outline', 'sm')}>
             <FileText className="h-4 w-4" aria-hidden="true" />
-            View document
+            {showPreview ? 'Close preview' : 'Preview document'}
           </button>
         )}
       </div>
 
       {!decision && (
         <>
+          {showPreview && (
+            <VerificationDocumentPreview key={item.id} token={token} id={item.id} label={DOCUMENT_TYPE_LABEL[item.documentType]} />
+          )}
           <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
             <div className="rounded-lg bg-chalk p-2">
               <dt className="text-xs text-mute">Date of birth on profile</dt>
@@ -175,13 +164,13 @@ function LiveItem({ item, token, decision, onDecided }: {
           {mismatch && (
             <p className="mt-2 flex items-center gap-2 text-sm font-medium text-danger">
               <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-              The dates differ. Reject and ask the guardian to correct the profile before approving.
+              The dates differ. Reject and ask {item.selfManaged ? 'the athlete' : 'the guardian'} to correct the profile before approving.
             </p>
           )}
 
           {rejecting && (
             <div className="mt-3">
-              <label htmlFor={`${idPrefix}-reason`} className="label">Reason the guardian will see</label>
+              <label htmlFor={`${idPrefix}-reason`} className="label">Reason {item.selfManaged ? 'the athlete' : 'the guardian'} will see</label>
               <textarea placeholder="e.g. The photo is blurred. Please upload a clearer copy."
                 id={`${idPrefix}-reason`}
                 className="field"

@@ -7,10 +7,12 @@ import {
   markNotificationRead, updateNotificationPreference,
 } from './api-account';
 import type { NotifCategory, Notification, Prefs } from './notifications';
+import { getConversations } from './api-messaging';
 
 interface Value {
   items: Notification[];
   unreadCount: number;
+  unreadMessageCount: number;
   /** False until the first load finishes, and always false when signed out. */
   ready: boolean;
   signedIn: boolean;
@@ -26,6 +28,7 @@ interface Value {
 
 const Ctx = createContext<Value | null>(null);
 const POLL_MS = 30_000;
+const MESSAGE_POLL_MS = 10_000;
 
 /**
  * Notifications for the signed-in account, loaded from the API and refreshed every 30 seconds while the tab is
@@ -35,6 +38,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const { accessToken, ready: sessionReady } = useSession();
   const [items, setItems] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [prefs, setPrefs] = useState<Prefs | null>(null);
@@ -47,6 +51,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     setTokenShown(accessToken);
     setItems([]);
     setUnreadCount(0);
+    setUnreadMessageCount(0);
     setLoadedFor(null);
     setPrefs(null);
     setError('');
@@ -80,6 +85,27 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       document.removeEventListener('visibilitychange', load);
     };
   }, [sessionReady, accessToken, tick]);
+
+  useEffect(() => {
+    if (!sessionReady || !accessToken) return;
+    let active = true;
+    const loadMessageCount = () => {
+      if (document.visibilityState !== 'visible') return;
+      getConversations(accessToken)
+        .then((conversations) => {
+          if (active) setUnreadMessageCount(conversations.reduce((count, conversation) => count + conversation.unread, 0));
+        })
+        .catch(() => { /* Keep the last known badge while the API is unavailable. */ });
+    };
+    loadMessageCount();
+    const timer = window.setInterval(loadMessageCount, MESSAGE_POLL_MS);
+    document.addEventListener('visibilitychange', loadMessageCount);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', loadMessageCount);
+    };
+  }, [sessionReady, accessToken]);
 
   useEffect(() => {
     if (!sessionReady || !accessToken) return;
@@ -134,8 +160,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const ready = signedIn && loadedFor === accessToken;
 
   const value = useMemo(() => ({
-    items, unreadCount, ready, signedIn, error, prefs, prefsError, markRead, markAllRead, remove, setEmailPref, refresh,
-  }), [items, unreadCount, ready, signedIn, error, prefs, prefsError, markRead, markAllRead, remove, setEmailPref, refresh]);
+    items, unreadCount, unreadMessageCount, ready, signedIn, error, prefs, prefsError, markRead, markAllRead, remove, setEmailPref, refresh,
+  }), [items, unreadCount, unreadMessageCount, ready, signedIn, error, prefs, prefsError, markRead, markAllRead, remove, setEmailPref, refresh]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

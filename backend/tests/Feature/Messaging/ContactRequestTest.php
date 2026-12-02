@@ -5,6 +5,7 @@ use App\Enums\Role;
 use App\Models\AthleteProfile;
 use App\Models\ContactRequest;
 use App\Models\Conversation;
+use App\Models\Organization;
 use App\Models\User;
 
 beforeEach(function () {
@@ -12,6 +13,7 @@ beforeEach(function () {
     $this->guardian = $this->athlete->owner;
     $this->guardian->update(['first_name' => 'Marie', 'last_name' => 'Uwimana', 'phone' => '+250788000000']);
     $this->club = User::factory()->withRole(Role::OrgAdmin)->create(['first_name' => 'Patrick', 'last_name' => 'Habimana']);
+    Organization::factory()->verified()->administeredBy($this->club)->create();
 });
 
 function requestContact(User $requester, AthleteProfile $athlete, array $payload = [])
@@ -23,10 +25,30 @@ function requestContact(User $requester, AthleteProfile $athlete, array $payload
 }
 
 describe('sending', function () {
+    it('identifies a self-managing athlete as the recipient and chat participant', function () {
+        $adult = User::factory()->withRole(Role::Athlete)->create();
+        $athlete = AthleteProfile::factory()->aged(21)->for($adult, 'owner')->create();
+
+        requestContact($this->club, $athlete)->assertCreated()->assertJsonPath('data.recipientIsAthlete', true);
+        $contactRequest = ContactRequest::query()->where('athlete_profile_id', $athlete->id)->sole();
+        resetAuth();
+
+        $this->withToken(bearerFor($adult))
+            ->postJson("/api/v1/contact-requests/{$contactRequest->id}/decision", ['decision' => 'approve'])
+            ->assertOk();
+        resetAuth();
+
+        $this->withToken(bearerFor($this->club))->getJson('/api/v1/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.recipientIsAthlete', true)
+            ->assertJsonPath('data.0.with.role', 'ATHLETE');
+    });
+
     it('sends a pending request to the athlete’s guardian', function () {
         requestContact($this->club, $this->athlete)
             ->assertCreated()
             ->assertJsonPath('data.status', 'PENDING')
+            ->assertJsonPath('data.recipientIsAthlete', false)
             ->assertJsonPath('data.athlete.lastName', 'U.')
             ->assertJsonPath('data.guardian.name', 'Marie')
             ->assertJsonPath('data.conversationId', null);

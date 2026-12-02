@@ -31,6 +31,7 @@ enum NotificationKind: string
     case CoachNote = 'COACH_NOTE';
     case CoachRequest = 'COACH_REQUEST';
     case CoachRequestDeclined = 'COACH_REQUEST_DECLINED';
+    case MilestoneMention = 'MILESTONE_MENTION';
 
     public function category(): NotificationCategory
     {
@@ -39,7 +40,7 @@ enum NotificationKind: string
             self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined,
             self::AthleteClaim, self::CoachRequest, self::CoachRequestDeclined => NotificationCategory::Requests,
             self::RegistrationConfirmed, self::RegistrationNew, self::EventFull => NotificationCategory::Events,
-            self::NewMessage, self::CoachNote => NotificationCategory::Messages,
+            self::NewMessage, self::CoachNote, self::MilestoneMention => NotificationCategory::Messages,
             self::VerificationApproved, self::VerificationRejected, self::ScoutApproved, self::ScoutRejected,
             self::IdQueue, self::ScoutApproval, self::CoachAppointed => NotificationCategory::Account,
         };

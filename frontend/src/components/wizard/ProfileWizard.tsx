@@ -4,18 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { WizardModalFrame } from './WizardModalFrame';
-import { getAthleteDraft, saveAthleteDraft } from '@/lib/auth';
 import { getMyAthleteProfiles, publishAthleteProfile } from '@/lib/api';
 import { apiRole, PROFILE_OWNER_ROLES, useSession } from '@/lib/session';
 import type { AthleteProfile } from '@/lib/types';
-import { SPORT_CONFIG } from '@/lib/sports';
 import {
   FAMILY_STEP_KEYS,
   LAST_STEP,
   STEPS,
   emptyDraft,
   fid,
-  fromPayload,
   toPayload,
   validateStep,
   type Draft,
@@ -24,6 +21,7 @@ import {
 import { buttonClass } from '@/lib/ui';
 import { StepBasics } from './StepBasics';
 import { StepSports } from './StepSports';
+import { StepSportDetails } from './StepSportDetails';
 import { StepVerify } from './StepVerify';
 import { StepReview } from './StepReview';
 
@@ -33,13 +31,12 @@ import { StepReview } from './StepReview';
 export function AddAthleteModal({ onClose, onPublished }: { onClose: () => void; onPublished?: () => void }) {
   const { apiUser, accessToken } = useSession();
   const role = apiRole(apiUser);
-  if (!apiUser || !accessToken) return null;
+  if (!apiUser || !accessToken || role === null || !PROFILE_OWNER_ROLES.includes(role)) return null;
 
   return (
     <AthleteForm
       key={apiUser.id}
       token={accessToken}
-      canPublish={role !== null && PROFILE_OWNER_ROLES.includes(role)}
       isAthlete={role === 'ATHLETE'}
       onClose={onClose}
       onPublished={onPublished}
@@ -48,44 +45,20 @@ export function AddAthleteModal({ onClose, onPublished }: { onClose: () => void;
 }
 
 /**
- * The family and adult-athlete profile form. It asks only for the basics: positions, sport details and milestones are
- * entered by the athlete's club registrar so scouts can rely on them.
+ * Family and adult-athlete profiles are published as soon as the owner completes the form.
  */
-function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { token: string; canPublish: boolean; isAthlete: boolean; onClose: () => void; onPublished?: () => void }) {
+function AthleteForm({ token, isAthlete, onClose, onPublished }: { token: string; isAthlete: boolean; onClose: () => void; onPublished?: () => void }) {
   const [step, setStep] = useState(0);
   const [ownProfile, setOwnProfile] = useState<AthleteProfile | null>(null);
   const stepKey = FAMILY_STEP_KEYS[step];
   const validateOptions = { isAthlete };
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [errors, setErrors] = useState<Errors>({});
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [retry, setRetry] = useState(0);
-  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [published, setPublished] = useState<AthleteProfile | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    getAthleteDraft(token)
-      .then(({ data }) => {
-        if (!active) return;
-        if (data) {
-          setDraft(fromPayload(data));
-          setStep(LAST_STEP);
-          setSaved(true);
-        }
-        setLoadState('ready');
-      })
-      .catch(() => {
-        if (active) setLoadState('failed');
-      });
-    return () => {
-      active = false;
-    };
-  }, [token, retry]);
 
   useEffect(() => {
     if (!isAthlete) return;
@@ -101,8 +74,8 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
   }, [isAthlete, token]);
 
   useEffect(() => {
-    if (loadState === 'ready') heading.current?.focus();
-  }, [step, saved, published, loadState]);
+    heading.current?.focus();
+  }, [step, published]);
 
   function update(patch: Partial<Draft>) {
     const next = { ...draft, ...patch };
@@ -137,21 +110,6 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
     setBusy(true);
     setFailure('');
     try {
-      const { data } = await saveAthleteDraft(token, toPayload(draft));
-      setDraft(fromPayload(data));
-      setSaved(true);
-    } catch (cause) {
-      setFailure(cause instanceof Error ? cause.message : 'Could not save the draft. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function publish() {
-    if (busy) return;
-    setBusy(true);
-    setFailure('');
-    try {
       setPublished(await publishAthleteProfile(token, toPayload(draft)));
       onPublished?.();
     } catch (cause) {
@@ -163,24 +121,19 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
 
   function startAnotherAthlete() {
     setPublished(null);
-    setSaved(false);
     setDraft(emptyDraft);
     go(0);
   }
 
   const props = { d: draft, errors, update };
-  const locationText = [draft.village, draft.cell, draft.sector, draft.district, draft.province]
-    .filter(Boolean)
-    .join(', ');
-
   return (
     <WizardModalFrame
       title={isAthlete ? 'Your athlete profile' : 'Add an athlete'}
-      subtitle="A private portfolio for tryouts and scouts. Your club’s registrar adds positions, statistics and milestones."
+      subtitle="Create a sports profile that is published as soon as you finish. You can edit it later."
       step={step}
       steps={STEPS}
       onClose={onClose}
-      onJump={busy || saved || published || loadState !== 'ready' ? undefined : go}
+      onJump={busy || published ? undefined : go}
     >
       {isAthlete && ownProfile && !published ? (
         <div>
@@ -192,22 +145,6 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
             <button type="button" onClick={onClose} className={buttonClass('outline')}>Close</button>
           </div>
         </div>
-      ) : loadState === 'loading' ? (
-        <p role="status">Loading your draft…</p>
-      ) : loadState === 'failed' ? (
-        <>
-          <h1 className="text-2xl font-extrabold">Could not load your draft</h1>
-          <button
-            type="button"
-            onClick={() => {
-              setLoadState('loading');
-              setRetry((count) => count + 1);
-            }}
-            className={buttonClass('primary', 'md', 'mt-5')}
-          >
-            Try again
-          </button>
-        </>
       ) : published ? (
         <div>
           <CheckCircle2 className="mb-4 size-10 text-pitch" aria-hidden="true" />
@@ -219,8 +156,8 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
           </p>
           <p className="mt-1 text-sm text-mute">
             Approved scouts, coaches and clubs can now find this portfolio. They see the athlete’s age and district,
-            never the date of birth or home village, and must ask you before making contact. Your club’s registrar can
-            add positions, statistics and milestones.
+            never the date of birth or home village, and must ask you before making contact. You can update the athlete’s
+            positions, height, weight, and years playing from the profile editor.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href={`/athletes/${published.slug}`} className={buttonClass('primary')}>
@@ -233,55 +170,6 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
             )}
             <button type="button" onClick={onClose} className={buttonClass('ghost')}>
               Back to dashboard
-            </button>
-          </div>
-        </div>
-      ) : saved ? (
-        <div>
-          <CheckCircle2 className="mb-4 size-10 text-pitch" aria-hidden="true" />
-          <h1 ref={heading} tabIndex={-1} className="text-2xl font-extrabold sm:text-3xl">
-            Draft saved
-          </h1>
-          <p className="mt-2 break-words text-base font-semibold text-ink">
-            {draft.firstName} {draft.lastName} · Private draft
-          </p>
-          <p className="mt-1 text-sm text-mute">
-            {[
-              locationText,
-              draft.sports.map((s) => SPORT_CONFIG[s].label).join(', '),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          <p className="mt-4 text-sm text-mute">
-            {canPublish
-              ? 'Publish when you are ready. Scouts, coaches and clubs will be able to find the portfolio, and they must ask you before making contact.'
-              : 'Only parent, guardian and athlete accounts can publish athlete profiles.'}
-          </p>
-          {failure && (
-            <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-danger">
-              {failure}
-            </p>
-          )}
-          <div className="mt-7 flex flex-wrap gap-3">
-            {canPublish && (
-              <button type="button" disabled={busy} className={buttonClass('primary')} onClick={() => void publish()}>
-                {busy ? 'Publishing…' : 'Publish profile'}
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              className={buttonClass(canPublish ? 'outline' : 'primary')}
-              onClick={() => {
-                setSaved(false);
-                go(0);
-              }}
-            >
-              Edit draft
-            </button>
-            <button type="button" onClick={onClose} className={buttonClass('outline')}>
-              Close
             </button>
           </div>
         </div>
@@ -322,6 +210,7 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
           )}
           {stepKey === 'basics' && <StepBasics {...props} />}
           {stepKey === 'sports' && <StepSports {...props} />}
+          {stepKey === 'details' && <StepSportDetails {...props} />}
           {stepKey === 'consent' && <StepVerify {...props} isAthlete={isAthlete} />}
           {stepKey === 'review' && (
             <StepReview
@@ -350,7 +239,7 @@ function AthleteForm({ token, canPublish, isAthlete, onClose, onPublished }: { t
               </button>
             )}
             <button type="submit" disabled={busy} className={buttonClass('primary', 'lg')}>
-              {busy ? 'Saving…' : step === LAST_STEP ? 'Save private draft' : 'Continue'}
+              {busy ? 'Publishing…' : step === LAST_STEP ? 'Publish profile' : 'Continue'}
               {!busy && step < LAST_STEP && <ArrowRight size={16} aria-hidden="true" />}
             </button>
           </div>

@@ -19,17 +19,17 @@ class ContactNotAllowedException extends ApiException
 
     public static function requestPending(): self
     {
-        return new self('You already have a request waiting for this guardian’s answer.', 'CONTACT_REQUEST_PENDING');
+        return new self('You already have a request waiting for a response.', 'CONTACT_REQUEST_PENDING');
     }
 
     public static function alreadyConnected(): self
     {
-        return new self('The guardian already approved your request. Continue in your messages.', 'CONTACT_ALREADY_APPROVED');
+        return new self('Your request was already approved. Continue in your messages.', 'CONTACT_ALREADY_APPROVED');
     }
 
     public static function recentlyDenied(): self
     {
-        return new self('The guardian declined a recent request. You can ask again later.', 'CONTACT_RECENTLY_DENIED');
+        return new self('A recent request was declined. You can ask again later.', 'CONTACT_RECENTLY_DENIED');
     }
 
     public static function ownAthlete(): self

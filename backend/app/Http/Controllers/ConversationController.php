@@ -43,7 +43,13 @@ class ConversationController extends Controller
     {
         Gate::authorize('view', $conversation);
 
-        $messages = $conversation->messages()->latest('id')->limit(200)->get()->reverse()->values();
+        $messages = $conversation->messages()
+            ->reorder('created_at', 'desc')
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get()
+            ->reverse()
+            ->values();
         $messages->each->setRelation('conversation', $conversation);
 
         return MessageResource::collection($messages);

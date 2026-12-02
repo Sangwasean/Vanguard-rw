@@ -66,9 +66,8 @@ export function RoleHero({ apiUser, token }: { apiUser: AuthUser; token: string 
 /** How complete a published portfolio is, and the most useful next step. */
 function profileStrength(athlete: AthleteProfile): { pct: number; missing: string[] } {
   const checks: [boolean, string][] = [
-    [true, 'Publish the profile'],
     [Boolean(athlete.bio?.trim()), 'Add a short bio'],
-    [athlete.sports.some((sport) => sport.position || sport.yearsPlaying), 'Ask your club’s registrar to add sport details'],
+    [athlete.sports.some((sport) => sport.position || sport.yearsPlaying), 'Add sport details such as position and years playing'],
     [athlete.milestones.length > 0, 'Ask your club’s registrar to record a milestone'],
     [athlete.verified, 'Verify the athlete’s ID'],
   ];
@@ -92,8 +91,8 @@ function GuardianHero({ token, self = false }: { token: string; self?: boolean }
         eyebrow="Get started"
         title={self ? 'Create your athlete profile' : 'Create your first athlete profile'}
         subtitle={self
-          ? 'Add your basics in a few minutes. Your club’s registrar adds positions, statistics and milestones, and every scout must ask you before making contact.'
-          : 'Build a private portfolio in a few minutes. You decide when it is published, and every scout must ask you before making contact.'}
+          ? 'Add your details and sports in a few minutes. Your profile is published when you finish, and every scout must ask before making contact.'
+          : 'Build an athlete profile in a few minutes. It is published when you finish, and every scout must ask before making contact.'}
         primary={{ href: '/dashboard?add=athlete', label: self ? 'Create my profile' : 'Create a profile' }}
         secondary={{ href: '/events', label: 'Browse tryouts' }}
         ring={{ value: 0, caption: 'profile strength', label: 'Profile strength' }}
@@ -137,13 +136,13 @@ function RegistrarHero({ token }: { token: string }) {
     <HeroCard
       eyebrow="Registrar"
       badge={club}
-      title={data.length ? 'Keep your athletes’ records up to date' : 'Register your first athlete'}
-      subtitle="Enter checked details, milestones and match statistics. Statistics you record are what rank athletes for scouts."
-      facts={[`${data.length} athletes`, `${awaiting.length} awaiting family`, `${published} published`]}
-      upNext={awaiting[0] ? { icon: Users, label: 'Waiting for the family', title: `${awaiting[0].firstName} ${awaiting[0].lastName}`, href: `/registrar/athletes/${awaiting[0].slug}` } : undefined}
-      primary={{ href: '/registrar/new', label: 'Register an athlete' }}
+      title={data.length ? 'Review your organisation’s athlete records' : 'Your organisation has no assigned athletes yet'}
+      subtitle="Browse published athlete profiles across Vanguard, or review records assigned to your organisation."
+      facts={[`${data.length} athletes`, `${awaiting.length} awaiting confirmation`, `${published} published`]}
+      upNext={awaiting[0] ? { icon: Users, label: 'Awaiting confirmation', title: `${awaiting[0].firstName} ${awaiting[0].lastName}`, href: `/registrar/athletes/${awaiting[0].slug}` } : undefined}
+      primary={{ href: '/scout', label: 'Discover athletes' }}
       secondary={{ href: '/registrar', label: 'All athletes' }}
-      ring={{ value: data.length ? (published / data.length) * 100 : 0, caption: 'published', label: 'Share of your athletes whose families published the profile' }}
+      ring={{ value: data.length ? (published / data.length) * 100 : 0, caption: 'published', label: 'Share of your athletes with a published profile' }}
     />
   );
 }
@@ -194,12 +193,12 @@ function TalentHero({ requests, eyebrow = 'Discover talent' }: { requests: Conta
     <HeroCard
       eyebrow={eyebrow}
       title="Find your next prospect"
-      subtitle="Search verified athlete portfolios by sport, position, age and district. Families approve every contact request."
+      subtitle="Search verified athlete portfolios by sport, position, age and district. Athletes or their guardians approve contact requests."
       facts={[`${requests.length} requests sent`, `${pending} awaiting reply`, `${approved.length} approved`]}
       upNext={latestChat ? { icon: MessageSquare, label: 'Continue conversation', title: `${latestChat.athlete.firstName} ${latestChat.athlete.lastName}`, href: '/inbox' } : undefined}
       primary={{ href: '/scout', label: 'Search athletes' }}
       secondary={{ href: '/requests', label: 'Sent requests' }}
-      ring={{ value: decided ? (approved.length / decided) * 100 : 0, caption: 'requests approved', label: 'Share of answered requests that families approved' }}
+      ring={{ value: decided ? (approved.length / decided) * 100 : 0, caption: 'requests approved', label: 'Share of answered requests approved' }}
     />
   );
 }
@@ -235,8 +234,8 @@ function CoachHero({ token }: { token: string }) {
       badge={data.length === 1 ? data[0].organization.name : `${data.length} clubs`}
       title={athletes.length ? 'Follow your squad' : 'Your squad is empty for now'}
       subtitle={athletes.length
-        ? 'See each athlete’s statistics and national rank, and keep notes on what they are working on. Families read every note.'
-        : 'Athletes appear here once your club’s registrar adds them and their families confirm.'}
+        ? 'See each athlete’s statistics and national rank, and leave feedback for athletes or their guardians.'
+        : 'Athletes appear here once your club’s registrar adds them and their profiles are confirmed.'}
       facts={[`${athletes.length} athletes`, `${ranked} ranked`, `${athletes.length - withoutNotes.length} with notes`]}
       upNext={next ? { icon: Users, label: 'No notes yet', title: `${next.firstName} ${next.lastName}`, href: `/athletes/${next.slug}#coach-notes` } : undefined}
       primary={{ href: '/coach', label: 'My squad' }}
@@ -280,12 +279,12 @@ function ClubHero({ token }: { token: string }) {
       eyebrow="Your club"
       badge={org.verified ? 'Verified' : undefined}
       title={org.name}
-      subtitle={waiting ? `${waiting} roster ${waiting === 1 ? 'invite or request is' : 'invites or requests are'} waiting for an answer.` : 'Grow your roster by inviting athletes or accepting join requests from families.'}
+      subtitle={waiting ? `${waiting} roster ${waiting === 1 ? 'invite or request is' : 'invites or requests are'} waiting for an answer.` : 'Grow your roster by inviting athletes or accepting join requests.'}
       facts={[`${confirmed} on roster`, `${org.followers} followers`, org.district]}
       upNext={{ icon: Users, label: 'Manage', title: 'Roster and announcements', href: '#club-admin' }}
       primary={{ href: `/orgs/${org.slug}`, label: 'View club page' }}
       secondary={{ href: '/events/new', label: 'Host an event' }}
-      ring={{ value: total ? (confirmed / total) * 100 : 0, caption: 'roster confirmed', label: 'Share of roster invites confirmed by families' }}
+      ring={{ value: total ? (confirmed / total) * 100 : 0, caption: 'roster confirmed', label: 'Share of confirmed roster entries' }}
     />
   );
 }
@@ -307,7 +306,7 @@ function OrganizerHero({ token }: { token: string }) {
       <HeroCard
         eyebrow="Events"
         title="Plan your next event"
-        subtitle="Create a tryout, camp, tournament or workshop. Families register their athletes and get a QR pass for the gate."
+        subtitle="Create a tryout, camp, tournament or workshop. Participants get a QR pass when they register."
         primary={{ href: '/events/new', label: 'Create event' }}
         ring={{ value: 0, caption: 'no upcoming events', label: 'Upcoming events' }}
       />

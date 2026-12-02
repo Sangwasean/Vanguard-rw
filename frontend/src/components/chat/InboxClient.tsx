@@ -18,6 +18,21 @@ import { buttonClass } from '@/lib/ui';
 import { ChatShell, type LiveChatHandlers } from './ChatShell';
 
 const POLL_MS = 15_000;
+const MESSAGE_LIMIT = 200;
+
+function mergeMessages(current: ApiMessage[], incoming: ApiMessage[]): ApiMessage[] {
+  const byId = new Map(current.map((message) => [message.id, message]));
+  for (const message of incoming) {
+    const previous = byId.get(message.id);
+    // A poll that started before a reply to a trial invite may return its old status.
+    if (previous?.trial?.response && !message.trial?.response) continue;
+    byId.set(message.id, message);
+  }
+
+  return Array.from(byId.values())
+    .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt) || a.id.length - b.id.length || a.id.localeCompare(b.id))
+    .slice(-MESSAGE_LIMIT);
+}
 
 /**
  * The signed-in user's guardian-approved conversations.
@@ -32,7 +47,7 @@ export function InboxClient() {
       <div className="panel mx-auto max-w-xl p-6">
         <h2 className="text-2xl font-extrabold">Sign in to see your messages</h2>
         <p className="mt-2 text-sm text-mute">
-          Conversations open only after a parent or guardian approves a contact request.
+          Conversations open after the athlete or their parent or guardian approves a contact request.
         </p>
         <Link href="/login" className={buttonClass('primary', 'md', 'mt-5')}>Sign in</Link>
       </div>
@@ -61,7 +76,7 @@ function LiveInbox({ token }: { token: string }) {
 
   const refreshMessages = useCallback(async (conversationId: string) => {
     const list = await getMessages(token, conversationId);
-    setMessages((current) => ({ ...current, [conversationId]: list }));
+    setMessages((current) => ({ ...current, [conversationId]: mergeMessages(current[conversationId] ?? [], list) }));
     await markConversationRead(token, conversationId);
     setSummaries((current) => current?.map((s) => (s.id === conversationId ? { ...s, unread: 0 } : s)) ?? current);
   }, [token]);
@@ -83,14 +98,14 @@ function LiveInbox({ token }: { token: string }) {
     },
     onSend: async (conversationId, payload) => {
       const message = await sendMessage(token, conversationId, payload);
-      setMessages((current) => ({ ...current, [conversationId]: [...(current[conversationId] ?? []), message] }));
+      setMessages((current) => ({ ...current, [conversationId]: mergeMessages(current[conversationId] ?? [], [message]) }));
       void refreshList();
     },
     onAnswerTrial: async (conversationId, messageId, accepted) => {
       const updated = await respondToTrial(token, conversationId, messageId, accepted);
       setMessages((current) => ({
         ...current,
-        [conversationId]: (current[conversationId] ?? []).map((m) => (m.id === updated.id ? updated : m)),
+        [conversationId]: mergeMessages(current[conversationId] ?? [], [updated]),
       }));
     },
     onClose: async (conversationId) => {

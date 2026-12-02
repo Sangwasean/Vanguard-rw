@@ -3,7 +3,7 @@ import { SPORT_CONFIG } from './sports';
 import { SPORT_FIELDS } from './sport-fields';
 import { cellsOf, districtsOf, sectorsOf, villagesOf } from './geo';
 
-/** Every step the athlete form can show. Families see a short subset; registrars see them all. */
+/** Every step shown in the athlete profile form. */
 export type StepKey = 'basics' | 'sports' | 'details' | 'milestones' | 'consent' | 'review';
 
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -16,11 +16,10 @@ export const STEP_LABEL: Record<StepKey, string> = {
 };
 
 /**
- * Families and adult athletes enter only the basics. Positions, sport details and milestones come from a club
- * registrar, so the details scouts rely on are checked by the club rather than self-reported.
+ * Athlete owners provide their sports and sport details. Registrars enter roster details and milestones separately.
  */
-export const FAMILY_STEP_KEYS: readonly StepKey[] = ['basics', 'sports', 'consent', 'review'];
-export const REGISTRAR_STEP_KEYS: readonly StepKey[] = ['basics', 'sports', 'details', 'milestones', 'consent', 'review'];
+export const FAMILY_STEP_KEYS: readonly StepKey[] = ['basics', 'sports', 'details', 'consent', 'review'];
+export const REGISTRAR_STEP_KEYS: readonly StepKey[] = ['basics', 'sports', 'milestones', 'consent', 'review'];
 
 export const ATHLETE_STEPS = FAMILY_STEP_KEYS.map((key) => STEP_LABEL[key]);
 
@@ -61,6 +60,8 @@ export interface Draft {
   cell: string;
   village: string;
   bio: string;
+  heightCm: string;
+  weightKg: string;
   sports: SportKey[];
   primary: SportKey | '';
   details: Partial<Record<SportKey, SportDraft>>;
@@ -76,7 +77,7 @@ export interface StepProps {
 }
 
 export interface ValidateOptions {
-  /** Registrars must give positions, sides and styles; families may leave them for the club to enter. */
+  /** Registrar-created roster entries omit the sport details collected from the athlete owner. */
   registrar?: boolean;
   /** Athlete accounts are for adults managing their own profile, so they never name a guardian. */
   isAthlete?: boolean;
@@ -93,6 +94,8 @@ export const emptyDraft: Draft = {
   cell: '',
   village: '',
   bio: '',
+  heightCm: '',
+  weightKg: '',
   sports: [],
   primary: '',
   details: {},
@@ -199,13 +202,19 @@ export function validateStep(step: StepKey, draft: Draft, options: ValidateOptio
         errors[`${sport}.yearsPlaying`] = 'Enter a whole number between 0 and 20.';
       }
     }
+    if (draft.heightCm && (!/^\d+$/.test(draft.heightCm) || Number(draft.heightCm) < 80 || Number(draft.heightCm) > 250)) {
+      errors.heightCm = 'Enter a height between 80 and 250 cm.';
+    }
+    if (draft.weightKg && (!/^\d+(\.\d{1,2})?$/.test(draft.weightKg) || Number(draft.weightKg) < 20 || Number(draft.weightKg) > 250)) {
+      errors.weightKg = 'Enter a weight between 20 and 250 kg.';
+    }
   }
 
   if (step === 'consent') {
     if (!options.registrar && !options.isAthlete && age !== null && age < 18 && !draft.guardianRelationship) {
       errors.guardianRelationship = 'Choose your relationship to the athlete.';
     }
-    if (!draft.consent) errors.consent = 'Confirm before saving the draft.';
+    if (!draft.consent) errors.consent = 'Confirm before publishing the profile.';
   }
 
   return errors;
@@ -224,6 +233,8 @@ export interface AthleteDraftPayload {
     village?: string | null;
   };
   bio?: string | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
   sports: {
     sport: SportKey;
     isPrimary: boolean;
@@ -238,12 +249,14 @@ export interface AthleteDraftPayload {
 }
 
 /**
- * The API payload for the draft. Family submissions leave out sport details and milestones (a registrar enters those);
- * registrar submissions include everything except the guardian relationship, which the family adds on confirmation.
+ * API payload for a profile. Owners submit their sport details; registrar submissions omit owner-managed details and
+ * include roster milestones. A family supplies guardian relationship and confirmation when claiming a roster entry.
  */
-export function toPayload(draft: Draft, options: { registrar?: boolean } = {}): AthleteDraftPayload {
+export function toPayload(draft: Draft, options: { registrar?: boolean; includeSportDetails?: boolean; includePhysicalDetails?: boolean } = {}): AthleteDraftPayload {
   const age = ageFromDob(draft.dob);
   const full = options.registrar === true;
+  const includeSportDetails = options.includeSportDetails !== false;
+  const includePhysicalDetails = options.includePhysicalDetails !== false;
   return {
     firstName: draft.firstName.trim(),
     lastName: draft.lastName.trim(),
@@ -257,15 +270,17 @@ export function toPayload(draft: Draft, options: { registrar?: boolean } = {}): 
       village: draft.village || undefined,
     },
     bio: draft.bio.trim() || undefined,
+    heightCm: includePhysicalDetails && draft.heightCm ? Number(draft.heightCm) : undefined,
+    weightKg: includePhysicalDetails && draft.weightKg ? Number(draft.weightKg) : undefined,
     sports: draft.sports.map((sport) => {
       const details = draft.details[sport] ?? emptySportDraft();
       return {
         sport,
         isPrimary: sport === draft.primary,
-        position: full ? details.position || undefined : undefined,
-        dominantSide: full ? details.dominantSide || undefined : undefined,
-        yearsPlaying: full && details.yearsPlaying !== '' ? Number(details.yearsPlaying) : undefined,
-        style: full ? details.style || undefined : undefined,
+        position: includeSportDetails ? details.position || undefined : undefined,
+        dominantSide: includeSportDetails ? details.dominantSide || undefined : undefined,
+        yearsPlaying: includeSportDetails && details.yearsPlaying !== '' ? Number(details.yearsPlaying) : undefined,
+        style: includeSportDetails ? details.style || undefined : undefined,
       };
     }),
     milestones: full ? draft.milestones : undefined,
@@ -287,6 +302,8 @@ export function fromPayload(profile: AthleteDraftPayload): Draft {
     cell: profile.location.cell ?? '',
     village: profile.location.village ?? '',
     bio: profile.bio ?? '',
+    heightCm: profile.heightCm?.toString() ?? '',
+    weightKg: profile.weightKg?.toString() ?? '',
     sports: profile.sports.map(({ sport }) => sport),
     primary: profile.sports.find(({ isPrimary }) => isPrimary)?.sport ?? '',
     details: Object.fromEntries(
@@ -323,6 +340,8 @@ export function fromProfile(athlete: AthleteProfile): Draft {
     cell: athlete.cell ?? '',
     village: athlete.village ?? '',
     bio: athlete.bio ?? '',
+    heightCm: athlete.heightCm?.toString() ?? '',
+    weightKg: athlete.weightKg?.toString() ?? '',
     sports: sports.map(({ sport }) => sport),
     primary: sports.find((sport) => sport.isPrimary)?.sport ?? sports[0]?.sport ?? '',
     details: Object.fromEntries(
@@ -336,7 +355,7 @@ export function fromProfile(athlete: AthleteProfile): Draft {
         },
       ]),
     ),
-    milestones: athlete.milestones.map(({ title, sport, achievedOn, source }) => ({ title, sport, achievedOn, source: source ?? null })),
+    milestones: athlete.milestones.filter((milestone) => !milestone.publishedAt).map(({ title, sport, achievedOn, source }) => ({ title, sport, achievedOn, source: source ?? null })),
     guardianRelationship: athlete.guardianRelationship ?? '',
     consent: false,
   };

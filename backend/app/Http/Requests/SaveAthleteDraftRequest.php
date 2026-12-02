@@ -26,8 +26,8 @@ class SaveAthleteDraftRequest extends FormRequest
     }
 
     /**
-     * Families enter only the basics; positions, dominant side, style and milestones are entered by a club registrar
-     * so scouts can rely on them. Registrar requests override this to require the full sport details.
+     * Athlete owners supply their own physical and sport details. Registrar requests explicitly prohibit editing those
+     * fields, so a club cannot overwrite what the family entered.
      */
     protected function requiresSportDetails(): bool
     {
@@ -61,6 +61,8 @@ class SaveAthleteDraftRequest extends FormRequest
             'location.cell' => ['nullable', 'string', 'max:80'],
             'location.village' => ['nullable', 'string', 'max:80'],
             'bio' => ['nullable', 'string', 'max:300'],
+            'heightCm' => ['nullable', 'integer', 'between:80,250'],
+            'weightKg' => ['nullable', 'numeric', 'between:20,250'],
             'sports' => ['required', 'array', 'list', 'min:1', 'max:7'],
             'sports.*' => ['required', 'array:sport,isPrimary,position,dominantSide,yearsPlaying,style'],
             'sports.*.sport' => ['required', 'distinct', Rule::in(array_keys(self::POSITIONS))],

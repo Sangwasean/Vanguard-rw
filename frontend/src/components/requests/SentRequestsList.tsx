@@ -7,7 +7,7 @@ import { formatDate, fullName } from '@/lib/utils';
 import { Chip } from '@/components/ui/Chip';
 
 const STATUS_LABEL: Record<ContactRequestStatus, string> = {
-  PENDING: 'Waiting for guardian',
+  PENDING: 'Waiting for a response',
   APPROVED: 'Approved',
   DENIED: 'Declined',
 };
@@ -71,7 +71,9 @@ export function SentRequestsList({ token, limit }: { token: string; limit?: numb
             {!limit && <p className="mt-1 line-clamp-2 text-sm">{request.message}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Chip tone={STATUS_TONE[request.status]}>{STATUS_LABEL[request.status]}</Chip>
+            <Chip tone={STATUS_TONE[request.status]}>
+              {request.status === 'PENDING' && request.recipientIsAthlete === true ? 'Waiting for athlete' : STATUS_LABEL[request.status]}
+            </Chip>
             {request.status === 'APPROVED' && request.conversationId && (
               <Link href="/inbox" className="text-sm font-semibold text-pitch-dark hover:underline">Open chat</Link>
             )}

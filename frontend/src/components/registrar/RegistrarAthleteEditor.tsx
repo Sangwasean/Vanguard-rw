@@ -72,7 +72,7 @@ export function RegistrarAthleteEditor({ token, slug }: { token: string; slug: s
         <p className="flex items-start gap-2 rounded-2xl border border-sun bg-sun-soft/70 p-4 text-sm">
           <Mail className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            Waiting for {athlete.ownerEmail ? <strong>{athlete.ownerEmail}</strong> : 'the family'} to confirm. The profile stays
+            Waiting for {athlete.ownerEmail ? <strong>{athlete.ownerEmail}</strong> : 'the athlete or guardian'} to confirm. The profile stays
             private until they do. If they have no Vanguard account yet, we emailed them an invitation.
           </span>
         </p>

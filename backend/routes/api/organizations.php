@@ -17,7 +17,7 @@ Route::get('/organizations', [OrganizationController::class, 'index']);
 Route::get('/organizations/{organization}', [OrganizationController::class, 'show']);
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/organizations', [OrganizationController::class, 'store']);
+    Route::post('/organizations', [OrganizationController::class, 'store'])->middleware('throttle:scout-application');
     Route::put('/organizations/{organization}', [OrganizationController::class, 'update']);
     Route::get('/me/organizations', [OrganizationController::class, 'mine']);
     Route::get('/me/followed-organizations', [OrganizationFollowController::class, 'index']);

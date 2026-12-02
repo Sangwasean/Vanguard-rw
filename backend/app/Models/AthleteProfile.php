@@ -23,6 +23,8 @@ use Illuminate\Support\Carbon;
     'cell',
     'village',
     'bio',
+    'height_cm',
+    'weight_kg',
     'guardian_relationship',
 ])]
 class AthleteProfile extends Model
@@ -41,6 +43,8 @@ class AthleteProfile extends Model
     {
         return [
             'date_of_birth' => 'date',
+            'height_cm' => 'integer',
+            'weight_kg' => 'float',
             'verified_at' => 'datetime',
             'published_at' => 'datetime',
             'owner_confirmed_at' => 'datetime',

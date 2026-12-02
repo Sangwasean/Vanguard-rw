@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
 use App\Http\Resources\Concerns\DescribesParticipants;
 use App\Models\ContactRequest;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class ContactRequestResource extends JsonResource
             'athlete' => new AthleteProfileResource($this->athleteProfile),
             'requester' => $this->requesterSummary($this->requester),
             'guardian' => $viewerIsGuardian ? null : $this->guardianSummary($this->guardian),
+            'recipientIsAthlete' => $this->guardian->hasRole(Role::Athlete),
             'conversationId' => $this->conversation ? (string) $this->conversation->id : null,
             'sentAt' => $this->created_at->toIso8601String(),
             'decidedAt' => $this->decided_at?->toIso8601String(),

@@ -23,7 +23,7 @@ export function CoachGate({ children }: { children: (token: string) => React.Rea
   if (apiRole(apiUser) !== 'COACH') {
     return (
       <NoticeCard icon={UsersRound} title="This page is for coaches" actions={<Link href="/dashboard" className={buttonClass('primary', 'md')}>Back to dashboard</Link>}>
-        Coaches choose “Coach a team” when they sign up, then their club adds them to its staff.
+        Coaches choose “Create coach profile” during setup, then their club adds them to its staff.
       </NoticeCard>
     );
   }

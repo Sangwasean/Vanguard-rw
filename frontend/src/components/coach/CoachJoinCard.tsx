@@ -113,7 +113,7 @@ export function CoachJoinCard({ token, org }: { token: string; org: { slug: stri
           <button type="submit" disabled={busy} className={buttonClass('primary', 'md', 'w-full')}>
             {busy ? 'Sending…' : 'Ask to coach here'}
           </button>
-          <p className="text-xs text-mute">Once the club accepts, you can follow its athletes and keep notes for their families.</p>
+          <p className="text-xs text-mute">Once the club accepts, you can follow its athletes and leave notes for them or their guardians.</p>
         </form>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}

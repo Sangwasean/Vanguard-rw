@@ -71,7 +71,8 @@ class EventRegistration extends Model
     public static function ageOn(AthleteProfile $athlete, Event $event): int
     {
         $eventDay = $event->starts_at->copy()->setTimezone(AthleteProfile::TIMEZONE)->startOfDay();
+        $birthDay = $athlete->date_of_birth->copy()->shiftTimezone(AthleteProfile::TIMEZONE);
 
-        return (int) $athlete->date_of_birth->diffInYears($eventDay);
+        return (int) $birthDay->diffInYears($eventDay);
     }
 }

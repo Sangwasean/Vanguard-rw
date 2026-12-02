@@ -56,7 +56,6 @@ export function AthleteClaimsPanel({ token }: { token: string }) {
 
 function ClaimItem({ claim, token, onDone }: { claim: AthleteClaim; token: string; onDone: (roleMayHaveChanged: boolean) => void }) {
   const [relationship, setRelationship] = useState<'parent' | 'legal_guardian' | ''>('');
-  const [publish, setPublish] = useState(true);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
 
@@ -68,7 +67,7 @@ function ClaimItem({ claim, token, onDone }: { claim: AthleteClaim; token: strin
     setBusy(true);
     setFailure('');
     try {
-      await confirmAthleteClaim(token, claim.slug, { publish, ...(relationship ? { guardianRelationship: relationship } : {}) });
+      await confirmAthleteClaim(token, claim.slug, { publish: true, ...(relationship ? { guardianRelationship: relationship } : {}) });
       onDone(true);
     } catch (cause) {
       setFailure(cause instanceof AuthApiError ? cause.message : 'Could not confirm. Try again.');
@@ -121,10 +120,7 @@ function ClaimItem({ claim, token, onDone }: { claim: AthleteClaim; token: strin
           />
         </div>
       )}
-      <label className="mt-3 flex min-h-11 items-center gap-3 text-sm font-medium">
-        <input type="checkbox" className="size-5 accent-pitch" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
-        Publish now so approved scouts and clubs can find {claim.firstName}
-      </label>
+      <p className="mt-3 text-sm text-mute">Confirming publishes this profile so approved scouts and clubs can find {claim.firstName}.</p>
 
       {failure && <p role="alert" className="mt-2 text-sm text-danger">{failure}</p>}
       <div className="mt-3 flex flex-wrap gap-2">

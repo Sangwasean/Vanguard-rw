@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CheckInRequest;
 use App\Http\Requests\SyncCheckInsRequest;
 use App\Http\Resources\EventAttendeeResource;
+use App\Http\Resources\EventScoutAthleteResource;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Services\Events\EventRegistrationService;
@@ -33,6 +34,22 @@ class EventCheckInController extends Controller
             ->each(fn (EventRegistration $registration) => $registration->setRelation('event', $event));
 
         return EventAttendeeResource::collection($registrations)
+            ->response()
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    /** The registration list for the host and approved scouts. */
+    public function registeredAthletes(Event $event): JsonResponse
+    {
+        abort_unless(Gate::any(['viewHostRegistrations', 'viewRegisteredAthletes'], $event), 403);
+
+        $athletes = $event->registrations()
+            ->with('athleteProfile.sports')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (EventRegistration $registration) => $registration->athleteProfile);
+
+        return EventScoutAthleteResource::collection($athletes)
             ->response()
             ->header('Cache-Control', 'private, no-store');
     }

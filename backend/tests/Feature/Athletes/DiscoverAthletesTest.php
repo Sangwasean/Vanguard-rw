@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Models\AthleteProfile;
+use App\Models\Organization;
 use App\Models\ScoutApplication;
 use App\Models\User;
 
@@ -14,16 +15,26 @@ function discover(string $token, array $query = [])
     return test()->withToken($token)->getJson('/api/v1/discover/athletes?'.http_build_query($query));
 }
 
-it('lets approved scouts, clubs and admins search', function (Role $role) {
+it('lets approved scouts, verified organisations and platform admins search', function (Role $role) {
     AthleteProfile::factory()->create();
     $user = $role === Role::Scout
         ? User::factory()->approvedScout()->create()
         : User::factory()->withRole($role)->create();
+    if ($role === Role::OrgAdmin) {
+        Organization::factory()->verified()->administeredBy($user)->create();
+    }
 
     discover(bearerFor($user))
         ->assertOk()
         ->assertJsonCount(1, 'data');
 })->with([Role::Scout, Role::OrgAdmin, Role::SuperAdmin]);
+
+it('refuses admins of unverified organisations', function () {
+    $admin = User::factory()->withRole(Role::OrgAdmin)->create();
+    Organization::factory()->administeredBy($admin)->create();
+
+    discover(bearerFor($admin))->assertForbidden();
+});
 
 it('refuses scouts an administrator has not approved', function (string $state) {
     AthleteProfile::factory()->create();

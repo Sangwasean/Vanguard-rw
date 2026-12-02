@@ -7,10 +7,12 @@ use App\Enums\NotificationKind;
 use App\Enums\Role;
 use App\Enums\RosterStatus;
 use App\Models\AthleteCoachNote;
+use App\Models\AthleteMilestone;
 use App\Models\AthleteProfile;
 use App\Models\AthleteVerification;
 use App\Models\CoachJoinRequest;
 use App\Models\ContactRequest;
+use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\Message;
 use App\Models\Organization;
@@ -35,17 +37,55 @@ class Notifier
 
     private const INBOX = '/inbox';
 
+    /** @param Collection<int, User> $recipients */
+    public function milestoneMentioned(AthleteMilestone $milestone, Collection $recipients): void
+    {
+        $this->sendMany($recipients, new PlatformNotification(
+            NotificationKind::MilestoneMention,
+            'You were tagged in a milestone',
+            "{$this->athleteNameForOthers($milestone->athleteProfile)} · {$milestone->title}",
+            "/feed/milestones/{$milestone->id}",
+            ['milestone_id' => $milestone->id],
+        ));
+    }
+
+    public function eventInvited(Event $event, AthleteProfile $athlete): void
+    {
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::TrialInvite,
+            "Event invitation for {$athlete->first_name}",
+            "{$event->host_name} invited {$athlete->first_name} to {$event->title}.",
+            "/events/{$event->id}",
+            ['event_id' => $event->id],
+        ));
+    }
+
+    public function eventInvitationAnswered(Event $event, AthleteProfile $athlete, bool $accepted): void
+    {
+        $decision = $accepted ? 'accepted' : 'declined';
+        $name = $this->athleteNameForOthers($athlete);
+        $this->send($event->organizer, new PlatformNotification(
+            NotificationKind::TrialResponse,
+            "Event invitation {$decision}",
+            "The invitation for {$name} to {$event->title} was {$decision}.",
+            "/events/{$event->id}",
+            ['event_id' => $event->id],
+        ));
+    }
+
     public function contactRequestReceived(ContactRequest $request): void
     {
         $athlete = $request->athleteProfile;
         $requester = $request->requester;
         $organisation = $requester->scoutApplication?->organisation;
+        $selfManaged = $request->guardian->hasRole(Role::Athlete);
 
         $this->send($request->guardian, new PlatformNotification(
             NotificationKind::ContactRequest,
-            "New request to contact {$athlete->first_name}",
+            $selfManaged ? 'New contact request' : "New request to contact {$athlete->first_name}",
             $this->fullName($requester).($organisation ? " from {$organisation}" : '')
-                ." wants to message you about {$athlete->first_name}. Nothing is shared until you approve.",
+                .($selfManaged ? ' wants to message you.' : " wants to message you about {$athlete->first_name}.")
+                .' You decide whether to open a conversation.',
             self::DASHBOARD,
             ['contact_request_id' => $request->id],
         ));
@@ -55,19 +95,22 @@ class Notifier
     {
         $athleteName = $this->athleteNameForOthers($request->athleteProfile);
         $approved = $request->status === ContactRequestStatus::Approved;
+        $selfManaged = $request->guardian->hasRole(Role::Athlete);
 
         $this->send($request->requester, $approved
             ? new PlatformNotification(
                 NotificationKind::RequestApproved,
                 'Request approved',
-                "{$this->firstName($request->guardian)} approved your request about {$athleteName}. You can message now, and the guardian sees every message.",
+                $selfManaged
+                    ? "{$athleteName} approved your request. You can message them now."
+                    : "{$this->firstName($request->guardian)} approved your request about {$athleteName}. You can message now, and the guardian sees every message.",
                 self::INBOX,
                 ['contact_request_id' => $request->id],
             )
             : new PlatformNotification(
                 NotificationKind::RequestDenied,
                 'Request declined',
-                "The guardian declined your request about {$athleteName}.",
+                $selfManaged ? "{$athleteName} declined your request." : "The guardian declined your request about {$athleteName}.",
                 null,
                 ['contact_request_id' => $request->id],
             ));
@@ -139,10 +182,14 @@ class Notifier
         $athlete = $entry->athleteProfile;
 
         if ($entry->isGuardianRequest()) {
+            $applicant = $this->athleteNameForOthers($athlete);
+            if (! $entry->invitedBy?->hasRole(Role::Athlete)) {
+                $applicant .= "'s guardian";
+            }
             $this->sendMany($organization->admins, new PlatformNotification(
                 NotificationKind::RosterRequest,
                 'New request to join your roster',
-                "{$this->athleteNameForOthers($athlete)}'s guardian asked to join {$organization->name}.",
+                "{$applicant} asked to join {$organization->name}.",
                 self::DASHBOARD,
                 ['roster_entry_id' => $entry->id],
             ));
@@ -187,10 +234,14 @@ class Notifier
             return;
         }
 
+        $recipient = $this->athleteNameForOthers($athlete);
+        if (! $athlete->owner?->hasRole(Role::Athlete)) {
+            $recipient .= "'s guardian";
+        }
         $this->sendMany($organization->admins, new PlatformNotification(
             $kind,
-            $confirmed ? 'Guardian confirmed a roster spot' : 'Guardian declined a roster invite',
-            "{$this->athleteNameForOthers($athlete)}'s guardian ".($confirmed ? 'confirmed' : 'declined')." the invite to {$organization->name}.",
+            $confirmed ? 'Roster invitation accepted' : 'Roster invitation declined',
+            "{$recipient} ".($confirmed ? 'accepted' : 'declined')." the invite to {$organization->name}.",
             self::DASHBOARD,
             ['roster_entry_id' => $entry->id],
         ));
@@ -412,7 +463,7 @@ class Notifier
 
     private function firstName(User $user): string
     {
-        return $user->first_name ?: 'The guardian';
+        return $user->first_name ?: ($user->hasRole(Role::Athlete) ? 'The athlete' : 'The guardian');
     }
 
     private function fullName(User $user): string

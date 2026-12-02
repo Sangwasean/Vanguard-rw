@@ -25,7 +25,9 @@ export function HostGate({ children, action }: { children: React.ReactNode; acti
     );
   }
 
-  if (!role || !EVENT_HOST_ROLES.includes(role)) {
+  const registrarMatchAccess = role === 'REGISTRAR'
+    && ['create an event', 'edit this event', 'open check-in'].includes(action);
+  if (!role || (!EVENT_HOST_ROLES.includes(role) && !registrarMatchAccess)) {
     return (
       <GateNotice title="Only event hosts can do this" body="Academies, clubs and event organisers create and run events. Ask a platform admin if your account should be one.">
         <Link href="/events" className={buttonClass('primary', 'md')}>Browse events</Link>

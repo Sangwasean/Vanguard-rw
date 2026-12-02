@@ -97,7 +97,20 @@ class User extends Authenticatable
             return $this->isLinkedCoach();
         }
 
-        return $this->hasRole(...Role::talentViewers());
+        if ($this->hasRole(Role::OrgAdmin)) {
+            return Organization::query()
+                ->whereHas('admins', fn ($query) => $query->whereKey($this->id))
+                ->whereNotNull('verified_at')
+                ->exists();
+        }
+
+        return $this->hasRole(Role::SuperAdmin);
+    }
+
+    /** Registrars may browse published portfolios, but this does not grant contact or statistics permissions. */
+    public function canSearchAthletes(): bool
+    {
+        return $this->hasRole(Role::Registrar) || $this->canViewTalent();
     }
 
     /** @return BelongsToMany<Organization, $this> */

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\OrganizationType;
+use App\Enums\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,7 @@ class SaveOrganizationRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'type' => ['required', Rule::enum(OrganizationType::class)],
+            'country' => ['nullable', 'string', Rule::in(['Rwanda'])],
             'sports' => ['required', 'array', 'list', 'min:1', 'max:7'],
             'sports.*' => ['required', 'distinct', Rule::in(array_keys(SaveAthleteDraftRequest::POSITIONS))],
             'province' => ['required', 'string', 'max:80'],
@@ -40,7 +42,14 @@ class SaveOrganizationRequest extends FormRequest
             'ageGroups.*' => ['required', 'string', 'max:12'],
             'schedule' => ['nullable', 'string', 'max:120'],
             'facilities' => ['nullable', 'string', 'max:160'],
-            'adminEmail' => [Rule::requiredIf($isCreating), Rule::prohibitedIf(! $isCreating), 'email', 'exists:users,email'],
+            'contactEmail' => ['nullable', 'email:rfc', 'max:255'],
+            'affiliation' => ['nullable', 'string', 'max:160'],
+            'licenseNumber' => ['nullable', 'string', 'max:100'],
+            'adminEmail' => [
+                Rule::requiredIf($isCreating && $this->user()?->hasRole(Role::SuperAdmin)),
+                Rule::prohibitedIf(! $isCreating || ! $this->user()?->hasRole(Role::SuperAdmin)),
+                'email', 'exists:users,email',
+            ],
         ];
     }
 
@@ -53,6 +62,13 @@ class SaveOrganizationRequest extends FormRequest
             function (Validator $validator): void {
                 if ($validator->errors()->isNotEmpty()) {
                     return;
+                }
+
+                $data = $validator->validated();
+                if ($this->isMethod('post')
+                    && ! $this->user()?->hasRole(Role::SuperAdmin)
+                    && ! in_array($data['type'], [OrganizationType::Club->value, OrganizationType::Academy->value, OrganizationType::Federation->value], true)) {
+                    $validator->errors()->add('type', 'Choose a club, academy, or federation profile.');
                 }
 
                 $locations = json_decode(file_get_contents(resource_path('data/rwanda-locations.json')), true, flags: JSON_THROW_ON_ERROR);
@@ -85,6 +101,7 @@ class SaveOrganizationRequest extends FormRequest
         return [
             'name' => $validated['name'],
             'type' => $validated['type'],
+            'country' => $validated['country'] ?? 'Rwanda',
             'sports' => $validated['sports'],
             'province' => $validated['province'],
             'district' => $validated['district'],
@@ -94,6 +111,9 @@ class SaveOrganizationRequest extends FormRequest
             'age_groups' => $validated['ageGroups'],
             'schedule' => $validated['schedule'] ?? null,
             'facilities' => $validated['facilities'] ?? null,
+            'contact_email' => $validated['contactEmail'] ?? null,
+            'affiliation' => $validated['affiliation'] ?? null,
+            'license_number' => $validated['licenseNumber'] ?? null,
         ];
     }
 }

@@ -91,7 +91,7 @@ class AthleteVerificationService
 
             if ($athlete->date_of_birth->toDateString() !== $documentDateOfBirth) {
                 throw ValidationException::withMessages([
-                    'document_date_of_birth' => 'The date of birth on the document does not match the profile. Reject it and ask the guardian to correct the profile.',
+                    'document_date_of_birth' => 'The date of birth on the document does not match the profile. Reject it and ask for the profile to be corrected.',
                 ]);
             }
 

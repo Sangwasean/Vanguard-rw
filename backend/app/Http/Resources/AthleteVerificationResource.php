@@ -32,6 +32,7 @@ class AthleteVerificationResource extends JsonResource
                 'athleteName' => trim($this->athleteProfile->first_name.' '.$this->athleteProfile->last_name),
                 'athleteSlug' => $this->athleteProfile->slug,
                 'guardianName' => $this->guardianName(),
+                'selfManaged' => (bool) $this->athleteProfile->owner?->hasRole(Role::Athlete),
                 'claimedDob' => $this->athleteProfile->date_of_birth->toDateString(),
                 'submittedDob' => $this->claimed_date_of_birth->toDateString(),
                 'documentDob' => $this->document_date_of_birth?->toDateString(),

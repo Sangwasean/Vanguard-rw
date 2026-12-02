@@ -125,7 +125,7 @@ class OrganizationRosterController extends Controller
             RosterStatus::Pending => 'This athlete already has a pending invitation.',
             RosterStatus::Confirmed => 'This athlete is already on the roster.',
             RosterStatus::Declined => $entry->responded_at?->gt(now()->subDays(self::REINVITE_AFTER_DECLINE_DAYS))
-                ? 'The athlete’s guardian declined recently. You can invite again after '.self::REINVITE_AFTER_DECLINE_DAYS.' days.'
+                ? 'The invitation was declined recently. You can invite again after '.self::REINVITE_AFTER_DECLINE_DAYS.' days.'
                 : null,
             RosterStatus::Removed => null,
         };

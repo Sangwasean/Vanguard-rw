@@ -6,7 +6,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
+  Building2,
+  Landmark,
   ClipboardList,
   Search,
   UserRound,
@@ -16,11 +17,11 @@ import { SetupFrame } from '@/components/layout/SetupFrame';
 import { StepBasics } from '@/components/wizard/StepBasics';
 import { StepReview } from '@/components/wizard/StepReview';
 import { StepSports } from '@/components/wizard/StepSports';
+import { StepSportDetails } from '@/components/wizard/StepSportDetails';
 import { StepVerify } from '@/components/wizard/StepVerify';
 import {
+  completeAthleteOnboarding,
   completeOnboarding,
-  getAthleteDraft,
-  saveAthleteDraft,
   type OnboardingGoal,
 } from '@/lib/auth';
 import { useSession } from '@/lib/session';
@@ -31,7 +32,6 @@ import {
   ONBOARDING_QUICK_STEPS,
   emptyDraft,
   fid,
-  fromPayload,
   toPayload,
   validateStep,
   FAMILY_STEP_KEYS,
@@ -42,38 +42,52 @@ import {
 const GOALS = [
   {
     key: 'my_profile',
-    label: 'Create my athlete profile',
-    description: 'For athletes aged 18 or over. Your club’s registrar adds your positions, statistics and milestones.',
+    label: 'Create athlete profile',
+    description: 'For athletes aged 18 or over. Add your sports, positions, height, weight and years playing.',
     icon: UserRound,
     next: '/dashboard',
   },
   {
     key: 'manage_athlete',
-    label: 'Manage a child’s profile',
+    label: 'Create athlete profile for my child',
     description: 'Set up a profile for an athlete you are the parent or legal guardian of.',
     icon: UsersRound,
     next: '/dashboard',
   },
   {
     key: 'discover',
-    label: 'Discover athletes',
-    description: 'Filter verified athletes by sport, position, age, and Rwanda location.',
+    label: 'Create scout profile',
+    description: 'Apply to become a verified scout and search athlete profiles after approval.',
     icon: Search,
-    next: '/scout',
+    next: '/scout/apply',
   },
   {
     key: 'coach',
-    label: 'Coach a team',
-    description: 'For club and academy coaches. Your club adds you to its staff, then you can follow your athletes and keep notes.',
+    label: 'Create coach profile',
+    description: 'List your sports, coaching roles, experience, qualifications and club affiliations.',
     icon: ClipboardList,
-    next: '/coach',
+    next: '/coach/profile',
   },
   {
-    key: 'organize',
-    label: 'Explore events and tryouts',
-    description: 'Find upcoming camps, open tryouts, and club academies across Rwanda.',
-    icon: CalendarDays,
-    next: '/events',
+    key: 'create_club_academy',
+    label: 'Create club / academy profile',
+    description: 'Register a club or academy, list its sports and location, and add its licence or federation affiliation.',
+    icon: Building2,
+    next: '/orgs/create-club',
+  },
+  {
+    key: 'create_organization',
+    label: 'Create organisation profile',
+    description: 'For a larger sports body such as a federation or national association.',
+    icon: Landmark,
+    next: '/orgs/create-federation',
+  },
+  {
+    key: 'registrar',
+    label: 'Create registrar profile',
+    description: 'Create a registrar account. An organisation administrator must appoint you before you can manage its athletes.',
+    icon: ClipboardList,
+    next: '/registrar',
   },
 ] as const;
 
@@ -89,13 +103,14 @@ export default function OnboardingPage() {
 
   const [step, setStep] = useState(0);
   const [chosenGoal, setGoal] = useState<OnboardingGoal | ''>('');
-  /** Until the user picks a goal, fall back to the one saved on their account. */
-  const goal: OnboardingGoal | '' = chosenGoal || apiUser?.onboarding_goal || '';
+  /** Ignore retired onboarding goals so accounts mid-setup can choose a current path. */
+  const savedGoal = apiUser?.onboarding_goal;
+  const goal: OnboardingGoal | '' = chosenGoal || (GOALS.some((option) => option.key === savedGoal) ? savedGoal as OnboardingGoal : '');
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [hasExistingDraft, setHasExistingDraft] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [completedHere, setCompletedHere] = useState(false);
 
   const selected = GOALS.find((option) => option.key === goal);
   const athleteMode = isAthleteGoal(goal);
@@ -106,27 +121,10 @@ export default function OnboardingPage() {
   const validateOptions = { isAthlete: goal === 'my_profile' };
 
   useEffect(() => {
-    if (ready && apiUser?.is_onboarded) {
+    if (ready && apiUser?.is_onboarded && !completedHere) {
       router.replace('/dashboard');
     }
-  }, [ready, apiUser?.is_onboarded, router]);
-
-  useEffect(() => {
-    if (!accessToken || apiUser?.is_onboarded) return;
-    let active = true;
-    getAthleteDraft(accessToken)
-      .then(({ data }) => {
-        if (!active || !data) return;
-        setDraft(fromPayload(data));
-        setHasExistingDraft(true);
-      })
-      .catch(() => {
-        /* Fresh draft starts empty if none exists yet */
-      });
-    return () => {
-      active = false;
-    };
-  }, [accessToken, apiUser?.is_onboarded]);
+  }, [ready, apiUser?.is_onboarded, completedHere, router]);
 
   useEffect(() => {
     heading.current?.focus();
@@ -155,7 +153,7 @@ export default function OnboardingPage() {
   function selectGoal(nextGoal: OnboardingGoal) {
     setGoal(nextGoal);
     setError('');
-    if (nextGoal === 'my_profile' && !hasExistingDraft && apiUser) {
+    if (nextGoal === 'my_profile' && apiUser) {
       setDraft((current) => ({
         ...current,
         firstName: current.firstName || apiUser.first_name || '',
@@ -185,8 +183,9 @@ export default function OnboardingPage() {
       setBusy(true);
       try {
         const updatedUser = await completeOnboarding(accessToken, selected.key);
+        setCompletedHere(true);
         updateApiUser(updatedUser);
-        router.replace('/dashboard');
+        router.replace(selected.next);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Could not finish setup. Try again.');
         setBusy(false);
@@ -208,10 +207,8 @@ export default function OnboardingPage() {
 
     setBusy(true);
     try {
-      const [updatedUser] = await Promise.all([
-        completeOnboarding(accessToken, selected.key),
-        saveAthleteDraft(accessToken, toPayload(draft)),
-      ]);
+      const updatedUser = await completeAthleteOnboarding(accessToken, selected.key as 'my_profile' | 'manage_athlete', toPayload(draft));
+      setCompletedHere(true);
       updateApiUser(updatedUser);
       router.replace('/dashboard');
     } catch (cause) {
@@ -341,6 +338,7 @@ export default function OnboardingPage() {
             <div className="mt-6">
               {athleteStepKey === 'basics' && <StepBasics {...stepProps} />}
               {athleteStepKey === 'sports' && <StepSports {...stepProps} />}
+              {athleteStepKey === 'details' && <StepSportDetails {...stepProps} />}
               {athleteStepKey === 'consent' && <StepVerify {...stepProps} isAthlete={goal === 'my_profile'} />}
               {athleteStepKey === 'review' && (
                 <StepReview

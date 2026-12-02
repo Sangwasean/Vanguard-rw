@@ -33,7 +33,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
       'Not to browse events and clubs: they are public. You need an account to create an athlete profile, register for events, or contact families, and only approved scouts, coaches and clubs can view athlete portfolios.',
     details: [
       'Scouts and coaches apply for verification after signing up. A Vanguard admin checks their club and credentials before they can search athletes.',
-      'A profile draft stays private to your account until you choose to publish it.',
+      'Your athlete profile is published automatically when you finish creating it.',
     ],
     link: { href: '/events', label: 'Browse events' },
   },
@@ -58,7 +58,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
       'Athlete details: name, date of birth, competition category, and location in Rwanda down to the village if you wish.',
       'Sports: choose one or more sports and the main one, then add position, dominant side or style, and years playing.',
       'Milestones: achievements such as a school team selection or a tournament award.',
-      'Consent: for athletes under 18, confirm you are their parent or legal guardian. Then review, save the private draft, and publish when ready.',
+      'Sport details: add positions and years playing, plus optional height and weight. Consent: for athletes under 18, confirm you are their parent or legal guardian. Your profile publishes when you finish.',
     ],
     link: { href: '/register', label: 'Create an account' },
   },
@@ -70,7 +70,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
       'Minors cannot save or publish a profile without explicit parent or legal guardian relationship confirmation and consent.',
     details: [
       'When an athlete’s date of birth indicates they are under 18, the setup flow requires the account holder to declare their relationship (Parent or Legal Guardian) and explicitly check the safeguarding consent confirmation.',
-      'Private drafts are excluded from public discovery, and direct contact details are never exposed on public portfolio pages.',
+      'Profiles created for minors require parent or legal guardian consent. Direct contact details are never exposed on public portfolio pages.',
     ],
   },
   {
@@ -125,7 +125,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
     summary:
       'Events and clubs are public. Athlete portfolios are only shown to signed-in, approved scouts, coaches, and clubs, and to the family that manages the profile.',
     details: [
-      'A draft stays private to your account until you choose to publish it.',
+      'An athlete profile is published when its owner finishes creating it. Profiles entered by a registrar stay hidden until the family confirms them.',
       'Scouts and clubs see an athlete’s age and district, never the date of birth or home village, and only the first letter of a minor’s last name.',
     ],
   },

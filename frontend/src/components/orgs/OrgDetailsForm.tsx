@@ -12,8 +12,8 @@ import { LocationPicker } from '@/components/geo/LocationPicker';
 import { SelectField } from '@/components/ui/SelectField';
 
 export const EMPTY_ORG_DETAILS: OrgDetails = {
-  name: '', type: 'ACADEMY', sports: [], province: '', district: '', sector: '',
-  founded: null, description: '', ageGroups: [], schedule: '', facilities: '',
+  name: '', type: 'ACADEMY', country: 'Rwanda', sports: [], province: '', district: '', sector: '',
+  founded: null, description: '', ageGroups: [], schedule: '', facilities: '', affiliation: '', licenseNumber: '', contactEmail: '',
 };
 
 type FieldErrors = Record<string, string>;
@@ -27,6 +27,8 @@ export function OrgDetailsForm({
   initial,
   submitLabel,
   withAdminEmail = false,
+  showContactFields = false,
+  allowedTypes,
   onSubmit,
   onCancel,
 }: {
@@ -34,6 +36,8 @@ export function OrgDetailsForm({
   initial: OrgDetails;
   submitLabel: string;
   withAdminEmail?: boolean;
+  showContactFields?: boolean;
+  allowedTypes?: OrgType[];
   onSubmit: (details: OrgDetails, adminEmail: string) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -56,6 +60,7 @@ export function OrgDetailsForm({
     if (!details.name.trim()) found.name = 'Enter the organisation’s name.';
     if (!details.sports.length) found.sports = 'Choose at least one sport.';
     if (!details.province || !details.district) found.district = 'Choose a province and district.';
+    if (showContactFields && !/^\S+@\S+\.\S+$/.test(details.contactEmail.trim())) found.contactEmail = 'Enter an organisation contact email.';
     if (withAdminEmail && !/^\S+@\S+\.\S+$/.test(adminEmail.trim())) found.adminEmail = 'Enter the email of an existing Vanguard account.';
     return found;
   }
@@ -75,6 +80,7 @@ export function OrgDetailsForm({
         description: details.description.trim(),
         schedule: details.schedule.trim(),
         facilities: details.facilities.trim(),
+        contactEmail: details.contactEmail.trim(),
         ageGroups: ageGroups.split(',').map((g) => g.trim()).filter(Boolean),
       }, adminEmail.trim());
     } catch (cause) {
@@ -102,9 +108,24 @@ export function OrgDetailsForm({
           label="Type"
           value={details.type}
           onValueChange={(type) => set('type', type as OrgType)}
-          options={(Object.keys(ORG_TYPE_LABEL) as OrgType[]).map((type) => ({ value: type, label: ORG_TYPE_LABEL[type] }))}
+          options={(allowedTypes ?? (Object.keys(ORG_TYPE_LABEL) as OrgType[])).map((type) => ({ value: type, label: ORG_TYPE_LABEL[type] }))}
         />
       </div>
+
+      {showContactFields && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor={id('email')} className="label">Organisation email</label>
+            <input id={id('email')} className="field" type="email" value={details.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} />
+            <p className="mt-1 text-xs text-mute">This email is shown on the public organisation profile.</p>
+            {error('contactEmail')}
+          </div>
+          <div>
+            <label htmlFor={id('country')} className="label">Country</label>
+            <input id={id('country')} className="field" value={details.country} readOnly />
+          </div>
+        </div>
+      )}
 
       <fieldset>
         <legend className="label">Sports</legend>
@@ -151,12 +172,29 @@ export function OrgDetailsForm({
           />
           {error('founded')}
         </div>
-        <div>
+        {details.type === 'ACADEMY' && <div>
           <label htmlFor={id('ages')} className="label">Age groups</label>
           <input id={id('ages')} className="field" placeholder="U13, U15, U17" value={ageGroups} onChange={(e) => setAgeGroups(e.target.value)} />
           {error('ageGroups')}
-        </div>
+        </div>}
       </div>
+
+      {(details.type === 'CLUB' || details.type === 'ACADEMY') && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor={id('affiliation')} className="label">Federation / affiliated organisation (optional)</label>
+            <input id={id('affiliation')} className="field" maxLength={160} placeholder="e.g. Rwanda Football Federation" value={details.affiliation} onChange={(e) => set('affiliation', e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor={id('license')} className="label">Club / academy licence (optional)</label>
+            <input id={id('license')} className="field" maxLength={100} placeholder="Licence or registration number" value={details.licenseNumber} onChange={(e) => set('licenseNumber', e.target.value)} />
+          </div>
+        </div>
+      )}
+
+      {showContactFields && (details.type === 'CLUB' || details.type === 'ACADEMY') && (
+        <p className="rounded-lg bg-chalk p-3 text-sm text-mute">Coaches and players are added through the organisation’s staff and athlete roster after setup. Vanguard verification is reviewed separately.</p>
+      )}
 
       <div>
         <label htmlFor={id('description')} className="label">About (optional)</label>

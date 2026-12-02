@@ -11,18 +11,18 @@ import { CancelEventButton } from '@/components/events/CancelEventButton';
 import { Empty, ProgressBar, Section, StatCard } from './parts';
 
 /** The signed-in host's own events: upcoming and past, with edit, cancel, check-in and attendance export. */
-export function OrganizerPanel({ token }: { token: string }) {
+export function OrganizerPanel({ token, organizationSlug }: { token: string; organizationSlug?: string }) {
   const [events, setEvents] = useState<ApiEvent[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
-    getMyEvents(token)
+    getMyEvents(token, organizationSlug)
       .then((mine) => { if (active) setEvents(mine); })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [token, retry]);
+  }, [token, organizationSlug, retry]);
 
   const replace = (updated: ApiEvent) => setEvents((list) => list?.map((e) => (e.id === updated.id ? updated : e)) ?? null);
 
@@ -33,10 +33,11 @@ export function OrganizerPanel({ token }: { token: string }) {
   const registered = live.reduce((sum, e) => sum + e.registered, 0);
 
   const createLink = <Link href="/events/new" className={buttonClass('outline', 'sm')}><Plus className="h-4 w-4" aria-hidden="true" />Create event</Link>;
+  const id = organizationSlug ? `org-events-${organizationSlug}` : 'my-events';
 
   if (failed) {
     return (
-      <Section icon={CalendarDays} id="my-events-h" title="Your events" action={createLink}>
+      <Section icon={CalendarDays} id={`${id}-h`} title="Your events" action={createLink}>
         <div role="alert" className="text-sm">
           <p>Could not load your events.</p>
           <button type="button" onClick={() => { setFailed(false); setRetry((n) => n + 1); }} className={buttonClass('primary', 'sm', 'mt-3')}>Try again</button>
@@ -46,7 +47,7 @@ export function OrganizerPanel({ token }: { token: string }) {
   }
 
   if (events === null) {
-    return <Section icon={CalendarDays} id="my-events-h" title="Your events" action={createLink}><p className="text-sm text-mute" role="status">Loading your events…</p></Section>;
+    return <Section icon={CalendarDays} id={`${id}-h`} title="Your events" action={createLink}><p className="text-sm text-mute" role="status">Loading your events…</p></Section>;
   }
 
   return (
@@ -57,7 +58,7 @@ export function OrganizerPanel({ token }: { token: string }) {
         <StatCard label="Past events" value={past.length} />
       </div>
 
-      <Section icon={CalendarDays} id="my-events-h" title="Upcoming events" action={createLink}>
+      <Section icon={CalendarDays} id={`${id}-h`} title="Upcoming events" action={createLink}>
         {upcoming.length === 0 ? (
           <Empty>No upcoming events. <Link href="/events/new" className="font-semibold text-lake underline">Create one</Link> and athletes can register straight away.</Empty>
         ) : (
@@ -68,7 +69,7 @@ export function OrganizerPanel({ token }: { token: string }) {
       </Section>
 
       {past.length > 0 && (
-        <Section icon={History} id="past-events-h" title="Past events">
+        <Section icon={History} id={`${id}-past-h`} title="Past events">
           <ul className="divide-y divide-line">
             {past.map((event) => <EventRow key={event.id} event={event} token={token} onChange={replace} />)}
           </ul>
@@ -102,15 +103,20 @@ function EventRow({ event, token, onChange }: { event: ApiEvent; token: string; 
         <ProgressBar pct={pct} label={`${event.title} registrations`} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {!event.cancelled && !started && <Link href={`/events/${event.id}/edit`} className={buttonClass('outline', 'sm')}>Edit</Link>}
-        {!event.cancelled && (
-          <Link href={`/events/${event.id}/checkin`} className={buttonClass('outline', 'sm')}>
-            <QrCode className="h-4 w-4" aria-hidden="true" />
-            Check-in
-          </Link>
+        <Link href={`/events/${event.id}#registered-athletes`} className={buttonClass('outline', 'sm')}>View registrations</Link>
+        {event.isOrganizer && (
+          <>
+            {!event.cancelled && !started && <Link href={`/events/${event.id}/edit`} className={buttonClass('outline', 'sm')}>Edit</Link>}
+            {!event.cancelled && (
+              <Link href={`/events/${event.id}/checkin`} className={buttonClass('outline', 'sm')}>
+                <QrCode className="h-4 w-4" aria-hidden="true" />
+                Check-in
+              </Link>
+            )}
+            <AttendanceCsvButton event={event} token={token} />
+            {!started && <CancelEventButton event={event} onCancelled={onChange} />}
+          </>
         )}
-        <AttendanceCsvButton event={event} token={token} />
-        {!started && <CancelEventButton event={event} onCancelled={onChange} />}
       </div>
     </li>
   );

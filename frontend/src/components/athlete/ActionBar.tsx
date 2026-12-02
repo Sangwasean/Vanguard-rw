@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, BookmarkCheck, CalendarPlus, MessageSquarePlus, Share2, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, CalendarPlus, MessageSquarePlus, Share2, UserPlus, X } from 'lucide-react';
 import { requestContact } from '@/lib/api-messaging';
-import { useSession } from '@/lib/session';
+import { apiRole, canViewTalent, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
+import { OrganizationAthleteInvite } from './OrganizationAthleteInvite';
 
 const MIN_MESSAGE = 10;
 const MAX_MESSAGE = 500;
@@ -14,12 +15,13 @@ const MAX_MESSAGE = 500;
  * Scout, coach and club actions on a portfolio. Contact requests and trial invites go to the athlete's guardian,
  * who must approve them before any conversation opens.
  */
-export function ActionBar({ name, slug }: { name: string; slug: string; athleteId?: string }) {
-  const { accessToken } = useSession();
+export function ActionBar({ name, slug, selfManaged }: { name: string; slug: string; selfManaged?: boolean | null }) {
+  const { accessToken, apiUser } = useSession();
+  const organizationAdmin = apiRole(apiUser) === 'ORG_ADMIN' && canViewTalent(apiUser);
   const [saved, setSaved] = useState(false);
   const [requested, setRequested] = useState(false);
   const [invited, setInvited] = useState(false);
-  const [composer, setComposer] = useState<'contact' | 'trial' | null>(null);
+  const [composer, setComposer] = useState<'contact' | 'trial' | 'event' | 'roster' | null>(null);
 
   function share() {
     const url = typeof window !== 'undefined' ? window.location.href : `/athletes/${slug}`;
@@ -35,11 +37,15 @@ export function ActionBar({ name, slug }: { name: string; slug: string; athleteI
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur lg:left-[var(--sidebar-w,0px)]">
-      {composer && accessToken && (
+      {(composer === 'event' || composer === 'roster') && accessToken && organizationAdmin && (
+        <OrganizationAthleteInvite key={composer} kind={composer} token={accessToken} slug={slug} onClose={() => setComposer(null)} />
+      )}
+      {(composer === 'contact' || composer === 'trial') && accessToken && (
         <RequestComposer
           token={accessToken}
           slug={slug}
           name={name}
+          selfManaged={selfManaged}
           withTrial={composer === 'trial'}
           onClose={() => setComposer(null)}
           onSent={(withTrial) => {
@@ -49,7 +55,7 @@ export function ActionBar({ name, slug }: { name: string; slug: string; athleteI
           }}
         />
       )}
-      <div className="container-page flex items-center gap-2 py-2">
+      <div className="container-page flex flex-wrap items-center gap-2 py-2">
         <button type="button" onClick={() => setSaved((s) => !s)} aria-pressed={saved} className={buttonClass(saved ? 'sun' : 'outline', 'sm')}>
           {saved ? <BookmarkCheck className="h-4 w-4" aria-hidden="true" /> : <Bookmark className="h-4 w-4" aria-hidden="true" />}
           <span className="hidden sm:inline">{saved ? 'Shortlisted' : 'Shortlist'}</span>
@@ -62,9 +68,20 @@ export function ActionBar({ name, slug }: { name: string; slug: string; athleteI
           className={buttonClass('primary', 'sm', 'flex-1 sm:flex-none')}
         >
           <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
-          {requested ? 'Request sent to guardian' : 'Request contact'}
+          {requested ? 'Contact request sent' : 'Request contact'}
         </button>
-        <button
+        {organizationAdmin ? (
+          <>
+            <button type="button" onClick={() => setComposer('event')} aria-expanded={composer === 'event'} className={buttonClass('outline', 'sm')}>
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              Invite to event
+            </button>
+            <button type="button" onClick={() => setComposer('roster')} aria-expanded={composer === 'roster'} className={buttonClass('outline', 'sm')}>
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Invite to join
+            </button>
+          </>
+        ) : <button
           type="button"
           onClick={() => setComposer('trial')}
           disabled={!accessToken || sent}
@@ -74,7 +91,7 @@ export function ActionBar({ name, slug }: { name: string; slug: string; athleteI
           <CalendarPlus className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">{invited ? 'Invite sent' : 'Invite to trial'}</span>
           <span className="sm:hidden">{invited ? 'Sent' : 'Invite'}</span>
-        </button>
+        </button>}
         <button type="button" onClick={share} aria-label={`Share ${name}'s portfolio`} className={buttonClass('ghost', 'sm')}>
           <Share2 className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -84,11 +101,12 @@ export function ActionBar({ name, slug }: { name: string; slug: string; athleteI
 }
 
 function RequestComposer({
-  token, slug, name, withTrial, onClose, onSent,
+  token, slug, name, selfManaged, withTrial, onClose, onSent,
 }: {
   token: string;
   slug: string;
   name: string;
+  selfManaged?: boolean | null;
   withTrial: boolean;
   onClose: () => void;
   onSent: (withTrial: boolean) => void;
@@ -104,6 +122,7 @@ function RequestComposer({
   const trimmed = message.trim();
   const trialReady = !includeTrial || (eventTitle.trim() && startsAt && venue.trim());
   const canSend = trimmed.length >= MIN_MESSAGE && trimmed.length <= MAX_MESSAGE && trialReady && !busy;
+  const recipient = selfManaged ? name : selfManaged === false ? `${name}’s guardian` : 'the profile owner';
 
   async function submit() {
     if (!canSend) return;
@@ -133,14 +152,14 @@ function RequestComposer({
     >
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm">
-          Your request goes to {name}’s guardian. You can message them only after they approve. <Link href="/inbox" className="font-semibold text-lake underline">Your messages</Link>
+          Your request goes to {recipient}. You can message them after they approve. <Link href="/inbox" className="font-semibold text-lake underline">Your messages</Link>
         </p>
         <button type="button" onClick={onClose} aria-label="Close request form" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-pitch-soft">
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
       <label className="block text-sm font-medium">
-        Message to the guardian
+        Message to {recipient}
         <textarea
           className="field mt-1 min-h-[88px]"
           maxLength={MAX_MESSAGE}
@@ -170,7 +189,7 @@ function RequestComposer({
       {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-danger">{error}</p>}
       <div className="flex justify-end">
         <button type="submit" disabled={!canSend} className={buttonClass('primary', 'sm')}>
-          {busy ? 'Sending…' : 'Send to guardian'}
+          {busy ? 'Sending…' : 'Send request'}
         </button>
       </div>
     </form>

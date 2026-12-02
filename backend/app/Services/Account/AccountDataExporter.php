@@ -106,6 +106,8 @@ class AccountDataExporter
             'gender' => $athlete->gender,
             'location' => $athlete->only(['province', 'district', 'sector', 'cell', 'village']),
             'bio' => $athlete->bio,
+            'heightCm' => $athlete->height_cm,
+            'weightKg' => $athlete->weight_kg,
             'guardianRelationship' => $athlete->guardian_relationship,
             'publishedAt' => $athlete->published_at?->toIso8601String(),
             'verifiedAt' => $athlete->verified_at?->toIso8601String(),

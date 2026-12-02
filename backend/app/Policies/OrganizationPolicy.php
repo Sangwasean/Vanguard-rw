@@ -9,11 +9,12 @@ use App\Models\User;
 class OrganizationPolicy
 {
     /**
-     * Only platform administrators create organizations and appoint their administrators.
+     * Platform administrators create organisations for others; verified organisation admins may create a profile they manage.
      */
     public function create(User $user): bool
     {
-        return $user->hasRole(Role::SuperAdmin);
+        return $user->hasRole(Role::SuperAdmin)
+            || ($user->hasVerifiedEmail() && $user->hasRole(Role::OrgAdmin));
     }
 
     /**

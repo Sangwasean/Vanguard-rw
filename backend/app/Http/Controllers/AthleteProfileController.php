@@ -54,7 +54,7 @@ class AthleteProfileController extends Controller
     {
         Gate::authorize('view', $athlete);
 
-        $athlete->load(['sports', 'milestones']);
+        $athlete->load(['sports', 'milestones', 'owner']);
 
         return (new AthleteProfileResource($athlete))
             ->response()

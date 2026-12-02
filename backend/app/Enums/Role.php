@@ -17,15 +17,14 @@ enum Role: string
     case SuperAdmin = 'SUPER_ADMIN';
 
     /**
-     * Roles a user may choose for themselves during onboarding. Every other role is granted by an administrator
-     * (or, for registrars, by their organisation's admin). Coaches choose their role but only gain access once a
-     * club adds them to its staff.
+     * Roles a user may choose for themselves during onboarding. Registrars only gain organization access after
+     * appointment, organisation admins manage profiles they create, and coaches gain access once a club adds them.
      *
      * @return list<self>
      */
     public static function selfAssignable(): array
     {
-        return [self::Guardian, self::Athlete, self::Scout, self::Coach];
+        return [self::Guardian, self::Athlete, self::Scout, self::Coach, self::OrgAdmin, self::Registrar];
     }
 
     /**
@@ -54,6 +53,8 @@ enum Role: string
         return match ($goal) {
             'discover' => self::Scout,
             'coach' => self::Coach,
+            'create_club_academy', 'create_organization' => self::OrgAdmin,
+            'registrar' => self::Registrar,
             'my_profile' => self::Athlete,
             default => self::Guardian,
         };

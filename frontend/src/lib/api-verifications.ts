@@ -29,6 +29,7 @@ export interface QueuedVerification extends AthleteVerification {
   athleteName: string;
   athleteSlug: string;
   guardianName: string;
+  selfManaged: boolean;
   /** The date of birth on the profile now. */
   claimedDob: string;
   documentDob: string | null;
@@ -81,13 +82,13 @@ export async function getVerificationQueue(token: string): Promise<QueuedVerific
   return data;
 }
 
-/** Fetches the document with the admin's token and returns a temporary object URL. Revoke it when done. */
-export async function openVerificationDocument(token: string, id: string): Promise<string> {
+export async function getVerificationDocument(token: string, id: string, signal: AbortSignal): Promise<Blob> {
   let response: Response;
   try {
     response = await fetch(`${V1}/admin/verifications/${encodeURIComponent(id)}/document`, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       cache: 'no-store',
+      signal,
     });
   } catch {
     throw new AuthApiError('Could not reach the Vanguard API. Check your connection and try again.', 0);
@@ -96,7 +97,11 @@ export async function openVerificationDocument(token: string, id: string): Promi
     const payload = await response.json().catch(() => ({})) as { detail?: string; code?: string };
     throw new AuthApiError(payload.detail ?? 'The document could not be opened.', response.status, payload.code);
   }
-  return URL.createObjectURL(await response.blob());
+  const document = await response.blob();
+  if (!ACCEPTED_DOCUMENT_TYPES.split(',').includes(document.type)) {
+    throw new AuthApiError('This file type cannot be previewed. Ask for a JPEG, PNG, WebP or PDF copy.', response.status);
+  }
+  return document;
 }
 
 export async function decideVerification(

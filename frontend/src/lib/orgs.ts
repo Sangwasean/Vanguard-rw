@@ -11,6 +11,7 @@ export interface Org {
   slug: string;
   name: string;
   type: OrgType;
+  country: string;
   sports: SportKey[];
   province: string;
   district: string;
@@ -21,6 +22,9 @@ export interface Org {
   ageGroups: string[];
   schedule: string;
   facilities: string;
+  contactEmail: string;
+  affiliation: string;
+  licenseNumber: string;
   followers: number;
   announcements: { id: string; body: string; date: string }[];
   /** Set for organizations loaded from the API. */

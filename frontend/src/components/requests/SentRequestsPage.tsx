@@ -26,7 +26,7 @@ export function SentRequestsPage() {
     return (
       <div className="panel mx-auto max-w-xl p-6">
         <h1 className="text-2xl font-extrabold">Contact requests are for verified scouts and clubs</h1>
-        <p className="mt-2 text-sm text-mute">Parents and guardians answer requests from their dashboard.</p>
+        <p className="mt-2 text-sm text-mute">Athletes and guardians answer requests from their dashboard.</p>
         <Link href="/dashboard" className={buttonClass('primary', 'md', 'mt-5')}>Back to dashboard</Link>
       </div>
     );
@@ -37,7 +37,7 @@ export function SentRequestsPage() {
       <PageHeader
         icon={Send}
         title="Contact requests"
-        description={<>Guardians decide every request. Once approved, the conversation appears in <Link href="/inbox" className="font-semibold text-pitch-dark underline">Messages</Link>.</>}
+        description={<>Adult athletes who manage their own profiles answer directly. Once a request is approved, the conversation appears in <Link href="/inbox" className="font-semibold text-pitch-dark underline">Messages</Link>.</>}
       />
       <section className="panel p-5" aria-label="Sent requests">
         <SentRequestsList token={accessToken} />

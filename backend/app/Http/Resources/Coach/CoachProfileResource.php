@@ -26,6 +26,7 @@ class CoachProfileResource extends JsonResource
             'name' => trim("{$this->first_name} {$this->last_name}") ?: 'Vanguard coach',
             'bio' => $profile?->bio ?? '',
             'sports' => $profile?->sports ?? [],
+            'coachingTypes' => $profile?->coaching_types ?? [],
             'yearsExperience' => $profile?->years_experience,
             'qualifications' => $profile?->qualifications ?? '',
             'clubs' => $this->coachOrganizations->map(fn (Organization $organization): array => [

@@ -1,4 +1,5 @@
 import { BadgeCheck } from 'lucide-react';
+import Link from 'next/link';
 import type { Milestone } from '@/lib/types';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { formatDate } from '@/lib/utils';
@@ -17,7 +18,9 @@ export function MilestoneTimeline({ milestones }: { milestones: Milestone[] }) {
             className={`absolute -left-[9px] top-1 h-4 w-4 rounded-full border-2 border-white ${m.verified ? 'bg-sun' : 'bg-line'}`}
           />
           <time dateTime={m.achievedOn} className="text-xs font-medium text-mute">{formatDate(m.achievedOn)}</time>
-          <p className="font-semibold leading-snug">{m.title}</p>
+          <p className="font-semibold leading-snug">
+            {m.publishedAt ? <Link href={`/feed/milestones/${m.id}`} className="hover:underline">{m.title}</Link> : m.title}
+          </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-mute">
             <span>{SPORT_CONFIG[m.sport].label}</span>
             {m.verified ? (

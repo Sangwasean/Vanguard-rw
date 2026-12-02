@@ -41,13 +41,13 @@ export async function getMyAthleteProfiles(token: string): Promise<AthleteProfil
   return data;
 }
 
-/** Publishes the wizard payload as a new profile. The API clears the private draft. */
+/** Creates and immediately publishes the completed athlete profile. */
 export async function publishAthleteProfile(token: string, payload: AthleteDraftPayload): Promise<AthleteProfile> {
   const { data } = await request<{ data: AthleteProfile }>(`${V1}/athletes`, { ...payload }, token);
   return data;
 }
 
-/** Saves an owner's changes to a published profile. Sport details and milestones are kept as the registrar recorded them. */
+/** Saves an owner's changes to a published profile while preserving registrar-managed milestones. */
 export async function updateAthleteProfile(token: string, slug: string, payload: AthleteDraftPayload): Promise<AthleteProfile> {
   const { data } = await request<{ data: AthleteProfile }>(`${V1}/athletes/${encodeURIComponent(slug)}`, { ...payload }, token, 'PUT');
   return data;

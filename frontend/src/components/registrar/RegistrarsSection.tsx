@@ -56,7 +56,7 @@ export function RegistrarsSection({ token, orgSlug, orgName }: { token: string; 
     <div>
       <h3 className="font-bold">Registrars</h3>
       <p className="mt-0.5 text-sm text-mute">
-        Registrars enter athletes’ checked details, milestones and statistics for {orgName}. Families confirm every profile.
+        Registrars enter athletes’ checked details, milestones and statistics for {orgName}. Athletes or their guardians confirm each profile.
       </p>
       <form onSubmit={(event) => void appoint(event)} className="mt-3 flex flex-wrap gap-2">
         <label htmlFor={`registrar-email-${orgSlug}`} className="sr-only">Registrar email</label>

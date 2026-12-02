@@ -27,7 +27,7 @@ export function MessagesCard({ token }: { token: string }) {
       id="messages-card"
       title="Messages"
       icon={MessageSquare}
-      description={unread ? `${unread} unread` : 'Conversations families have approved'}
+      description={unread ? `${unread} unread` : 'Approved conversations'}
       action={<CardLink href="/inbox">Inbox</CardLink>}
     >
       {failed ? (
@@ -35,7 +35,7 @@ export function MessagesCard({ token }: { token: string }) {
       ) : conversations === null ? (
         <p className="text-sm text-mute" role="status">Loading messages…</p>
       ) : conversations.length === 0 ? (
-        <Empty>No conversations yet. A conversation opens when a family approves a contact request.</Empty>
+        <Empty>No conversations yet. A conversation opens once a contact request is approved.</Empty>
       ) : (
         <ul className="-mx-2 divide-y divide-line/70">
           {conversations.slice(0, 4).map((conversation) => (

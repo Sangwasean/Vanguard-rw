@@ -37,7 +37,13 @@ export function canViewTalent(apiUser: AuthUser | null): boolean {
   const role = apiRole(apiUser);
   if (role === 'SCOUT') return apiUser?.scout_status === 'approved';
   if (role === 'COACH') return apiUser?.coach_linked === true;
+  if (role === 'ORG_ADMIN') return apiUser?.organization_verified === true;
   return role !== null && TALENT_VIEWER_ROLES.includes(role);
+}
+
+/** Registrars can search and open published athlete portfolios, without scout contact privileges. */
+export function canSearchAthletes(apiUser: AuthUser | null): boolean {
+  return apiRole(apiUser) === 'REGISTRAR' || canViewTalent(apiUser);
 }
 
 /** The signed-in account in display form. `role` is null until onboarding gives the account one. */

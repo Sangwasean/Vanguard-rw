@@ -40,6 +40,10 @@ class EventResource extends JsonResource
                 'slug' => $this->organization->slug,
                 'name' => $this->organization->name,
             ] : null, null),
+            'opponentOrganization' => $this->whenLoaded('opponentOrganization', fn (): ?array => $this->opponentOrganization ? [
+                'slug' => $this->opponentOrganization->slug,
+                'name' => $this->opponentOrganization->name,
+            ] : null, null),
             'organizer' => $this->whenLoaded('organizer', fn (): ?array => $this->organizer?->hasRole(Role::EventOrganizer) ? [
                 'id' => (string) $this->organizer->id,
                 'name' => trim("{$this->organizer->first_name} {$this->organizer->last_name}") ?: 'Event organiser',

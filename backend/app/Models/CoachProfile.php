@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * What a coach tells families about themselves: a bio, the sports they coach, experience and qualifications.
  */
-#[Fillable(['bio', 'sports', 'years_experience', 'qualifications'])]
+#[Fillable(['bio', 'sports', 'coaching_types', 'years_experience', 'qualifications'])]
 class CoachProfile extends Model
 {
     /** @use HasFactory<CoachProfileFactory> */
@@ -24,6 +24,7 @@ class CoachProfile extends Model
     {
         return [
             'sports' => 'array',
+            'coaching_types' => 'array',
             'years_experience' => 'integer',
         ];
     }

@@ -61,14 +61,15 @@ export function AthletePortfolio({ athlete: a }: { athlete: Athlete }) {
               </div>
             </dl>
             <p className="mt-3 text-xs text-mute">
-              Contact details are private. Verified scouts and coaches send a
-              request that the guardian approves.
+              Contact details are private. {a.selfManaged
+                ? 'This athlete reviews contact requests directly.'
+                : 'Contact requests require approval before messaging opens.'}
             </p>
           </section>
         </aside>
       </div>
       <RoleGate allow={['SCOUT', 'ORG_ADMIN']}>
-        <ActionBar name={fullName(a)} slug={a.slug} athleteId={a.id} />
+        <ActionBar name={fullName(a)} slug={a.slug} selfManaged={a.selfManaged} />
       </RoleGate>
     </>
   );

@@ -15,7 +15,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:REGISTRAR')->prefix('registrar')->group(function () {
         Route::get('/organizations', [RegistrarAthleteController::class, 'organizations']);
         Route::get('/athletes', [RegistrarAthleteController::class, 'index']);
-        Route::post('/athletes', [RegistrarAthleteController::class, 'store'])->middleware('throttle:registrar-entries');
         Route::get('/athletes/{athlete}', [RegistrarAthleteController::class, 'show']);
         Route::put('/athletes/{athlete}', [RegistrarAthleteController::class, 'update'])->middleware('throttle:registrar-entries');
     });

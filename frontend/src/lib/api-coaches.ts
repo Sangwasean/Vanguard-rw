@@ -33,6 +33,46 @@ export interface CoachNote {
   createdAt: string;
 }
 
+export type CoachType = 'HEAD_COACH' | 'ASSISTANT_COACH' | 'PERSONAL_COACH' | 'STRENGTH_CONDITIONING_COACH' | 'YOUTH_DEVELOPMENT_COACH' | 'GOALKEEPER_COACH' | 'TACTICAL_VIDEO_ANALYST' | 'DRYLAND';
+export interface CoachTypeSelection { sport: SportKey; types: CoachType[] }
+
+export const COACH_TYPE_OPTIONS: Record<SportKey, { value: CoachType; label: string }[]> = {
+  SOCCER: [
+    { value: 'HEAD_COACH', label: 'Head coach' }, { value: 'ASSISTANT_COACH', label: 'Assistant coach' },
+    { value: 'PERSONAL_COACH', label: 'Personal coach' }, { value: 'STRENGTH_CONDITIONING_COACH', label: 'Strength and conditioning coach' },
+    { value: 'YOUTH_DEVELOPMENT_COACH', label: 'Youth development coach' }, { value: 'GOALKEEPER_COACH', label: 'Goalkeeper coach' },
+    { value: 'TACTICAL_VIDEO_ANALYST', label: 'Tactical / video analyst' },
+  ],
+  BASKETBALL: [
+    { value: 'HEAD_COACH', label: 'Head coach' }, { value: 'ASSISTANT_COACH', label: 'Assistant coach' },
+    { value: 'PERSONAL_COACH', label: 'Personal coach' }, { value: 'STRENGTH_CONDITIONING_COACH', label: 'Strength and conditioning coach' },
+    { value: 'YOUTH_DEVELOPMENT_COACH', label: 'Youth development coach' }, { value: 'GOALKEEPER_COACH', label: 'Goalkeeper coach' },
+    { value: 'TACTICAL_VIDEO_ANALYST', label: 'Tactical / video analyst' },
+  ],
+  HANDBALL: [
+    { value: 'HEAD_COACH', label: 'Head coach' }, { value: 'ASSISTANT_COACH', label: 'Assistant coach' },
+    { value: 'PERSONAL_COACH', label: 'Personal coach' }, { value: 'STRENGTH_CONDITIONING_COACH', label: 'Strength and conditioning coach' },
+    { value: 'YOUTH_DEVELOPMENT_COACH', label: 'Youth development coach' }, { value: 'GOALKEEPER_COACH', label: 'Goalkeeper coach' },
+    { value: 'TACTICAL_VIDEO_ANALYST', label: 'Tactical / video analyst' },
+  ],
+  SWIMMING: [{ value: 'PERSONAL_COACH', label: 'Personal coach' }, { value: 'DRYLAND', label: 'Dryland coach' }],
+  TENNIS: [
+    { value: 'HEAD_COACH', label: 'Head coach' }, { value: 'ASSISTANT_COACH', label: 'Assistant coach' },
+    { value: 'PERSONAL_COACH', label: 'Personal coach' }, { value: 'STRENGTH_CONDITIONING_COACH', label: 'Strength and conditioning coach' },
+    { value: 'YOUTH_DEVELOPMENT_COACH', label: 'Youth development coach' }, { value: 'TACTICAL_VIDEO_ANALYST', label: 'Tactical / video analyst' },
+  ],
+  VOLLEYBALL: [
+    { value: 'HEAD_COACH', label: 'Head coach' }, { value: 'ASSISTANT_COACH', label: 'Assistant coach' },
+    { value: 'PERSONAL_COACH', label: 'Personal coach' }, { value: 'STRENGTH_CONDITIONING_COACH', label: 'Strength and conditioning coach' },
+    { value: 'YOUTH_DEVELOPMENT_COACH', label: 'Youth development coach' }, { value: 'TACTICAL_VIDEO_ANALYST', label: 'Tactical / video analyst' },
+  ],
+  NETBALL: [
+    { value: 'HEAD_COACH', label: 'Head coach' }, { value: 'ASSISTANT_COACH', label: 'Assistant coach' },
+    { value: 'PERSONAL_COACH', label: 'Personal coach' }, { value: 'STRENGTH_CONDITIONING_COACH', label: 'Strength and conditioning coach' },
+    { value: 'YOUTH_DEVELOPMENT_COACH', label: 'Youth development coach' }, { value: 'TACTICAL_VIDEO_ANALYST', label: 'Tactical / video analyst' },
+  ],
+};
+
 /** An approved scout's public profile. Contact details are never included. */
 export interface ScoutProfile {
   id: string;
@@ -94,6 +134,7 @@ export interface CoachProfile {
   name: string;
   bio: string;
   sports: SportKey[];
+  coachingTypes: CoachTypeSelection[];
   yearsExperience: number | null;
   qualifications: string;
   clubs: { slug: string; name: string; type: OrgType; district: string; verified: boolean; title: string | null; since: string | null }[];
@@ -110,7 +151,7 @@ export async function getCoachProfile(token: string, coachId: string): Promise<C
 
 export async function saveCoachProfile(
   token: string,
-  profile: { bio: string; sports: SportKey[]; yearsExperience: number | null; qualifications: string },
+  profile: { bio: string; sports: SportKey[]; coachingTypes: CoachTypeSelection[]; yearsExperience: number | null; qualifications: string },
 ): Promise<CoachProfile> {
   const { data } = await request<{ data: CoachProfile }>(`${V1}/me/coach-profile`, { ...profile }, token, 'PUT');
   return data;

@@ -47,7 +47,9 @@ class OrganizationController extends Controller
     {
         Gate::authorize('create', Organization::class);
 
-        $admin = User::whereEmail($request->validated('adminEmail'))->firstOrFail();
+        $admin = $request->user()->hasRole(Role::SuperAdmin)
+            ? User::whereEmail($request->validated('adminEmail'))->firstOrFail()
+            : $request->user();
 
         $organization = DB::transaction(function () use ($request, $admin): Organization {
             $organization = new Organization($request->organizationAttributes());

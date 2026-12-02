@@ -18,6 +18,8 @@ import { DatePicker, localDateString } from '@/components/ui/DatePicker';
 import { SelectField } from '@/components/ui/SelectField';
 import { createEvent, updateEvent, type ApiEvent } from '@/lib/api-events';
 import { getMyOrganizations } from '@/lib/api-orgs';
+import { getRegistrarOrganizations } from '@/lib/api-registrars';
+import { getOrgs } from '@/lib/orgs';
 import type { Org } from '@/lib/orgs';
 import { apiRole, useSession } from '@/lib/session';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -39,15 +41,22 @@ export function EventForm({ event }: { event?: ApiEvent }) {
   const [focus, setFocus] = useState<[number, number] | null>(event ? [event.lat, event.lng] : null);
   const [geoMsg, setGeoMsg] = useState('');
   const [myOrgs, setMyOrgs] = useState<Org[]>([]);
+  const [opponentOrgs, setOpponentOrgs] = useState<Org[]>([]);
   const summaryRef = useRef<HTMLDivElement>(null);
   const role = apiRole(apiUser);
 
   useEffect(() => {
-    if (!accessToken || (role !== 'ORG_ADMIN' && role !== 'SUPER_ADMIN')) return;
+    if (!accessToken || (role !== 'ORG_ADMIN' && role !== 'SUPER_ADMIN' && role !== 'REGISTRAR')) return;
     let active = true;
-    getMyOrganizations(accessToken)
+    const managed = role === 'REGISTRAR' ? getRegistrarOrganizations(accessToken) : getMyOrganizations(accessToken);
+    managed
       .then((orgs) => { if (active) setMyOrgs(orgs); })
       .catch(() => { /* hosting as a club is optional; the organiser can still publish */ });
+    if (role === 'REGISTRAR') {
+      getOrgs()
+        .then((orgs) => { if (active) setOpponentOrgs(orgs.filter((org) => org.type === 'CLUB' || org.type === 'ACADEMY')); })
+        .catch(() => { if (active) setOpponentOrgs([]); });
+    }
     return () => { active = false; };
   }, [accessToken, role]);
 
@@ -134,7 +143,9 @@ export function EventForm({ event }: { event?: ApiEvent }) {
         title={editing ? 'Edit event' : 'Create an event'}
         description={editing
           ? `${event?.registered ?? 0} athletes are registered. Capacity cannot go below that.`
-          : 'Tryouts, camps, tournaments and workshops. The preview on the right shows how athletes will see it.'}
+          : role === 'REGISTRAR'
+            ? 'Create a match between your organisation and another club or academy.'
+            : 'Tryouts, camps, tournaments and workshops. The preview on the right shows how athletes will see it.'}
       />
 
       <form noValidate onSubmit={(e) => void submit(e)} className="grid gap-8 lg:grid-cols-[1fr_340px]">
@@ -154,13 +165,18 @@ export function EventForm({ event }: { event?: ApiEvent }) {
               <input id={fid('title')} className="field" maxLength={90} placeholder="Kigali U-17 open tryout" value={f.title} onChange={(e) => set('title', e.target.value)} {...ariaErr(fid('title'), errors.title)} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField id={fid('type')} label="Event type" placeholder="Select event type" value={f.type} onValueChange={(v) => set('type', v as EventType)} options={(Object.keys(EVENT_TYPE_LABEL) as EventType[]).map((k) => ({ value: k, label: EVENT_TYPE_LABEL[k] }))} error={errors.type} />
+              <SelectField id={fid('type')} label="Event type" placeholder="Select event type" value={f.type} onValueChange={(v) => set('type', v as EventType)} options={(Object.keys(EVENT_TYPE_LABEL) as EventType[]).filter((key) => role === 'REGISTRAR' ? key === 'MATCH' : key !== 'MATCH').map((k) => ({ value: k, label: EVENT_TYPE_LABEL[k] }))} error={errors.type} />
               <SelectField id={fid('sport')} label="Sport" placeholder="Select sport" value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
             </div>
             <Field id={fid('description')} label="Description" error={errors.description} hint={`${f.description.length}/600. What will happen, what to bring, who will be watching.`}>
               <textarea placeholder="What will happen, what to bring, and who will be watching." id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
             </Field>
-            {myOrgs.length > 0 && (
+            {f.type === 'MATCH' ? (
+              <>
+                <SelectField id={fid('organizationSlug')} label="Your team" placeholder="Choose your organisation" value={f.organizationSlug} onValueChange={chooseOrganization} options={myOrgs.map((org) => ({ value: org.slug, label: org.name }))} error={errors.organizationSlug} />
+                <SelectField id={fid('opponentOrganizationSlug')} label="Opposing team" placeholder="Choose the other club or academy" value={f.opponentOrganizationSlug} onValueChange={(value) => set('opponentOrganizationSlug', value)} options={opponentOrgs.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: org.name }))} error={errors.opponentOrganizationSlug} />
+              </>
+            ) : myOrgs.length > 0 && (
               <SelectField
                 id={fid('organizationSlug')}
                 label="Host as"
@@ -171,7 +187,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
               />
             )}
             <Field id={fid('host')} label="Hosted by" error={errors.host}>
-              <input id={fid('host')} className="field" placeholder="Academy, club or organiser name" value={f.host} onChange={(e) => set('host', e.target.value)} {...ariaErr(fid('host'), errors.host)} />
+              <input id={fid('host')} className="field" placeholder="Academy, club or organiser name" value={f.host} readOnly={f.type === 'MATCH'} onChange={(e) => set('host', e.target.value)} {...ariaErr(fid('host'), errors.host)} />
             </Field>
           </fieldset>
 

@@ -88,7 +88,7 @@ export function ScoutApplicationForm() {
   if (role !== 'SCOUT') {
     return (
       <Panel title="Scout verification is for scout accounts">
-        <p className="text-sm text-mute">Choose “Discover athletes” during account setup to create a scout account, then apply here.</p>
+        <p className="text-sm text-mute">Choose “Create scout profile” during account setup to create a scout account, then apply here.</p>
         <div className="mt-5 flex gap-3"><Link href="/dashboard" className={buttonClass('primary', 'md')}>Back to dashboard</Link></div>
       </Panel>
     );
@@ -223,7 +223,7 @@ function StatusBanner({ application, headingRef }: { application: ScoutApplicati
   const Icon = status === 'approved' ? CheckCircle2 : status === 'rejected' ? ShieldAlert : Clock;
   const title = status === 'approved' ? 'You are a verified scout' : status === 'rejected' ? 'Your application was not approved' : 'Application under review';
   const body = status === 'approved'
-    ? 'You can now search athlete portfolios. Contact with athletes still needs a parent or guardian’s approval.'
+    ? 'You can now search athlete portfolios and ask athletes or their guardians to approve contact.'
     : status === 'rejected'
       ? application.rejection_reason ?? 'Update your details and resubmit.'
       : `Submitted ${formatDate(application.submitted_at)}. An administrator will review it soon.`;

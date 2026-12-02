@@ -24,7 +24,8 @@ export default function LoginPage() {
     try {
       const token = await login(email.trim(), password);
       const user = await setAccessToken(token);
-      router.replace(user.is_onboarded ? '/dashboard' : '/onboarding');
+      const destination = user.account_type === 'SUPER_ADMIN' ? '/admin' : user.is_onboarded ? '/dashboard' : '/onboarding';
+      router.replace(destination);
     } catch (cause) {
       if (cause instanceof AuthApiError && cause.code === 'EMAIL_NOT_VERIFIED') {
         try {

@@ -11,10 +11,10 @@ export function StepVerify({ d, errors, update, isAthlete = false, registrar = f
   const minor = age !== null && age < 18;
   const asksRelationship = minor && !isAthlete && !registrar;
   const consentText = registrar
-    ? 'The athlete’s family agreed to these details being entered. They will check and confirm the profile before anyone else can see it.'
+    ? 'The athlete’s family agreed to these details being entered. They will check and confirm before the profile is published.'
     : minor
       ? 'I am this athlete’s parent or legal guardian and agree to save their details.'
-      : 'This is my profile and I agree to save my details.';
+      : 'This is my profile and I agree to publish my details.';
 
   return (
     <div className="space-y-5">

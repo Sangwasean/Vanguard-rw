@@ -17,8 +17,8 @@ const STYLE_LABEL: Record<string, string> = {
 };
 
 /**
- * The athlete's sports, one tab each: the details their club registrar recorded (position, side or style, years
- * playing) and where they play. Match statistics and ranks live in the verified statistics section.
+ * The athlete's sports, one tab each: owner-provided sport details and where they play. Match statistics and ranks
+ * live in the verified statistics section.
  */
 export function SportTabs({ athlete }: { athlete: Athlete }) {
   const [active, setActive] = useState<SportKey>(athlete.sports[0].sport);

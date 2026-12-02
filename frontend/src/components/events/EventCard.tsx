@@ -18,6 +18,9 @@ export function EventCard({ event }: { event: EventItem }) {
       <h3 className="text-lg font-bold leading-snug">
         <Link href={`/events/${event.id}`} className="hover:underline">{event.title}</Link>
       </h3>
+      {event.opponentOrganization && (
+        <p className="mt-1 text-sm font-semibold text-pitch-dark">{event.host} vs {event.opponentOrganization.name}</p>
+      )}
       <ul className="mt-3 space-y-1.5 text-sm text-mute">
         <li className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />{formatDate(event.startsAt, true)}</li>
         <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />{event.venue}, {event.district}</li>

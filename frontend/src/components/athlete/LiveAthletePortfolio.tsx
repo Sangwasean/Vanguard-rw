@@ -12,6 +12,7 @@ import { VerifyAthletePanel } from './VerifyAthletePanel';
 import { AthleteHistory } from '@/components/registrar/AthleteHistory';
 import { EditAthleteModal } from './EditAthleteModal';
 import { CoachNotesPanel } from '@/components/coach/CoachNotesPanel';
+import { MilestoneComposer } from '@/components/feed/MilestoneComposer';
 import { CheckCircle2, Pencil } from 'lucide-react';
 
 type State =
@@ -61,7 +62,7 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
 
   if (!accessToken) {
     return (
-      <Notice title="Sign in to view this portfolio" body="Athlete portfolios are only shown to signed-in scouts, coaches, clubs and the athlete’s own family.">
+      <Notice title="Sign in to view this portfolio" body="Athlete portfolios are shown to profile owners and authorised sports professionals.">
         <Link href="/login" className={buttonClass('primary', 'md')}>Sign in</Link>
       </Notice>
     );
@@ -69,7 +70,7 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
 
   if (state.status === 'ready') {
     const role = apiRole(apiUser);
-    const staff = role === 'COACH' || role === 'REGISTRAR';
+    const staff = role === 'COACH';
     return (
       <>
         {state.athlete.isOwner && (
@@ -107,6 +108,9 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
         {state.athlete.isOwner && (
           <VerifyAthletePanel token={accessToken} slug={state.athlete.slug} verified={state.athlete.verified} />
         )}
+        {state.athlete.isOwner && state.athlete.published && (role === 'ATHLETE' || role === 'GUARDIAN') && (
+          <div className="container-page mt-4"><MilestoneComposer token={accessToken} athlete={state.athlete} /></div>
+        )}
         <AthletePortfolio athlete={state.athlete} />
         {(state.athlete.isOwner || staff) && (
           <div className="container-page -mt-24 space-y-6 pb-32">
@@ -138,7 +142,7 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
 
   if (state.status === 'forbidden') {
     return (
-      <Notice title="You cannot view this portfolio" body="Portfolios are shown to scout, coach and club accounts, and to the family that manages the profile.">
+      <Notice title="You cannot view this portfolio" body="Published portfolios are available to their owners, approved scouts, linked coaches, verified clubs and registrars.">
         <Link href="/dashboard" className={buttonClass('primary', 'md')}>Back to dashboard</Link>
       </Notice>
     );

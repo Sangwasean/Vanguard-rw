@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'name',
+    'country',
     'type',
     'sports',
     'province',
@@ -23,6 +24,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'age_groups',
     'schedule',
     'facilities',
+    'contact_email',
+    'affiliation',
+    'license_number',
 ])]
 class Organization extends Model
 {

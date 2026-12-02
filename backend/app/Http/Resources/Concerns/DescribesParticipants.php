@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Concerns;
 
+use App\Enums\Role;
 use App\Models\User;
 
 /**
@@ -36,7 +37,7 @@ trait DescribesParticipants
     {
         return [
             'id' => (string) $guardian->id,
-            'name' => $guardian->first_name ?: 'Guardian',
+            'name' => $guardian->first_name ?: ($guardian->hasRole(Role::Athlete) ? 'Athlete' : 'Guardian'),
         ];
     }
 }

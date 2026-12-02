@@ -12,6 +12,7 @@ export interface EventForm {
   lat: number | null; lng: number | null;
   /** Slug of the academy or club hosting the event, or '' for the organiser themselves. */
   organizationSlug: string;
+  opponentOrganizationSlug: string;
 }
 
 export const emptyEventForm: EventForm = {
@@ -21,6 +22,7 @@ export const emptyEventForm: EventForm = {
   gender: '', visibility: 'PUBLIC', host: '', province: '', district: '', sector: '', venue: '',
   lat: null, lng: null,
   organizationSlug: '',
+  opponentOrganizationSlug: '',
 };
 
 /** Splits an ISO timestamp into the Kigali date (YYYY-MM-DD) and time (HH:MM) the form fields use. */
@@ -38,6 +40,7 @@ export function eventToForm(event: {
   registrationDeadline: string | null; feeRwf: number; capacity: number; minAge: number; maxAge: number;
   gender: 'MALE' | 'FEMALE' | null; visibility: 'PUBLIC' | 'INVITE_ONLY'; host: string; province: string;
   district: string; sector: string; venue: string; lat: number; lng: number; organization: { slug: string } | null;
+  opponentOrganization?: { slug: string } | null;
 }): EventForm {
   const start = kigaliParts(event.startsAt);
   const end = kigaliParts(event.endsAt);
@@ -49,6 +52,7 @@ export function eventToForm(event: {
     gender: event.gender ?? '', visibility: event.visibility, host: event.host,
     province: event.province, district: event.district, sector: event.sector, venue: event.venue,
     lat: event.lat, lng: event.lng, organizationSlug: event.organization?.slug ?? '',
+    opponentOrganizationSlug: event.opponentOrganization?.slug ?? '',
   };
 }
 
@@ -78,6 +82,9 @@ export function validateEvent(f: EventForm, now = new Date()): FormErrors {
   if (f.title.trim().length < 5) e.title = 'Give the event a clear title of at least 5 characters.';
   if (f.title.length > 80) e.title = 'Keep the title under 80 characters.';
   if (!f.type) e.type = 'Choose what kind of event this is.';
+  if (f.type === 'MATCH' && !f.organizationSlug) e.organizationSlug = 'Choose your organisation for the match.';
+  if (f.type === 'MATCH' && !f.opponentOrganizationSlug) e.opponentOrganizationSlug = 'Choose the opposing organisation.';
+  if (f.type === 'MATCH' && f.organizationSlug && f.organizationSlug === f.opponentOrganizationSlug) e.opponentOrganizationSlug = 'Choose a different opposing organisation.';
   if (!f.sport) e.sport = 'Choose the sport.';
   if (f.description.trim().length < 20) e.description = 'Describe what to bring and what will happen, in at least 20 characters.';
   if (f.description.length > 600) e.description = 'Keep the description under 600 characters.';
@@ -131,5 +138,6 @@ export function toEventPayload(f: EventForm) {
     lat: f.lat,
     lng: f.lng,
     organizationSlug: f.organizationSlug || undefined,
+    opponentOrganizationSlug: f.type === 'MATCH' ? f.opponentOrganizationSlug || undefined : undefined,
   };
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\Role;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -30,6 +31,9 @@ class UserResource extends JsonResource
             'account_type' => $this->account_type?->value,
             'scout_status' => $this->hasRole(Role::Scout) ? $this->scoutApplication?->status->value : null,
             'coach_linked' => $this->hasRole(Role::Coach) ? $this->isLinkedCoach() : null,
+            'organization_verified' => $this->hasRole(Role::OrgAdmin)
+                ? Organization::query()->whereHas('admins', fn ($query) => $query->whereKey($this->id))->whereNotNull('verified_at')->exists()
+                : null,
             'onboarding_goal' => $this->onboarding_goal,
             'is_onboarded' => $this->is_onboarded,
             'onboarding_step' => $this->onboarding_step,

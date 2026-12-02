@@ -16,6 +16,7 @@ const ICONS: Record<NotifKind, LucideIcon> = {
   ROSTER_INVITE: UserPlus, ROSTER_REQUEST: UserPlus, ROSTER_CONFIRM: Users, ROSTER_DECLINED: UserX,
   REGISTRATION_CONFIRMED: Ticket, REGISTRATION_NEW: Users, EVENT_FULL: Ticket,
   NEW_MESSAGE: MessageCircle,
+  MILESTONE_MENTION: NotebookPen,
   VERIFICATION_APPROVED: BadgeCheck, VERIFICATION_REJECTED: ShieldAlert, SCOUT_APPROVED: BadgeCheck, SCOUT_REJECTED: ShieldAlert,
   ID_QUEUE: ShieldCheck, SCOUT_APPROVAL: AlertTriangle,
   ATHLETE_CLAIM: ShieldCheck,

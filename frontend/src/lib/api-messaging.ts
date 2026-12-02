@@ -24,6 +24,7 @@ export interface ContactRequestItem {
   requester: { id: string; name: string; role: string | null; verified: boolean };
   /** Null when the viewer is the guardian. Requesters only ever get the guardian's first name. */
   guardian: { id: string; name: string } | null;
+  recipientIsAthlete: boolean;
   conversationId: string | null;
   sentAt: string;
   decidedAt: string | null;
@@ -34,6 +35,7 @@ export interface ConversationSummary {
   viewerRole: 'guardian' | 'requester';
   with: { id: string; name: string; role: string | null; verified: boolean };
   guardianName: string;
+  recipientIsAthlete: boolean;
   athlete: { slug: string; name: string };
   closed: boolean;
   closedByMe: boolean;
@@ -139,10 +141,10 @@ export function toShellConversation(summary: ConversationSummary, messages: ApiM
     withName: summary.with.name,
     withRole: viewerIsGuardian
       ? ROLE_NAMES[summary.with.role ?? ''] ?? 'Vanguard member'
-      : `Guardian of ${summary.athlete.name}`,
+      : summary.recipientIsAthlete ? 'Athlete' : `Guardian of ${summary.athlete.name}`,
     verified: summary.with.verified,
     aboutAthlete: summary.athlete.name,
-    guardianName: viewerIsGuardian ? undefined : summary.guardianName,
+    guardianName: viewerIsGuardian || summary.recipientIsAthlete ? undefined : summary.guardianName,
     messages: messages.map((message) => toShellMessage(message, summary)),
     closed: summary.closed,
     unread: summary.unread,
@@ -157,7 +159,7 @@ function toShellMessage(message: ApiMessage, summary: ConversationSummary): Shel
   const senderName = message.fromMe
     ? 'You'
     : message.senderRole === 'guardian'
-      ? `${summary.guardianName} (guardian)`
+      ? summary.recipientIsAthlete ? summary.with.name : `${summary.guardianName} (guardian)`
       : summary.with.name;
   return {
     id: message.id,

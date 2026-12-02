@@ -7,8 +7,7 @@ use App\Http\Requests\SaveAthleteDraftRequest;
 use App\Models\AthleteProfile;
 
 /**
- * A registrar entering or correcting an athlete for their organisation. Unlike families, registrars must give the full
- * sport details, and they name the family email that will confirm and own the profile.
+ * A registrar enters an athlete's basic roster details. Athlete physical and sport details belong to the athlete owner.
  */
 class RegistrarAthleteRequest extends SaveAthleteDraftRequest
 {
@@ -17,11 +16,6 @@ class RegistrarAthleteRequest extends SaveAthleteDraftRequest
         $user = $this->user();
 
         return $user !== null && $user->hasVerifiedEmail() && $user->hasRole(Role::Registrar);
-    }
-
-    protected function requiresSportDetails(): bool
-    {
-        return true;
     }
 
     protected function requiresGuardianRelationship(): bool
@@ -42,6 +36,12 @@ class RegistrarAthleteRequest extends SaveAthleteDraftRequest
             'ownerEmail' => [$creating ? 'required' : 'sometimes', 'email:rfc', 'max:255'],
             'guardianRelationship' => ['prohibited'],
             'milestones' => ['present', 'array', 'list', 'max:10'],
+            'heightCm' => ['prohibited'],
+            'weightKg' => ['prohibited'],
+            'sports.*.position' => ['prohibited'],
+            'sports.*.dominantSide' => ['prohibited'],
+            'sports.*.yearsPlaying' => ['prohibited'],
+            'sports.*.style' => ['prohibited'],
         ]);
     }
 

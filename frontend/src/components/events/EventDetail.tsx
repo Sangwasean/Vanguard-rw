@@ -8,7 +8,7 @@ import { Chip } from '@/components/ui/Chip';
 import { EventLocationMap } from './EventLocationMap';
 
 /** The event page layout. `aside` holds the registration panel. */
-export function EventDetail({ event, aside, notice }: { event: EventItem & { organization?: { slug: string; name: string } | null; organizer?: { id: string; name: string } | null }; aside: React.ReactNode; notice?: React.ReactNode }) {
+export function EventDetail({ event, aside, notice, attendees }: { event: EventItem & { organization?: { slug: string; name: string } | null; opponentOrganization?: { slug: string; name: string } | null; organizer?: { id: string; name: string } | null }; aside: React.ReactNode; notice?: React.ReactNode; attendees?: React.ReactNode }) {
   const left = spotsLeft(event);
   const fill = event.capacity ? Math.min(100, Math.round((event.registered / event.capacity) * 100)) : 0;
   const place = [event.sector, event.district, event.province].filter(Boolean).join(', ');
@@ -33,6 +33,11 @@ export function EventDetail({ event, aside, notice }: { event: EventItem & { org
           </>
         )}
       </p>
+      {event.opponentOrganization && (
+        <p className="mt-2 font-semibold">
+          {event.organization?.name ?? event.host} vs {event.opponentOrganization.name}
+        </p>
+      )}
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
@@ -74,6 +79,7 @@ export function EventDetail({ event, aside, notice }: { event: EventItem & { org
 
         <aside>{aside}</aside>
       </div>
+      {attendees}
     </div>
   );
 }

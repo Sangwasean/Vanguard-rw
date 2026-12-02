@@ -7,6 +7,17 @@ import { SelectField } from '@/components/ui/SelectField';
 export function StepSportDetails({ d, errors, update }: StepProps) {
   return (
     <div className="space-y-5">
+      <fieldset className="panel p-4">
+        <legend className="px-1 font-display text-xl font-bold">Physical details</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id={fid('heightCm')} label="Height in centimetres (optional)" error={errors.heightCm}>
+            <input id={fid('heightCm')} className="field" type="number" min={80} max={250} inputMode="numeric" placeholder="e.g. 172" value={d.heightCm} onChange={(event) => update({ heightCm: event.target.value })} {...ariaErr(fid('heightCm'), errors.heightCm)} />
+          </Field>
+          <Field id={fid('weightKg')} label="Weight in kilograms (optional)" error={errors.weightKg}>
+            <input id={fid('weightKg')} className="field" type="number" min={20} max={250} step="0.1" inputMode="decimal" placeholder="e.g. 64" value={d.weightKg} onChange={(event) => update({ weightKg: event.target.value })} {...ariaErr(fid('weightKg'), errors.weightKg)} />
+          </Field>
+        </div>
+      </fieldset>
       {d.sports.map((sport) => {
         const config = SPORT_CONFIG[sport];
         const details = d.details[sport] ?? emptySportDraft();

@@ -28,11 +28,13 @@ export interface Milestone {
   sport: SportKey;
   title: string;
   achievedOn: string; // ISO date
+  publishedAt?: string | null;
   source?: string;
   verified: boolean;
 }
 
 export interface Athlete {
+  selfManaged?: boolean | null;
   id: string;
   slug: string;
   firstName: string;
@@ -53,7 +55,7 @@ export interface Athlete {
   milestones: Milestone[];
 }
 
-export type EventType = 'TRYOUT' | 'TRAINING_CAMP' | 'TOURNAMENT' | 'WORKSHOP';
+export type EventType = 'TRYOUT' | 'TRAINING_CAMP' | 'TOURNAMENT' | 'WORKSHOP' | 'MATCH';
 
 export interface EventItem {
   id: string;
@@ -69,6 +71,7 @@ export interface EventItem {
   minAge: number;
   maxAge: number;
   host: string;
+  opponentOrganization?: { slug: string; name: string } | null;
   province: string;
   district: string;
   sector: string;

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Enums\Role;
+use App\Http\Requests\Auth\CompleteAthleteOnboardingRequest;
 use App\Exceptions\EmailNotVerifiedException;
 use App\Exceptions\InvalidCredentialsException;
 use App\Exceptions\PasswordResetException;
@@ -15,6 +16,7 @@ use App\Http\Requests\Auth\ResendEmailVerificationRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\VerifyEmailTokenRequest;
 use App\Http\Resources\UserResource;
+use App\Services\Athletes\AthleteProfileService;
 use App\Models\User;
 use App\Notifications\Auth\VerifyEmailNotification;
 use App\Services\Auth\AuthService;
@@ -53,7 +55,7 @@ class AuthController extends Controller
     public function completeOnboarding(Request $request): UserResource
     {
         $validated = $request->validate([
-            'goal' => ['required', 'in:my_profile,manage_athlete,discover,coach,organize'],
+            'goal' => ['required', 'in:discover,coach,create_club_academy,create_organization,registrar'],
         ]);
 
         $user = $request->user();
@@ -64,6 +66,30 @@ class AuthController extends Controller
         $user->save();
 
         return new UserResource($user);
+    }
+
+    public function completeAthleteOnboarding(CompleteAthleteOnboardingRequest $request, AthleteProfileService $profiles): UserResource
+    {
+        $validated = $request->validated();
+        $user = $request->user();
+        $goal = $validated['goal'];
+        unset($validated['goal']);
+
+        return DB::transaction(function () use ($user, $goal, $validated, $profiles): UserResource {
+            $user->onboarding_goal = $goal;
+            $user->assignSelfSelectedRole(Role::fromOnboardingGoal($goal));
+            $user->save();
+
+            abort_unless($user->ownsAthleteProfiles(), 403);
+
+            $profiles->publish($user, $validated);
+
+            $user->is_onboarded = true;
+            $user->onboarding_step = null;
+            $user->save();
+
+            return new UserResource($user);
+        });
     }
 
     public function verifyEmail(VerifyEmailTokenRequest $request): JsonResponse

@@ -17,11 +17,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 /**
- * Registrars enter and correct athletes for the organisations that appointed them. They never see contact requests,
- * messages or discovery; only the athletes their organisation manages or has on its confirmed roster.
+ * Registrars may browse published profiles. They may view and maintain records for organisations that appointed them.
  */
 class RegistrarAthleteController extends Controller
 {
@@ -52,30 +50,6 @@ class RegistrarAthleteController extends Controller
             ->get();
 
         return RegistrarAthleteResource::collection($athletes);
-    }
-
-    public function store(RegistrarAthleteRequest $request): JsonResponse
-    {
-        $validated = $request->validated();
-        $organization = $request->user()->registrarOrganizations()->where('slug', $validated['organizationSlug'])->first();
-
-        if (! $organization) {
-            throw ValidationException::withMessages(['organizationSlug' => 'Choose an organisation you are a registrar for.']);
-        }
-
-        $profile = $this->athleteProfileService->createForOrganization(
-            $request->user(),
-            $organization,
-            Arr::except($validated, ['organizationSlug', 'ownerEmail']),
-            $validated['ownerEmail'],
-        );
-
-        $this->notifier->athleteClaimCreated($profile->load('managingOrganization', 'owner'));
-
-        return (new RegistrarAthleteResource($profile))
-            ->response()
-            ->setStatusCode(201)
-            ->header('Cache-Control', 'private, no-store');
     }
 
     public function show(Request $request, AthleteProfile $athlete): JsonResponse

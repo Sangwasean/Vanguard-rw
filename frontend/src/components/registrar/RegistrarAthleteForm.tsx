@@ -27,7 +27,6 @@ import { buttonClass } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { StepBasics } from '@/components/wizard/StepBasics';
 import { StepSports } from '@/components/wizard/StepSports';
-import { StepSportDetails } from '@/components/wizard/StepSportDetails';
 import { StepMedia } from '@/components/wizard/StepMedia';
 import { StepVerify } from '@/components/wizard/StepVerify';
 import { StepReview } from '@/components/wizard/StepReview';
@@ -62,14 +61,14 @@ export function draftFromRegistrarAthlete(athlete: RegistrarAthlete): Draft {
         style: details.style ?? null,
       };
     }),
-    milestones: athlete.milestones.map(({ title, sport, achievedOn, source }) => ({ title, sport, achievedOn, source: source ?? null })),
+    milestones: athlete.milestones.filter((milestone) => !milestone.publishedAt).map(({ title, sport, achievedOn, source }) => ({ title, sport, achievedOn, source: source ?? null })),
     consent: true,
   });
 }
 
 /**
- * The registrar's full athlete form: every step, including sport details and milestones, plus the organisation and
- * the family email that will confirm the profile. Used to create an athlete or correct one the registrar manages.
+ * The registrar enters roster details and milestones. The family supplies physical and sport details when managing
+ * its own profile.
  */
 export function RegistrarAthleteForm({ token, athlete }: { token: string; athlete?: RegistrarAthlete }) {
   const router = useRouter();
@@ -154,7 +153,7 @@ export function RegistrarAthleteForm({ token, athlete }: { token: string; athlet
     setBusy(true);
     setFailure('');
     const payload = {
-      ...toPayload(draft, { registrar: true }),
+      ...toPayload(draft, { registrar: true, includeSportDetails: false, includePhysicalDetails: false }),
       milestones: draft.milestones,
       ...(canChangeEmail ? { ownerEmail: ownerEmail.trim() } : {}),
     };
@@ -223,7 +222,6 @@ export function RegistrarAthleteForm({ token, athlete }: { token: string; athlet
 
         {stepKey === 'basics' && <StepBasics {...props} />}
         {stepKey === 'sports' && <StepSports {...props} />}
-        {stepKey === 'details' && <StepSportDetails {...props} />}
         {stepKey === 'milestones' && <StepMedia {...props} />}
         {stepKey === 'consent' && (
           <div className="space-y-5">
@@ -246,24 +244,24 @@ export function RegistrarAthleteForm({ token, athlete }: { token: string; athlet
             {errors.organizationSlug && <p role="alert" className="text-sm text-danger">{errors.organizationSlug}</p>}
             {canChangeEmail ? (
               <div>
-                <label htmlFor={fid('ownerEmail')} className="label">Family email</label>
+                <label htmlFor={fid('ownerEmail')} className="label">Athlete or guardian email</label>
                 <input
                   id={fid('ownerEmail')}
                   type="email"
                   className="field"
                   value={ownerEmail}
                   onChange={(event) => setOwnerEmail(event.target.value)}
-                  placeholder="parent@example.com"
+                  placeholder="name@example.com"
                   autoComplete="off"
                 />
                 <p className="mt-1 text-xs text-mute">
                   The parent or guardian for under-18s, or the athlete themselves if they are 18 or over. They confirm the
-                  profile before it can be published.
+                  profile before it is published.
                 </p>
                 {errors.ownerEmail && <p role="alert" className="mt-1 text-sm text-danger">{errors.ownerEmail}</p>}
               </div>
             ) : (
-              <p className="rounded-xl bg-chalk p-3 text-sm text-mute">The family has confirmed this profile, so it now belongs to them.</p>
+              <p className="rounded-xl bg-chalk p-3 text-sm text-mute">The profile owner has confirmed this profile.</p>
             )}
             <StepVerify {...props} registrar />
           </div>

@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Auth;
 
+use App\Notifications\Channels\MailpitChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -25,7 +26,13 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
     /** @param object $notifiable */
     public function via($notifiable): array
     {
-        return ['mail'];
+        $channels = ['mail'];
+
+        if (config('mail.mailpit_copy_enabled')) {
+            $channels[] = MailpitChannel::class;
+        }
+
+        return $channels;
     }
 
     /** @param object $notifiable */
@@ -45,6 +52,12 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
                     'appName' => config('app.name'),
                 ]
             );
+    }
+
+    /** Build the local inspection copy using the dedicated Mailpit transport. */
+    public function toMailpit($notifiable): MailMessage
+    {
+        return $this->toMail($notifiable)->mailer('mailpit');
     }
 
     /** @param object $notifiable */

@@ -27,6 +27,7 @@ class OrganizationResource extends JsonResource
             'slug' => $this->slug,
             'name' => $this->name,
             'type' => $this->type->value,
+            'country' => $this->country,
             'sports' => $this->sports,
             'province' => $this->province,
             'district' => $this->district,
@@ -37,6 +38,9 @@ class OrganizationResource extends JsonResource
             'ageGroups' => $this->age_groups,
             'schedule' => $this->schedule ?? '',
             'facilities' => $this->facilities ?? '',
+            'contactEmail' => $this->contact_email ?? '',
+            'affiliation' => $this->affiliation ?? '',
+            'licenseNumber' => $this->license_number ?? '',
             'followers' => (int) ($this->followers_count ?? 0),
             'rosterCount' => $this->whenCounted('confirmedRosterEntries', fn (): int => $this->confirmed_roster_entries_count),
             'announcements' => $this->whenLoaded('announcements', fn (): array => $this->announcements

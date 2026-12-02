@@ -8,7 +8,7 @@ import type { Athlete, SportKey } from '@/lib/types';
 import { SPORT_KEYS } from '@/lib/sports';
 import { activeFilterCount, emptyFilters, type Filters } from '@/lib/discover';
 import { discoverAthletes } from '@/lib/api';
-import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
+import { apiRole, canSearchAthletes, ROLE_LABEL, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { FilterBar } from './FilterBar';
@@ -40,7 +40,7 @@ export function ScoutDashboard() {
     ? 'loading'
     : !apiUser || !accessToken
       ? 'signed-out'
-      : canViewTalent(apiUser)
+      : canSearchAthletes(apiUser)
         ? 'live'
         : role === 'SCOUT'
           ? 'scout-unapproved'
@@ -188,7 +188,7 @@ export function ScoutDashboard() {
               ? 'Your coach account is ready. Ask your club’s admin to add you to its staff on Vanguard, then you can search athletes and follow your squad.'
               : role
               ? `Your account is set up as ${ROLE_LABEL[role].toLowerCase()}. Athlete search protects young players, so only scout, coach and club accounts can use it.`
-              : 'Finish setting up your account and choose “Discover athletes” to search athlete portfolios.'}
+              : 'Finish setting up your account and choose “Create scout profile” to apply for scout access.'}
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             {!role && <Link href="/onboarding" className={buttonClass('primary', 'md')}>Finish setup</Link>}

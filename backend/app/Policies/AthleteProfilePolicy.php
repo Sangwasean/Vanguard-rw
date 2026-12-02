@@ -17,7 +17,7 @@ class AthleteProfilePolicy
         return $this->owns($user, $profile)
             || $user->isRegistrarFor($profile)
             || $user->isCoachFor($profile)
-            || ($profile->isPublished() && $user->canViewTalent());
+            || ($profile->isPublished() && $user->canSearchAthletes());
     }
 
     /**
@@ -64,6 +64,12 @@ class AthleteProfilePolicy
     public function update(User $user, AthleteProfile $profile): bool
     {
         return $this->owns($user, $profile);
+    }
+
+    public function publishMilestone(User $user, AthleteProfile $profile): bool
+    {
+        return $user->hasVerifiedEmail() && $user->ownsAthleteProfiles()
+            && $this->owns($user, $profile) && $profile->isPublished();
     }
 
     public function delete(User $user, AthleteProfile $profile): bool

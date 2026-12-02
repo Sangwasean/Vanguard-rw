@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Search, UserRoundPlus } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { getRegistrarAthletes, type RegistrarAthlete, type RegistrarAthleteStatus } from '@/lib/api-registrars';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { buttonClass } from '@/lib/ui';
@@ -12,7 +12,7 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { Empty } from '@/components/dashboard/parts';
 
 export const STATUS_LABEL: Record<RegistrarAthleteStatus, { text: string; tone: string }> = {
-  AWAITING_FAMILY: { text: 'Awaiting family', tone: 'bg-sun-soft text-ink ring-sun' },
+  AWAITING_FAMILY: { text: 'Awaiting confirmation', tone: 'bg-sun-soft text-ink ring-sun' },
   PUBLISHED: { text: 'Published', tone: 'bg-pitch-soft text-pitch-dark ring-pitch/20' },
   PRIVATE: { text: 'Confirmed, private', tone: 'bg-chalk text-mute ring-line' },
 };
@@ -44,7 +44,7 @@ export function RegistrarAthleteList({ token, limit }: { token: string; limit?: 
   if (athletes.length === 0) {
     return (
       <Empty>
-        No athletes yet. <Link href="/registrar/new" className="font-semibold text-pitch-dark underline">Register the first one</Link>.
+        No athletes are assigned to your organisation yet.
       </Empty>
     );
   }
@@ -59,7 +59,7 @@ export function RegistrarAthleteList({ token, limit }: { token: string; limit?: 
             <input id="registrar-search" type="search" className="field pl-9" placeholder="Search by name" value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>
           <div className="flex gap-1" role="group" aria-label="Filter by status">
-            {([['', 'All'], ['AWAITING_FAMILY', 'Awaiting family'], ['PUBLISHED', 'Published']] as const).map(([value, label]) => (
+            {([['', 'All'], ['AWAITING_FAMILY', 'Awaiting confirmation'], ['PUBLISHED', 'Published']] as const).map(([value, label]) => (
               <button
                 key={label}
                 type="button"
@@ -102,11 +102,6 @@ export function RegistrarAthleteList({ token, limit }: { token: string; limit?: 
       )}
       {limit && athletes.length > limit && (
         <Link href="/registrar" className={buttonClass('outline', 'sm', 'mt-4')}>See all {athletes.length} athletes</Link>
-      )}
-      {!limit && (
-        <Link href="/registrar/new" className={buttonClass('primary', 'md', 'mt-5')}>
-          <UserRoundPlus className="size-4" aria-hidden="true" />Register an athlete
-        </Link>
       )}
     </div>
   );

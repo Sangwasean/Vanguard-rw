@@ -5,6 +5,7 @@ export const EVENT_TYPE_LABEL: Record<EventType, string> = {
   TRAINING_CAMP: 'Training camp',
   TOURNAMENT: 'Tournament',
   WORKSHOP: 'Workshop',
+  MATCH: 'Match',
 };
 
 export const spotsLeft = (e: EventItem) => Math.max(0, e.capacity - e.registered);

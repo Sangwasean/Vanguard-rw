@@ -47,6 +47,7 @@ class SaveEventRequest extends FormRequest
             'lat' => ['required', 'numeric', 'between:-2.9,-1.0'],
             'lng' => ['required', 'numeric', 'between:28.8,30.95'],
             'organizationSlug' => ['nullable', 'string', 'max:120'],
+            'opponentOrganizationSlug' => [Rule::requiredIf($this->input('type') === 'MATCH'), 'nullable', 'string', 'max:120'],
         ];
     }
 
@@ -61,10 +62,19 @@ class SaveEventRequest extends FormRequest
                     return;
                 }
 
-                if ($this->filled('organizationSlug') && ! $this->hostingOrganization()) {
+                if (($this->input('type') === 'MATCH' || $this->filled('organizationSlug')) && ! $this->hostingOrganization()) {
                     $validator->errors()->add('organizationSlug', 'Choose an academy or club you manage.');
+                }
 
-                    return;
+                if ($this->input('type') === 'MATCH') {
+                    $opponent = $this->opponentOrganization();
+                    if (! $opponent) {
+                        $validator->errors()->add('opponentOrganizationSlug', 'Choose the opposing club or academy.');
+                    } elseif ($opponent->is($this->hostingOrganization())) {
+                        $validator->errors()->add('opponentOrganizationSlug', 'A match must be between two different organisations.');
+                    }
+                } elseif ($this->filled('opponentOrganizationSlug')) {
+                    $validator->errors()->add('opponentOrganizationSlug', 'Only a match can have an opposing organisation.');
                 }
 
                 $location = $this->input('location');
@@ -103,7 +113,23 @@ class SaveEventRequest extends FormRequest
             return null;
         }
 
-        return $user->hasRole(Role::SuperAdmin) || $organization->isAdministeredBy($user) ? $organization : null;
+        $mayRepresentOrganization = $user->hasRole(Role::SuperAdmin)
+            || $organization->isAdministeredBy($user)
+            || ($this->input('type') === 'MATCH'
+                && $user->hasRole(Role::Registrar)
+                && $user->registrarOrganizations()->whereKey($organization->id)->exists());
+
+        return $mayRepresentOrganization ? $organization : null;
+    }
+
+    public function opponentOrganization(): ?Organization
+    {
+        $slug = $this->input('opponentOrganizationSlug');
+        if (! is_string($slug) || $slug === '') {
+            return null;
+        }
+
+        return Organization::query()->where('slug', $slug)->first();
     }
 
     /**
@@ -136,6 +162,7 @@ class SaveEventRequest extends FormRequest
             'venue_name' => $data['venueName'],
             'lat' => $data['lat'],
             'lng' => $data['lng'],
+            'opponent_organization_id' => $this->opponentOrganization()?->id,
         ];
     }
 }

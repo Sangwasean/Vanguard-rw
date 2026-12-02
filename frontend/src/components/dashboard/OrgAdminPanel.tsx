@@ -26,9 +26,10 @@ import { OrgDetailsForm } from '@/components/orgs/OrgDetailsForm';
 import { Empty, Section } from './parts';
 import { RegistrarsSection } from '@/components/registrar/RegistrarsSection';
 import { CoachesSection } from '@/components/coach/CoachesSection';
+import { OrganizerPanel } from './OrganizerPanel';
 
 const STATUS_LABEL: Record<RosterStatus, string> = {
-  PENDING: 'Waiting for guardian',
+  PENDING: 'Waiting for a response',
   CONFIRMED: 'On roster',
   DECLINED: 'Declined',
   REMOVED: 'Removed',
@@ -64,6 +65,11 @@ export function OrgAdminPanel({ token }: { token: string }) {
 
   return (
     <div className="space-y-6">
+      {orgs.some((org) => org.verified) ? (
+        <Link href="/scout" className={buttonClass('primary', 'md')}>Discover athletes</Link>
+      ) : (
+        <p className="text-sm text-mute">Athlete discovery opens once Vanguard verifies your organisation.</p>
+      )}
       {orgs.map((org) => (
         <OrgTools
           key={org.slug}
@@ -78,6 +84,7 @@ export function OrgAdminPanel({ token }: { token: string }) {
 
 function OrgTools({ org, token, onUpdated }: { org: Org; token: string; onUpdated: (org: Org) => void }) {
   const [editing, setEditing] = useState(false);
+  const [showEvents, setShowEvents] = useState(false);
   const [saved, setSaved] = useState(false);
   const [entries, setEntries] = useState<RosterEntry[] | null>(null);
   const [announcements, setAnnouncements] = useState<Announcement[]>(org.announcements);
@@ -106,7 +113,7 @@ function OrgTools({ org, token, onUpdated }: { org: Org; token: string; onUpdate
       const entry = await inviteToRoster(token, org.slug, athleteSlug);
       setEntries((current) => [entry, ...(current ?? []).filter((e) => e.id !== entry.id)]);
       setInvite('');
-      setInviteMessage({ tone: 'ok', text: `Invitation sent. ${entry.athlete.firstName} joins the roster when their guardian accepts.` });
+      setInviteMessage({ tone: 'ok', text: `Invitation sent. ${entry.athlete.firstName} joins the roster once the invitation is accepted.` });
     } catch (cause) {
       setInviteMessage({ tone: 'error', text: cause instanceof Error ? cause.message : 'Could not send the invitation.' });
     } finally {
@@ -201,6 +208,11 @@ function OrgTools({ org, token, onUpdated }: { org: Org; token: string; onUpdate
         )}
       </div>
 
+      <details className="mb-6" onToggle={(event) => setShowEvents(event.currentTarget.open)}>
+        <summary className="cursor-pointer text-sm font-semibold text-pitch-dark">Hosted events and registrations</summary>
+        {showEvents && <div className="mt-3"><OrganizerPanel token={token} organizationSlug={org.slug} /></div>}
+      </details>
+
       {keepsRoster && (
         <div>
           <h3 className="mb-2 font-bold">Roster</h3>
@@ -220,7 +232,7 @@ function OrgTools({ org, token, onUpdated }: { org: Org; token: string; onUpdate
               Invite
             </button>
           </form>
-          <p className="mt-1 text-xs text-mute">Find athletes in Discover, then paste their portfolio link. Guardians decide whether the athlete is listed.</p>
+          <p className="mt-1 text-xs text-mute">Find athletes in Discover, then paste their portfolio link. The athlete or their guardian decides whether to join.</p>
           {inviteMessage && (
             <p role={inviteMessage.tone === 'error' ? 'alert' : 'status'} className={inviteMessage.tone === 'error' ? 'mt-2 text-sm text-danger' : 'mt-2 text-sm text-pitch-dark'}>
               {inviteMessage.text}

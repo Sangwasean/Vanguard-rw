@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use App\Http\Requests\SaveEventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
+use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -26,7 +28,7 @@ class EventController extends Controller
                 'organization',
                 fn ($organization) => $organization->where('slug', $slug),
             ))
-            ->with(['organization', 'organizer'])
+            ->with(['organization', 'opponentOrganization', 'organizer'])
             ->withCount('registrations')
             ->orderBy('starts_at')
             ->limit(200)
@@ -41,12 +43,15 @@ class EventController extends Controller
     public function show(Request $request, Event $event): EventResource
     {
         $viewer = $request->user('sanctum');
+        $event->load(['organization', 'opponentOrganization', 'organizer']);
+        $canViewHostRegistrations = (bool) $viewer?->can('viewHostRegistrations', $event);
 
-        if (! $event->isPublished() && ! $viewer?->can('manage', $event)) {
+        if (! $event->isPublished() && ! $canViewHostRegistrations) {
             abort(404);
         }
 
-        return new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations'));
+        return (new EventResource($event->loadCount('registrations')))
+            ->additional(['canViewHostRegistrations' => $canViewHostRegistrations]);
     }
 
     /**
@@ -54,27 +59,37 @@ class EventController extends Controller
      */
     public function mine(Request $request): AnonymousResourceCollection
     {
-        $events = Event::query()
-            ->where('organizer_id', $request->user()->id)
-            ->with(['organization', 'organizer'])
+        $validated = $request->validate(['organization' => ['sometimes', 'required', 'string', 'max:120']]);
+        $viewer = $request->user();
+        $events = Event::query();
+        if (isset($validated['organization'])) {
+            abort_unless($viewer->hasRole(Role::OrgAdmin), 403);
+            $organization = Organization::where('slug', $validated['organization'])->firstOrFail();
+            abort_unless($organization->isAdministeredBy($viewer), 403);
+            $events->where('organization_id', $organization->id);
+        } else {
+            $events->where('organizer_id', $viewer->id);
+        }
+
+        return EventResource::collection($events
+            ->with(['organization', 'opponentOrganization', 'organizer'])
             ->withCount('registrations')
             ->orderByDesc('starts_at')
-            ->get();
-
-        return EventResource::collection($events);
+            ->get());
     }
 
     public function store(SaveEventRequest $request): JsonResponse
     {
-        Gate::authorize('create', Event::class);
+        Gate::authorize($request->input('type') === 'MATCH' ? 'createMatch' : 'create', Event::class);
 
         $event = new Event($request->eventAttributes());
         $event->organizer()->associate($request->user());
         $event->organization()->associate($request->hostingOrganization());
+        $event->opponentOrganization()->associate($request->opponentOrganization());
         $event->published_at = now();
         $event->save();
 
-        return (new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations')))
+        return (new EventResource($event->load(['organization', 'opponentOrganization', 'organizer'])->loadCount('registrations')))
             ->response()
             ->setStatusCode(201);
     }
@@ -94,9 +109,10 @@ class EventController extends Controller
 
         $event->fill($attributes);
         $event->organization()->associate($request->hostingOrganization());
+        $event->opponentOrganization()->associate($request->opponentOrganization());
         $event->save();
 
-        return new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations'));
+        return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer'])->loadCount('registrations'));
     }
 
     /**
@@ -110,6 +126,6 @@ class EventController extends Controller
             $event->forceFill(['cancelled_at' => now()])->save();
         }
 
-        return new EventResource($event->load(['organization', 'organizer'])->loadCount('registrations'));
+        return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer'])->loadCount('registrations'));
     }
 }

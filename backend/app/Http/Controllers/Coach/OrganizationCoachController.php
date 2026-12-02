@@ -42,10 +42,10 @@ class OrganizationCoachController extends Controller
         $user = User::query()->whereRaw('lower(email) = ?', [mb_strtolower($validated['email'])])->first();
 
         $problem = match (true) {
-            ! $user => 'No Vanguard account uses that email. Ask them to sign up and choose “Coach a team”.',
+            ! $user => 'No Vanguard account uses that email. Ask them to sign up and choose “Create coach profile”.',
             ! $user->hasVerifiedEmail() => 'That account has not verified its email address yet.',
             $organization->coaches()->whereKey($user->id)->exists() => 'That person is already a coach here.',
-            $user->account_type !== null && ! $user->hasRole(Role::Coach) => 'That account is not a coach account. Ask them to sign up with “Coach a team”.',
+            $user->account_type !== null && ! $user->hasRole(Role::Coach) => 'That account is not a coach account. Ask them to sign up with “Create coach profile”.',
             default => null,
         };
 

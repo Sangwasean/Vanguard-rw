@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use App\Http\Resources\EventPassResource;
 use App\Models\AthleteProfile;
 use App\Models\Event;
@@ -19,26 +20,29 @@ class EventRegistrationController extends Controller
     ) {}
 
     /**
-     * Registers one of the guardian's own published athletes and returns the pass.
+     * Registers a guardian's athlete or an adult athlete registering themselves.
      */
     public function store(Request $request, Event $event): JsonResponse
     {
         Gate::authorize('register', $event);
 
+        $user = $request->user();
+        $selfRegistration = $user->hasRole(Role::Athlete);
         $validated = $request->validate([
-            'athleteSlug' => ['required', 'string', 'max:120'],
+            'athleteSlug' => [...($selfRegistration ? ['sometimes'] : []), 'required', 'string', 'max:120'],
         ]);
 
-        $athlete = $request->user()->athleteProfiles()
-            ->published()
-            ->where('slug', $validated['athleteSlug'])
-            ->first();
+        $profiles = $user->athleteProfiles()->published();
+        if (isset($validated['athleteSlug'])) {
+            $profiles->where('slug', $validated['athleteSlug']);
+        }
+        $athlete = $profiles->first();
 
         if (! $athlete instanceof AthleteProfile) {
-            abort(404, 'Choose one of your published athletes.');
+            abort(404, $selfRegistration ? 'Publish your athlete profile before registering.' : 'Choose one of your published athletes.');
         }
 
-        $registration = $this->registrationService->register($request->user(), $event, $athlete);
+        $registration = $this->registrationService->register($user, $event, $athlete);
 
         return (new EventPassResource($registration))
             ->response()

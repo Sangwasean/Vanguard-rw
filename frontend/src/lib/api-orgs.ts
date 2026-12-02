@@ -100,6 +100,7 @@ export async function setFollowing(token: string, slug: string, follow: boolean)
 export interface OrgDetails {
   name: string;
   type: OrgType;
+  country: string;
   sports: Org['sports'];
   province: string;
   district: string;
@@ -109,12 +110,21 @@ export interface OrgDetails {
   ageGroups: string[];
   schedule: string;
   facilities: string;
+  contactEmail: string;
+  affiliation: string;
+  licenseNumber: string;
+}
+
+export async function createOrganizationProfile(token: string, details: OrgDetails): Promise<Org> {
+  const { data } = await request<{ data: Org }>(`${V1}/organizations`, { ...details }, token);
+  return data;
 }
 
 export function orgDetailsFrom(org: Org): OrgDetails {
   return {
-    name: org.name, type: org.type, sports: org.sports, province: org.province, district: org.district, sector: org.sector,
+    name: org.name, type: org.type, country: org.country, sports: org.sports, province: org.province, district: org.district, sector: org.sector,
     founded: org.founded, description: org.description, ageGroups: org.ageGroups, schedule: org.schedule, facilities: org.facilities,
+    affiliation: org.affiliation, licenseNumber: org.licenseNumber, contactEmail: org.contactEmail,
   };
 }
 

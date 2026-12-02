@@ -43,7 +43,7 @@ export function StepReview({
   stepOffset?: number;
   /** The steps this form shows; sections for steps that are not shown are left out. */
   steps?: readonly StepKey[];
-  /** True when editing a published profile rather than preparing a private draft. */
+  /** True when editing a profile that is already published. */
   editing?: boolean;
 }) {
   const age = ageFromDob(d.dob);
@@ -74,12 +74,11 @@ export function StepReview({
         <ul className="space-y-1 text-sm">
           {d.sports.map((sport) => {
             const config = SPORT_CONFIG[sport];
-            const position = has('details')
-              ? config.positions.find(({ code }) => code === d.details[sport]?.position)?.label
-              : undefined;
+            const detail = d.details[sport];
+            const position = config.positions.find(({ code }) => code === detail?.position)?.label;
             return (
               <li key={sport}>
-                {[config.label, position, sport === d.primary ? 'Main sport' : null]
+                {[config.label, position, detail?.yearsPlaying ? `${detail.yearsPlaying} years` : null, sport === d.primary ? 'Main sport' : null]
                   .filter(Boolean)
                   .join(' · ')}
               </li>
@@ -106,12 +105,15 @@ export function StepReview({
       </Section>
 
       {has('details') ? (
-        <p className="text-sm text-mute">The family checks and confirms these details before the profile can be published.</p>
+        <p className="text-sm text-mute">
+          {[d.heightCm ? `${d.heightCm} cm` : null, d.weightKg ? `${d.weightKg} kg` : null].filter(Boolean).join(' · ') || 'Height and weight not provided.'}
+          {' '}{editing ? 'Changes publish when you save.' : 'Your profile will be published when you finish.'}
+        </p>
       ) : (
         <p className="text-sm text-mute">
           {editing
-            ? 'Your changes appear on the published profile as soon as you save. Positions, statistics and milestones stay as your club’s registrar recorded them, and every change is kept in the profile’s history.'
-            : 'Only you can open this private draft. Positions, statistics and milestones are added by your club’s registrar, so scouts know they have been checked.'}
+            ? 'Your changes appear on the published profile as soon as you save, and every change is kept in the profile’s history.'
+            : 'Your athlete profile will be published when you finish. You can update it later.'}
         </p>
       )}
     </div>

@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { CalendarDays, Megaphone } from 'lucide-react';
 import { getFeed, type FeedItem } from '@/lib/api-public';
 import { EVENT_TYPE_LABEL } from '@/lib/events';
-import { useSession } from '@/lib/session';
+import { apiRole, PROFILE_OWNER_ROLES, useSession } from '@/lib/session';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { buttonClass } from '@/lib/ui';
 import { formatDate, formatRwf } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { MilestoneComposer } from './MilestoneComposer';
+import { MilestonePostCard } from './MilestonePostCard';
 
 interface FeedState {
   items: FeedItem[];
@@ -17,9 +19,9 @@ interface FeedState {
   lastPage: number;
 }
 
-/** Club announcements and newly published events from the API. Athletes never appear here. */
 export function FeedClient() {
-  const { accessToken, ready } = useSession();
+  const { accessToken, apiUser, ready } = useSession();
+  const role = apiRole(apiUser);
   const [feed, setFeed] = useState<FeedState | null>(null);
   const [page, setPage] = useState(1);
   // Starts true: the first page is requested as soon as the session has a token.
@@ -34,7 +36,9 @@ export function FeedClient() {
       .then((response) => {
         if (!active) return;
         setFeed((previous) => ({
-          items: page > 1 && previous ? [...previous.items, ...response.data] : response.data,
+          items: page > 1 && previous
+            ? [...new Map([...previous.items, ...response.data].map((item) => [item.id, item])).values()]
+            : response.data,
           page: response.meta.current_page,
           lastPage: response.meta.last_page,
         }));
@@ -59,7 +63,7 @@ export function FeedClient() {
       <div className="panel max-w-3xl p-6">
         <h2 className="text-xl font-extrabold">Sign in to see your feed</h2>
         <p className="mt-2 text-sm text-mute">
-          The feed shows announcements from clubs and academies and new tryouts, camps and tournaments.
+          The feed shows athlete milestones, club announcements and new events.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/login" className={buttonClass('primary', 'md')}>Sign in</Link>
@@ -71,6 +75,14 @@ export function FeedClient() {
 
   return (
     <div className="max-w-3xl space-y-4" aria-busy={loading}>
+      {role && PROFILE_OWNER_ROLES.includes(role) && (
+        <MilestoneComposer token={accessToken} onPublished={(item) => {
+          setFeed((previous) => ({ items: [item, ...(previous?.items.filter((post) => post.id !== item.id) ?? [])], page: 1, lastPage: previous?.lastPage ?? 1 }));
+          setError('');
+          setPage(1);
+          setRetry((value) => value + 1);
+        }} />
+      )}
       {error && (
         <div role="alert" className="panel p-6 text-center">
           <p className="font-semibold text-danger">{error}</p>
@@ -85,12 +97,12 @@ export function FeedClient() {
       {feed && feed.items.length === 0 && (
         <div className="panel p-6 text-center">
           <p className="font-semibold">Nothing here yet</p>
-          <p className="mt-1 text-sm text-mute">Club announcements and new events will appear here as they are published.</p>
+          <p className="mt-1 text-sm text-mute">Milestones, club announcements and new events will appear here as they are published.</p>
           <Link href="/orgs" className={buttonClass('outline', 'md', 'mt-4')}>Explore clubs</Link>
         </div>
       )}
 
-      {feed?.items.map((item) => <FeedCard key={item.id} item={item} />)}
+      {feed?.items.map((item) => <FeedCard key={item.id} item={item} token={accessToken} />)}
 
       {feed && feed.page < feed.lastPage && (
         <div className="text-center">
@@ -103,7 +115,8 @@ export function FeedClient() {
   );
 }
 
-function FeedCard({ item }: { item: FeedItem }) {
+function FeedCard({ item, token }: { item: FeedItem; token: string }) {
+  if (item.kind === 'MILESTONE') return <MilestonePostCard item={item} token={token} />;
   if (item.kind === 'EVENT') {
     const { event } = item;
     return (
@@ -125,6 +138,8 @@ function FeedCard({ item }: { item: FeedItem }) {
       </article>
     );
   }
+
+  if (item.kind !== 'ANNOUNCEMENT' || !item.organization?.slug) return null;
 
   return (
     <article className="panel p-4">

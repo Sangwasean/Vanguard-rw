@@ -7,6 +7,7 @@ import { buttonClass } from '@/lib/ui';
 import { cn, formatDate } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { MessageBody } from './MessageBody';
 
 /** Callbacks that connect the shell to the signed-in user's real conversations. */
 export interface LiveChatHandlers {
@@ -23,7 +24,7 @@ function Bubble({ m, onAnswer }: { m: ShellMessage; onAnswer?: (accepted: boolea
     <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
       <div className={cn('max-w-[85%] rounded-2xl px-3 py-2 text-sm', mine ? 'bg-pitch text-white' : m.from === 'guardian' ? 'bg-sun-soft ring-1 ring-sun' : 'bg-white ring-1 ring-line')}>
         <p className={cn('mb-0.5 text-[11px] font-medium', mine ? 'text-white/80' : 'text-mute')}>{m.senderName}</p>
-        {m.body && <p className="whitespace-pre-line break-words leading-snug">{m.body}</p>}
+        {m.body && <p className="whitespace-pre-line break-words leading-snug"><MessageBody body={m.body} /></p>}
         {m.template && (
           <div className="mt-1 rounded-lg bg-chalk p-2 text-ink ring-1 ring-line">
             <p className="flex items-center gap-1 text-xs font-semibold"><CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />Trial request</p>
@@ -31,14 +32,14 @@ function Bubble({ m, onAnswer }: { m: ShellMessage; onAnswer?: (accepted: boolea
             <p className="text-xs text-mute">{formatDate(m.template.date, true)}</p>
             <p className="text-xs text-mute">{m.template.venue}</p>
             {response ? (
-              <p className="mt-2 text-xs font-semibold">{response === 'ACCEPTED' ? 'Accepted by the guardian' : 'Declined by the guardian'}</p>
+              <p className="mt-2 text-xs font-semibold">{response === 'ACCEPTED' ? 'Invitation accepted' : 'Invitation declined'}</p>
             ) : onAnswer ? (
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={() => onAnswer(true)} className="min-h-[36px] rounded-md bg-pitch px-3 text-xs font-semibold text-white">Accept</button>
                 <button type="button" onClick={() => onAnswer(false)} className="min-h-[36px] rounded-md bg-white px-3 text-xs font-semibold ring-1 ring-line">Decline</button>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-mute">Waiting for the guardian’s answer</p>
+              <p className="mt-2 text-xs text-mute">Waiting for a response</p>
             )}
           </div>
         )}
@@ -128,7 +129,7 @@ export function ChatShell({ initial: convs, live }: { initial: ShellConversation
   return (
     <div className="panel grid h-[calc(100dvh-19rem)] min-h-[440px] md:h-[calc(100dvh-16rem)] overflow-hidden md:grid-cols-[320px_1fr]">
       <ul className={cn('divide-y divide-line overflow-y-auto border-r border-line', activeId ? 'hidden md:block' : 'block')} aria-label="Conversations">
-        {convs.length === 0 && <li className="p-4 text-sm text-mute">No conversations yet. They appear here once a guardian approves a contact request.</li>}
+        {convs.length === 0 && <li className="p-4 text-sm text-mute">No conversations yet. They appear here once a contact request is approved.</li>}
         {convs.map((c) => {
           const last = c.messages[c.messages.length - 1];
           const preview = c.lastPreview ?? last?.body ?? 'Trial request';

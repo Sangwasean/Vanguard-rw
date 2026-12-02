@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, Info } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight } from 'lucide-react';
 import { updateAthleteProfile } from '@/lib/api';
 import { apiRole, useSession } from '@/lib/session';
 import type { AthleteProfile } from '@/lib/types';
@@ -10,12 +10,12 @@ import { FAMILY_STEP_KEYS, LAST_STEP, STEPS, fid, fromProfile, toPayload, valida
 import { WizardModalFrame } from '@/components/wizard/WizardModalFrame';
 import { StepBasics } from '@/components/wizard/StepBasics';
 import { StepSports } from '@/components/wizard/StepSports';
+import { StepSportDetails } from '@/components/wizard/StepSportDetails';
 import { StepVerify } from '@/components/wizard/StepVerify';
 import { StepReview } from '@/components/wizard/StepReview';
 
 /**
- * Lets the owner correct a published profile: athlete details, location, bio and the list of sports. Positions,
- * statistics and milestones stay as the club registrar recorded them, so scouts can keep relying on them.
+ * Lets the owner update a published profile, including their sport and physical details.
  */
 export function EditAthleteModal({
   athlete,
@@ -92,7 +92,7 @@ export function EditAthleteModal({
   return (
     <WizardModalFrame
       title={`Edit ${athlete.firstName}’s profile`}
-      subtitle="Update the athlete’s details and sports. Positions, statistics and milestones come from the club registrar."
+      subtitle="Update the athlete’s profile, sports, positions, height, weight, and years playing."
       step={step}
       steps={STEPS}
       onClose={onClose}
@@ -136,15 +136,9 @@ export function EditAthleteModal({
 
         {stepKey === 'basics' && <StepBasics {...props} />}
         {stepKey === 'sports' && (
-          <>
-            <StepSports {...props} />
-            <p className="mt-4 flex items-start gap-2 rounded-xl bg-chalk p-3 text-sm text-mute">
-              <Info className="mt-0.5 size-4 shrink-0 text-pitch" aria-hidden="true" />
-              Positions, preferred side and years playing for each sport are kept as your club registrar recorded them.
-              A new sport starts without them until the registrar adds them.
-            </p>
-          </>
+          <StepSports {...props} />
         )}
+        {stepKey === 'details' && <StepSportDetails {...props} />}
         {stepKey === 'consent' && <StepVerify {...props} isAthlete={isAthlete} />}
         {stepKey === 'review' && (
           <>

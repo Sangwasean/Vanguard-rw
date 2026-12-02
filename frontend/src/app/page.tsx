@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, ArrowUpRight, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { FaqSection } from '@/components/home/FaqSection';
 import { FAQ_ENTRIES } from '@/lib/faq';
 import { ProfileExampleCard } from '@/components/home/ProfileExampleCard';
@@ -14,7 +14,7 @@ import styles from './home.module.css';
 
 export const metadata: Metadata = {
   description:
-    'Youth sports in Rwanda: find tryouts, clubs, and verified athlete profiles, or start a private athlete draft.',
+    'Youth sports in Rwanda: find tryouts, clubs, and verified athlete profiles.',
 };
 
 const dateParts = new Intl.DateTimeFormat('en-GB', {
@@ -231,8 +231,8 @@ export default async function HomePage() {
             </p>
             <div className="mt-5 space-y-3 border-t border-pitch/20 pt-4 text-sm leading-relaxed text-pitch-dark">
               <div className="flex max-w-md items-start gap-3">
-                <LockKeyhole size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-                <p>Drafts stay private to your account until you publish.</p>
+                <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <p>Your profile is published as soon as you finish creating it.</p>
               </div>
               <div className="flex max-w-md items-start gap-3">
                 <ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -282,7 +282,7 @@ export default async function HomePage() {
               Start your athlete profile
             </h2>
             <p className="mt-2 max-w-lg text-pitch-soft">
-              Create a private draft for yourself or an athlete you support.
+              Create a profile for yourself or an athlete you support. It is published when you finish.
             </p>
           </div>
           <HomeProfileLink className={`${styles.heroAction} shrink-0`} label="Start a profile" />

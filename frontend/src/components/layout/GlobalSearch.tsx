@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Binoculars, Building2, CalendarDays, ClipboardPen, Search, type LucideIcon } from 'lucide-react';
 import { searchHitHref, searchPeople, type PeopleSearchResults, type SearchHit, type SearchHitKind } from '@/lib/api-search';
-import { canViewTalent, useSession } from '@/lib/session';
+import { canSearchAthletes, useSession } from '@/lib/session';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { navigationFor } from './navigation';
 
@@ -33,7 +33,7 @@ export function GlobalSearch() {
   const listId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
 
-  const searchesAthletes = canViewTalent(apiUser);
+  const searchesAthletes = canSearchAthletes(apiUser);
   const placeholder = searchesAthletes ? 'Search athletes, people, clubs, pages…' : 'Search people, clubs, events, pages…';
   const trimmed = query.trim().toLowerCase();
   const searchesPeople = Boolean(accessToken) && trimmed.length >= MIN_QUERY_LENGTH;

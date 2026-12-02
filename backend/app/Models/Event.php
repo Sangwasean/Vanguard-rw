@@ -31,13 +31,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'venue_name',
     'lat',
     'lng',
+    'opponent_organization_id',
 ])]
 class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
     use HasFactory;
 
-    public const TYPES = ['TRYOUT', 'TRAINING_CAMP', 'TOURNAMENT', 'WORKSHOP'];
+    public const TYPES = ['TRYOUT', 'TRAINING_CAMP', 'TOURNAMENT', 'WORKSHOP', 'MATCH'];
 
     /**
      * Get the attributes that should be cast.
@@ -71,6 +72,12 @@ class Event extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function opponentOrganization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'opponent_organization_id');
     }
 
     /** @return HasMany<EventRegistration, $this> */

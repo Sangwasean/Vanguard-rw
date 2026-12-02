@@ -13,6 +13,7 @@ export interface AuthUser {
   scout_status?: 'pending' | 'approved' | 'rejected' | null;
   /** For coaches: whether a club has added them to its staff. */
   coach_linked?: boolean | null;
+  organization_verified?: boolean | null;
   onboarding_goal?: OnboardingGoal | null;
   is_onboarded: boolean;
   onboarding_step: string | null;
@@ -63,17 +64,18 @@ function apiErrorCode(payload: ApiResponse): string | undefined {
   return payload.code ?? (typeof payload.error === 'object' ? payload.error.code : undefined);
 }
 
-export async function request<T>(url: string, body?: Record<string, unknown>, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
+export async function request<T>(url: string, body?: Record<string, unknown> | FormData, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(url, {
       method,
       headers: {
         Accept: 'application/json',
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(body ? { body: multipart ? body : JSON.stringify(body) } : {}),
     });
   } catch {
     throw new AuthApiError('Could not reach the Vanguard API. Check your connection and try again.', 0);
@@ -113,19 +115,21 @@ export async function register(details: {
   await authRequest('register', details);
 }
 
-export type OnboardingGoal = 'my_profile' | 'manage_athlete' | 'discover' | 'coach' | 'organize';
+export type OnboardingGoal = 'my_profile' | 'manage_athlete' | 'discover' | 'coach' | 'create_club_academy' | 'create_organization' | 'registrar';
 
 export async function completeOnboarding(token: string, goal: OnboardingGoal): Promise<AuthUser> {
   const { data } = await request<{ data: AuthUser }>(`${API_BASE_URL}/api/v1/onboarding`, { goal }, token, 'PUT');
   return data;
 }
 
-export function getAthleteDraft(token: string): Promise<{ data: AthleteDraftPayload | null }> {
-  return request(`${API_BASE_URL}/api/v1/athlete-draft`, undefined, token);
-}
-
-export function saveAthleteDraft(token: string, draft: AthleteDraftPayload): Promise<{ data: AthleteDraftPayload }> {
-  return request(`${API_BASE_URL}/api/v1/athlete-draft`, { ...draft }, token, 'PUT');
+export async function completeAthleteOnboarding(token: string, goal: 'my_profile' | 'manage_athlete', profile: AthleteDraftPayload): Promise<AuthUser> {
+  const { data } = await request<{ data: AuthUser }>(
+    `${API_BASE_URL}/api/v1/onboarding/athlete-profile`,
+    { ...profile, goal },
+    token,
+    'POST',
+  );
+  return data;
 }
 
 export async function verifyEmail(token: string): Promise<void> {

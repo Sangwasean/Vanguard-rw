@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Heart, LayoutDashboard } from 'lucide-react';
 import { getMyAthleteProfiles } from '@/lib/api';
-import { getFollowedOrganizations, getMyOrganizations, requestToJoin, setFollowing } from '@/lib/api-orgs';
+import { getFollowedOrganizations, getMyOrganizations, getMyRosterInvites, requestToJoin, setFollowing, type RosterEntry } from '@/lib/api-orgs';
 import type { Org } from '@/lib/orgs';
 import { apiRole, useSession } from '@/lib/session';
 import type { AthleteProfile } from '@/lib/types';
@@ -22,6 +22,8 @@ export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 
   const [followBusy, setFollowBusy] = useState(false);
   const [isMine, setIsMine] = useState(false);
   const [athletes, setAthletes] = useState<AthleteProfile[] | null>(null);
+  const [members, setMembers] = useState<RosterEntry[]>([]);
+  const [joinLoadFailed, setJoinLoadFailed] = useState(false);
   const [athleteSlug, setAthleteSlug] = useState('');
   const [joinBusy, setJoinBusy] = useState(false);
   const [sent, setSent] = useState('');
@@ -45,12 +47,16 @@ export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 
         .catch(() => { /* not shown */ });
     }
     if (canJoin) {
-      getMyAthleteProfiles(accessToken)
-        .then((list) => {
-          if (active) setAthletes(list.filter((a) => a.published));
+      Promise.all([getMyAthleteProfiles(accessToken), getMyRosterInvites(accessToken)])
+        .then(([list, entries]) => {
+          if (!active) return;
+          const confirmed = entries.filter((entry) => entry.organization?.slug === org.slug && entry.status === 'CONFIRMED');
+          setMembers(confirmed);
+          setAthletes(list.filter((athlete) => athlete.published && !confirmed.some((entry) => entry.athlete.slug === athlete.slug)));
+          setJoinLoadFailed(false);
         })
         .catch(() => {
-          if (active) setAthletes([]);
+          if (active) setJoinLoadFailed(true);
         });
     }
     return () => {
@@ -107,15 +113,24 @@ export function OrgActions({ org }: { org: Pick<Org, 'slug' | 'name' | 'type' | 
         <p className="mt-2 text-center text-xs text-mute">{followers} {followers === 1 ? 'follower' : 'followers'}. Followers see this organisation’s announcements.</p>
       </div>
 
-      {canJoin && (
+      {canJoin && members.length > 0 && (
+        <p role="status" className="panel flex items-center gap-2 p-4 text-sm font-semibold text-pitch-dark">
+          <Check className="h-4 w-4" aria-hidden="true" />
+          {role === 'ATHLETE' ? `You’re a member of ${org.name}.` : `Already on the roster: ${members.map((entry) => fullName(entry.athlete)).join(', ')}.`}
+        </p>
+      )}
+
+      {canJoin && joinLoadFailed && <p role="alert" className="panel p-4 text-sm text-danger">Could not check your roster membership. Refresh the page to try again.</p>}
+
+      {canJoin && !joinLoadFailed && athletes === null && <p role="status" className="panel p-4 text-sm text-mute">Checking roster membership…</p>}
+
+      {canJoin && !joinLoadFailed && athletes !== null && !(members.length > 0 && (role === 'ATHLETE' || athletes.length === 0)) && (
         <section className="panel p-4" aria-labelledby="join-h">
           <h2 id="join-h" className="text-lg font-bold">Ask to join</h2>
           {sent ? (
             <p role="status" className="mt-2 rounded-lg bg-pitch-soft p-3 text-sm">
               Request sent for {sent}. {org.name} decides, and you can follow it on your dashboard.
             </p>
-          ) : athletes === null ? (
-            <p role="status" className="mt-2 text-sm text-mute">Loading your athletes…</p>
           ) : athletes.length === 0 ? (
             <p className="mt-2 text-sm text-mute">
               Publish an athlete profile first. <Link href="/dashboard?add=athlete" className="font-semibold text-lake underline">Create a profile</Link>

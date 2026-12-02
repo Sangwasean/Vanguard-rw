@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, BadgeCheck, Building2, CalendarDays, Pencil, ShieldCheck, Timer, UserRound } from 'lucide-react';
-import { getCoachProfile, type CoachProfile } from '@/lib/api-coaches';
+import { getCoachProfile, COACH_TYPE_OPTIONS, type CoachProfile } from '@/lib/api-coaches';
 import { AuthApiError } from '@/lib/auth';
 import { ORG_TYPE_LABEL } from '@/lib/orgs';
 import { useSession } from '@/lib/session';
@@ -84,7 +84,7 @@ export function CoachProfileView({ coachId }: { coachId: string }) {
             {profile.bio ? (
               <p className="mt-4 whitespace-pre-line text-[15px]">{profile.bio}</p>
             ) : (
-              <p className="mt-4 text-sm text-mute">{profile.isMe ? 'Add a short bio so families know who you are.' : 'This coach has not written a bio yet.'}</p>
+              <p className="mt-4 text-sm text-mute">{profile.isMe ? 'Add a short bio so athletes and guardians know who you are.' : 'This coach has not written a bio yet.'}</p>
             )}
           </div>
           {profile.isMe && (
@@ -147,10 +147,24 @@ export function CoachProfileView({ coachId }: { coachId: string }) {
         </section>
       </div>
 
+      <section className="panel p-5" aria-labelledby="coach-roles-h">
+        <h2 id="coach-roles-h" className="font-bold">Coaching roles</h2>
+        {profile.coachingTypes.length ? (
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {profile.coachingTypes.map(({ sport, types }) => (
+              <li key={sport} className="rounded-lg bg-chalk p-3">
+                <p className="font-semibold">{SPORT_CONFIG[sport].label}</p>
+                <p className="mt-1 text-sm text-mute">{types.map((type) => COACH_TYPE_OPTIONS[sport].find((option) => option.value === type)?.label ?? type).join(' · ')}</p>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-sm text-mute">No coaching roles listed.</p>}
+      </section>
+
       <p className="flex items-start gap-2 text-sm text-mute">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-pitch" aria-hidden="true" />
-        Each club’s admin added this coach to their staff. Qualifications are written by the coach. Vanguard never shares a family’s phone
-        number or address, and coaches can only message a family after the family approves a request.
+        Each club’s admin added this coach to their staff. Coaches list their own qualifications. Personal contact details are private.
+        Athletes or their guardians approve requests before messaging opens.
       </p>
     </div>
   );

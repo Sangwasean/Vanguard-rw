@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { LifeBuoy, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { useNotifications } from '@/lib/notifications-context';
 import { buttonClass } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { isActive, navigationFor, type NavGroup } from './navigation';
@@ -31,6 +32,7 @@ const expandedOnServer = () => false;
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { apiUser, ready } = useSession();
+  const { unreadMessageCount } = useNotifications();
   const storedCollapsed = useSyncExternalStore(subscribeToNothing, readStoredCollapsed, expandedOnServer);
   const [toggledCollapsed, setToggledCollapsed] = useState<boolean | null>(null);
   const collapsed = toggledCollapsed ?? storedCollapsed;
@@ -74,7 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           collapsed ? 'w-[76px]' : 'w-64',
         )}
       >
-        <SidebarContents groups={groups} pathname={pathname} collapsed={collapsed} showSettings={Boolean(apiUser)} />
+        <SidebarContents groups={groups} pathname={pathname} collapsed={collapsed} showSettings={Boolean(apiUser)} unreadMessageCount={unreadMessageCount} />
         <div className="border-t border-line/70 p-3">
           <button
             type="button"
@@ -97,7 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <SidebarContents groups={groups} pathname={pathname} collapsed={false} showSettings={Boolean(apiUser)} />
+            <SidebarContents groups={groups} pathname={pathname} collapsed={false} showSettings={Boolean(apiUser)} unreadMessageCount={unreadMessageCount} />
           </div>
         </div>
       )}
@@ -145,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function SidebarContents({ groups, pathname, collapsed, showSettings }: { groups: NavGroup[]; pathname: string; collapsed: boolean; showSettings: boolean }) {
+function SidebarContents({ groups, pathname, collapsed, showSettings, unreadMessageCount }: { groups: NavGroup[]; pathname: string; collapsed: boolean; showSettings: boolean; unreadMessageCount: number }) {
   const allHrefs = groups.flatMap((group) => group.items.map((item) => item.href));
 
   return (
@@ -168,6 +170,7 @@ function SidebarContents({ groups, pathname, collapsed, showSettings }: { groups
                     <Link
                       href={href}
                       aria-current={active ? 'page' : undefined}
+                      aria-label={label === 'Messages' && unreadMessageCount > 0 ? `Messages, ${unreadMessageCount} unread` : undefined}
                       title={collapsed ? label : undefined}
                       className={cn(
                         'group flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors',
@@ -179,6 +182,11 @@ function SidebarContents({ groups, pathname, collapsed, showSettings }: { groups
                     >
                       <Icon className={cn('size-5 shrink-0', active ? 'text-pitch' : 'text-mute group-hover:text-ink')} aria-hidden="true" />
                       <span className={cn('truncate', collapsed && 'sr-only')}>{label}</span>
+                      {label === 'Messages' && unreadMessageCount > 0 && (
+                        <span aria-hidden="true" className="ml-auto min-w-5 rounded-full bg-danger px-1.5 text-center text-xs font-bold leading-5 text-white">
+                          {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

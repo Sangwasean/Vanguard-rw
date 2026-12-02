@@ -4,6 +4,7 @@ use App\Http\Controllers\AthleteDraftController;
 use App\Http\Controllers\AthleteProfileController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\DiscoverAthletesController;
+use App\Http\Controllers\MilestoneController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -17,6 +18,8 @@ Route::prefix('v1')->group(function () {
 
     Route::put('/onboarding', [AuthController::class, 'completeOnboarding'])
         ->middleware('auth:sanctum');
+    Route::post('/onboarding/athlete-profile', [AuthController::class, 'completeAthleteOnboarding'])
+        ->middleware('auth:sanctum');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
@@ -29,10 +32,18 @@ Route::prefix('v1')->group(function () {
         Route::get('/athletes/{athlete}', [AthleteProfileController::class, 'show']);
         Route::put('/athletes/{athlete}', [AthleteProfileController::class, 'update']);
         Route::delete('/athletes/{athlete}', [AthleteProfileController::class, 'destroy']);
+        Route::post('/athletes/{athlete}/milestones', [MilestoneController::class, 'store'])->middleware('throttle:contact-requests');
+        Route::get('/milestone-mentions', [MilestoneController::class, 'mentions'])->middleware('throttle:people-search');
+        Route::get('/feed/milestones/{milestone}', [MilestoneController::class, 'show'])->whereNumber('milestone');
+        Route::put('/feed/milestones/{milestone}/like', [MilestoneController::class, 'like'])->whereNumber('milestone')->middleware('throttle:messages');
+        Route::get('/feed/milestones/{milestone}/comments', [MilestoneController::class, 'comments'])->whereNumber('milestone');
+        Route::post('/feed/milestones/{milestone}/comments', [MilestoneController::class, 'commentOn'])->whereNumber('milestone')->middleware('throttle:messages');
 
         Route::get('/discover/athletes', DiscoverAthletesController::class)
-            ->middleware(['role:SCOUT,ORG_ADMIN,SUPER_ADMIN', 'throttle:discover']);
+            ->middleware(['role:SCOUT,COACH,ORG_ADMIN,REGISTRAR,SUPER_ADMIN', 'throttle:discover']);
     });
+    Route::get('/feed/milestones/{milestone}/media/{media}', [MilestoneController::class, 'media'])
+        ->whereNumber('milestone')->whereIn('media', ['cover', 'video'])->middleware('signed')->name('milestone.media');
 
     // Feature route files
     foreach (['scouts', 'events', 'messaging', 'organizations', 'verifications', 'admin', 'public', 'account', 'registrars', 'rankings', 'coaches', 'organizers', 'search'] as $featureRoutes) {

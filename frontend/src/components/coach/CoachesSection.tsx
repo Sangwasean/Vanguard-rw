@@ -88,7 +88,7 @@ export function CoachesSection({ token, orgSlug, orgName }: { token: string; org
     <div>
       <h3 className="font-bold">Coaches</h3>
       <p className="mt-0.5 text-sm text-mute">
-        Coaches follow {orgName}’s athletes and keep notes their families can read. Ask them to sign up with “Coach a team” first.
+        Coaches follow {orgName}’s athletes and leave notes for athletes or their guardians. Ask coaches to sign up with “Create coach profile” first.
       </p>
       {requests.length > 0 && (
         <div className="mt-3 rounded-2xl border border-sun/40 bg-sun-soft/40 p-3">

@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Role;
+use App\Models\AthleteProfile;
 use App\Models\Event;
+use App\Models\EventRegistration;
 use App\Models\Organization;
 use App\Models\User;
 
@@ -28,6 +30,40 @@ function organizationEventPayload(array $overrides = []): array
         'lng' => 30.06,
     ], $overrides);
 }
+
+it('lets a host organisation admin read registrations for an event another admin created', function () {
+    $creator = User::factory()->withRole(Role::OrgAdmin)->create();
+    $admin = User::factory()->withRole(Role::OrgAdmin)->create();
+    $club = Organization::factory()->administeredBy($creator)->administeredBy($admin)->create();
+    $event = Event::factory()->for($club, 'organization')->for($creator, 'organizer')->create(['visibility' => 'INVITE_ONLY']);
+    $athlete = AthleteProfile::factory()->aged(15)->create(['first_name' => 'Aline', 'last_name' => 'Uwimana']);
+    EventRegistration::factory()->for($event)->for($athlete)->create();
+    EventRegistration::factory()->create();
+
+    $this->withToken(bearerFor($admin))
+        ->getJson("/api/v1/me/events?organization={$club->slug}")
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $event->id);
+    $this->getJson("/api/v1/events/{$event->id}")
+        ->assertOk()->assertJsonPath('canViewHostRegistrations', true)->assertJsonPath('data.isOrganizer', false);
+    $this->getJson("/api/v1/events/{$event->id}/athletes")
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Aline U.')
+        ->assertJsonMissingPath('data.0.code')->assertJsonMissingPath('data.0.token');
+    $this->getJson("/api/v1/events/{$event->id}/attendees")->assertForbidden();
+});
+
+it('keeps the host registration list and event dashboard private', function () {
+    $club = Organization::factory()->create();
+    $event = Event::factory()->for($club, 'organization')->create(['visibility' => 'INVITE_ONLY']);
+    $outsider = User::factory()->withRole(Role::OrgAdmin)->create();
+
+    $this->getJson("/api/v1/events/{$event->id}/athletes")->assertUnauthorized();
+    $this->withToken(bearerFor($outsider))->getJson("/api/v1/events/{$event->id}/athletes")->assertForbidden();
+    $this->getJson("/api/v1/me/events?organization={$club->slug}")->assertForbidden();
+    resetAuth();
+
+    $this->withToken(bearerFor(User::factory()->approvedScout()->create()))
+        ->getJson("/api/v1/events/{$event->id}/athletes")->assertForbidden();
+});
 
 it('lets a club admin host an event as their club', function () {
     $admin = User::factory()->withRole(Role::OrgAdmin)->create();

@@ -20,13 +20,27 @@ class EventPolicy
         return $user->hasVerifiedEmail() && $user->hasRole(...self::HOST_ROLES);
     }
 
+    public function createMatch(User $user): bool
+    {
+        return $user->hasVerifiedEmail() && $user->hasRole(Role::Registrar);
+    }
+
     /**
      * Update, cancel and run check-in: the event's own organiser, or a platform admin.
      */
     public function manage(User $user, Event $event): bool
     {
-        return $user->hasRole(Role::SuperAdmin)
-            || ($event->isOrganizedBy($user) && $user->hasRole(...self::HOST_ROLES));
+        if ($user->hasRole(Role::SuperAdmin)) {
+            return true;
+        }
+
+        if (! $event->isOrganizedBy($user)) {
+            return false;
+        }
+
+        return $event->type === 'MATCH'
+            ? $user->hasRole(Role::Registrar)
+            : $user->hasRole(...self::HOST_ROLES);
     }
 
     /**
@@ -35,5 +49,21 @@ class EventPolicy
     public function register(User $user, Event $event): bool
     {
         return $user->hasVerifiedEmail() && $user->ownsAthleteProfiles();
+    }
+
+    /** Only approved scouts can view the limited athlete list for a public event. */
+    public function viewRegisteredAthletes(User $user, Event $event): bool
+    {
+        return $user->hasRole(Role::Scout)
+            && $user->canViewTalent()
+            && $event->isPublished()
+            && $event->visibility === 'PUBLIC'
+            && ! $event->isCancelled();
+    }
+
+    public function viewHostRegistrations(User $user, Event $event): bool
+    {
+        return $this->manage($user, $event)
+            || ($user->hasRole(Role::OrgAdmin) && $event->organization?->isAdministeredBy($user));
     }
 }

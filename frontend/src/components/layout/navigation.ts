@@ -18,7 +18,7 @@ import {
   Contact,
   type LucideIcon,
 } from 'lucide-react';
-import { apiRole, canViewTalent } from '@/lib/session';
+import { apiRole, canSearchAthletes, canViewTalent } from '@/lib/session';
 import type { AuthUser } from '@/lib/auth';
 
 export interface NavItem {
@@ -49,18 +49,19 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
 
   const role = apiRole(apiUser);
   const talent = canViewTalent(apiUser);
+  const athleteSearch = canSearchAthletes(apiUser);
   // Unvetted scouts cannot contact families yet, so they get neither messages nor sent requests.
   const contacts = role === 'ORG_ADMIN' || ((role === 'SCOUT' || role === 'COACH') && talent);
   const owner = role === 'GUARDIAN' || role === 'ATHLETE';
   const messaging = owner || contacts;
 
   const main: NavItem[] = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: role === 'SUPER_ADMIN' ? '/admin' : '/dashboard', label: role === 'SUPER_ADMIN' ? 'Admin portal' : 'Dashboard', icon: LayoutDashboard },
     ...(role === 'COACH' ? [
       { href: '/coach', label: 'My squad', icon: UsersRound },
       { href: '/coach/profile', label: 'My coach profile', icon: Contact },
     ] : []),
-    ...(talent ? [{ href: '/scout', label: 'Discover talent', icon: Search }] : []),
+    ...(athleteSearch ? [{ href: '/scout', label: 'Discover athletes', icon: Search }] : []),
     ...(talent ? [{ href: '/rankings', label: 'Rankings', icon: Trophy }] : []),
     ...(role === 'SCOUT' && !talent ? [{ href: '/scout/apply', label: 'Scout verification', icon: BadgeCheck }] : []),
     ...(role === 'SCOUT' && talent ? [{ href: '/scout/profile', label: 'My scout profile', icon: Contact }] : []),
@@ -80,9 +81,9 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
     ...(role === 'ATHLETE' ? [{ href: '/dashboard?add=athlete', label: 'My profile', icon: UserRoundPlus }] : []),
     ...(role === 'REGISTRAR' ? [
       { href: '/registrar', label: 'Athletes', icon: ClipboardList },
-      { href: '/registrar/new', label: 'Register an athlete', icon: UserRoundPlus },
     ] : []),
     ...(role === 'EVENT_ORGANIZER' || role === 'ORG_ADMIN' || role === 'SUPER_ADMIN' ? [{ href: '/events/new', label: 'Create event', icon: CalendarPlus }] : []),
+    ...(role === 'REGISTRAR' ? [{ href: '/events/new', label: 'Create match', icon: CalendarPlus }] : []),
     ...(role === 'EVENT_ORGANIZER' ? [{ href: '/organizer/profile', label: 'My organiser profile', icon: Contact }] : []),
   ];
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
 use App\Models\AthleteMilestone;
 use App\Models\AthleteProfile;
 use App\Models\AthleteSport;
@@ -34,11 +35,14 @@ class AthleteProfileResource extends JsonResource
             'age' => $this->age(),
             'gender' => $this->gender,
             'bio' => $this->bio ?? '',
+            'heightCm' => $this->height_cm,
+            'weightKg' => $this->weight_kg,
             'province' => $this->province,
             'district' => $this->district,
             'sector' => $this->sector ?? '',
             'verified' => $this->isVerified(),
             'published' => $this->isPublished(),
+            'selfManaged' => $this->whenLoaded('owner', fn (): bool => $this->owner->hasRole(Role::Athlete)),
             'bestRank' => $this->whenHas('best_rank'),
             'affiliations' => [],
             'sports' => $this->sports->map(fn (AthleteSport $sport): array => [
@@ -56,6 +60,7 @@ class AthleteProfileResource extends JsonResource
                 'sport' => $milestone->sport,
                 'title' => $milestone->title,
                 'achievedOn' => $milestone->achieved_on->toDateString(),
+                'publishedAt' => $milestone->published_at?->toIso8601String(),
                 'source' => $milestone->source,
                 'verified' => $milestone->verified_at !== null,
             ])->all(),

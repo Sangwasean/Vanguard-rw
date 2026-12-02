@@ -16,8 +16,8 @@ use Illuminate\Support\Str;
  * Turns a validated athlete payload (the camelCase shape of SaveAthleteDraftRequest) into stored profile rows, and
  * records every creation and change in the athlete's history.
  *
- * Families enter the basics. Sport details (position, dominant side, style, years playing) and milestones are entered by
- * a club registrar so scouts can rely on them: an owner's edit keeps them.
+ * Athlete owners enter their profile and sport details. Registrars manage roster records and milestones but cannot
+ * override an athlete's physical or sport details.
  *
  * @phpstan-type AthletePayload array{
  *     firstName: string,
@@ -57,8 +57,7 @@ class AthleteProfileService
     }
 
     /**
-     * An owner's edit. Basics and the list of sports change; sport details and milestones are kept, because families
-     * no longer enter them (on registrar-managed profiles they are the club's record).
+     * An owner's edit. The owner can update sport details, while registrar-managed milestones remain intact.
      *
      * @param  AthletePayload  $payload
      */
@@ -66,7 +65,7 @@ class AthleteProfileService
     {
         return DB::transaction(function () use ($profile, $payload, $actor): AthleteProfile {
             $before = $this->snapshot($profile->loadMissing(['sports', 'milestones']));
-            $this->fill($profile, $payload, keepDetails: true);
+            $this->fill($profile, $payload, keepMilestones: true);
             $this->recordDifference($profile, $actor, $before);
 
             return $profile;
@@ -91,7 +90,7 @@ class AthleteProfileService
             $profile->created_by_id = $registrar->id;
 
             $this->fill($profile, $payload);
-            $profile->milestones()->update(['verified_at' => now()]);
+            $profile->milestones()->whereNull('published_at')->update(['verified_at' => now()]);
             $profile->load(['sports', 'milestones']);
 
             $this->record($profile, $registrar, AthleteRecordChange::ACTION_CREATED, $this->snapshot($profile));
@@ -116,8 +115,8 @@ class AthleteProfileService
                 $profile->owner_id = $this->verifiedUserIdFor($email);
             }
 
-            $this->fill($profile, $payload);
-            $profile->milestones()->update(['verified_at' => now()]);
+            $this->fill($profile, $payload, keepSportDetails: true);
+            $profile->milestones()->whereNull('published_at')->update(['verified_at' => now()]);
             $profile->load(['sports', 'milestones']);
 
             $this->recordDifference($profile, $registrar, $before);
@@ -173,7 +172,7 @@ class AthleteProfileService
     /**
      * @param  AthletePayload  $payload
      */
-    private function fill(AthleteProfile $profile, array $payload, bool $keepDetails = false): void
+    private function fill(AthleteProfile $profile, array $payload, bool $keepSportDetails = false, bool $keepMilestones = false): void
     {
         $location = $payload['location'];
 
@@ -189,6 +188,12 @@ class AthleteProfileService
             'village' => $location['village'] ?? null,
             'bio' => $payload['bio'] ?? null,
         ]);
+        if (array_key_exists('heightCm', $payload)) {
+            $profile->height_cm = $payload['heightCm'];
+        }
+        if (array_key_exists('weightKg', $payload)) {
+            $profile->weight_kg = $payload['weightKg'];
+        }
 
         if (array_key_exists('guardianRelationship', $payload) || ! $profile->exists) {
             $profile->guardian_relationship = $payload['guardianRelationship'] ?? null;
@@ -200,11 +205,11 @@ class AthleteProfileService
 
         $profile->save();
 
-        $existing = $keepDetails ? $profile->sports()->get()->keyBy('sport') : collect();
+        $existing = $keepSportDetails ? $profile->sports()->get()->keyBy('sport') : collect();
 
         $profile->sports()->delete();
-        $profile->sports()->createMany(array_map(function (array $sport) use ($existing, $keepDetails): array {
-            $kept = $keepDetails ? $existing->get($sport['sport']) : null;
+        $profile->sports()->createMany(array_map(function (array $sport) use ($existing, $keepSportDetails): array {
+            $kept = $keepSportDetails ? $existing->get($sport['sport']) : null;
 
             return [
                 'sport' => $sport['sport'],
@@ -216,8 +221,8 @@ class AthleteProfileService
             ];
         }, $payload['sports']));
 
-        if (! $keepDetails) {
-            $profile->milestones()->delete();
+        if (! $keepMilestones) {
+            $profile->milestones()->whereNull('published_at')->delete();
             $profile->milestones()->createMany(array_map(fn (array $milestone): array => [
                 'title' => $milestone['title'],
                 'sport' => $milestone['sport'],
@@ -243,6 +248,8 @@ class AthleteProfileService
             'gender' => $profile->gender,
             'location' => implode(', ', array_filter([$profile->village, $profile->cell, $profile->sector, $profile->district, $profile->province])),
             'bio' => $profile->bio,
+            'heightCm' => $profile->height_cm,
+            'weightKg' => $profile->weight_kg,
             'sports' => $profile->sports->map(fn ($sport): string => implode(' ', array_filter([
                 $sport->sport,
                 $sport->position,

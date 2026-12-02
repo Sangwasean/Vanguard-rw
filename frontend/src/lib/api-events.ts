@@ -1,7 +1,7 @@
 import { API_BASE_URL, request } from './auth';
 import type { Attendee } from './checkin';
 import type { toEventPayload } from './event-form';
-import type { EventItem } from './types';
+import type { EventItem, SportKey } from './types';
 
 /**
  * Live events API: public listing and detail, organiser tools, guardian passes and gate check-in.
@@ -16,6 +16,7 @@ export interface ApiEvent extends EventItem {
   cancelled: boolean;
   acceptingRegistrations: boolean;
   isOrganizer: boolean;
+  canViewHostRegistrations?: boolean;
   /** The academy or club hosting the event, when it is hosted as one. */
   organization: { slug: string; name: string } | null;
   /** The event organiser who created it, when they hold the organiser role. */
@@ -38,9 +39,38 @@ export interface EventPass {
   checkedInAt: string | null;
 }
 
+export interface EventInvitation {
+  id: string;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  athleteName: string;
+}
+
+export async function getEventInvitations(token: string, eventId: string): Promise<EventInvitation[]> {
+  const { data } = await request<{ data: EventInvitation[] }>(`${V1}/events/${eventId}/invitations`, undefined, token);
+  return data;
+}
+
+export async function inviteAthleteToEvent(token: string, eventId: string, athleteSlug: string): Promise<void> {
+  await request(`${V1}/events/${eventId}/invitations`, { athleteSlug }, token);
+}
+
+export function respondToEventInvitation(token: string, eventId: string, invitationId: string, decision: 'accept' | 'decline') {
+  return request<{ data: EventInvitation; pass: EventPass | null }>(`${V1}/events/${eventId}/invitations/${invitationId}/response`, { decision }, token);
+}
+
 export interface ApiAttendee extends Attendee {
   checkedInAt: string | null;
   checkInMethod: 'scan' | 'manual' | null;
+}
+
+export interface EventScoutAthlete {
+  slug: string;
+  name: string;
+  age: number;
+  gender: 'MALE' | 'FEMALE';
+  district: string;
+  verified: boolean;
+  sports: { sport: SportKey; position: string | null; yearsPlaying: number | null; isPrimary: boolean }[];
 }
 
 export interface SyncResult {
@@ -77,12 +107,13 @@ export async function fetchPublicEvents(filter: { organization?: string } = {}):
 
 /** Sends the token when there is one, so organisers can open their own unpublished events. */
 export async function getLiveEvent(id: string, token?: string | null): Promise<ApiEvent> {
-  const { data } = await request<{ data: ApiEvent }>(`${V1}/events/${encodeURIComponent(id)}`, undefined, token ?? undefined);
-  return data;
+  const { data, canViewHostRegistrations } = await request<{ data: ApiEvent; canViewHostRegistrations: boolean }>(`${V1}/events/${encodeURIComponent(id)}`, undefined, token ?? undefined);
+  return { ...data, canViewHostRegistrations };
 }
 
-export async function getMyEvents(token: string): Promise<ApiEvent[]> {
-  const { data } = await request<{ data: ApiEvent[] }>(`${V1}/me/events`, undefined, token);
+export async function getMyEvents(token: string, organizationSlug?: string): Promise<ApiEvent[]> {
+  const query = organizationSlug ? `?organization=${encodeURIComponent(organizationSlug)}` : '';
+  const { data } = await request<{ data: ApiEvent[] }>(`${V1}/me/events${query}`, undefined, token);
   return data;
 }
 
@@ -101,8 +132,8 @@ export async function cancelEvent(token: string, id: string): Promise<ApiEvent> 
   return data;
 }
 
-export async function registerForEvent(token: string, eventId: string, athleteSlug: string): Promise<EventPass> {
-  const { data } = await request<{ data: EventPass }>(`${V1}/events/${eventId}/registrations`, { athleteSlug }, token);
+export async function registerForEvent(token: string, eventId: string, athleteSlug?: string): Promise<EventPass> {
+  const { data } = await request<{ data: EventPass }>(`${V1}/events/${eventId}/registrations`, athleteSlug ? { athleteSlug } : {}, token);
   return data;
 }
 
@@ -117,6 +148,11 @@ export async function cancelPass(token: string, passId: string): Promise<void> {
 
 export async function getEventAttendees(token: string, eventId: string): Promise<ApiAttendee[]> {
   const { data } = await request<{ data: ApiAttendee[] }>(`${V1}/events/${eventId}/attendees`, undefined, token);
+  return data;
+}
+
+export async function getRegisteredEventAthletes(token: string, eventId: string): Promise<EventScoutAthlete[]> {
+  const { data } = await request<{ data: EventScoutAthlete[] }>(`${V1}/events/${eventId}/athletes`, undefined, token);
   return data;
 }
 

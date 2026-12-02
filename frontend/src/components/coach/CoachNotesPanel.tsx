@@ -51,7 +51,7 @@ export function CoachNotesPanel({ token, slug, firstName }: { token: string; slu
   }
 
   async function remove(note: CoachNote) {
-    if (typeof state !== 'object' || state === null || !window.confirm('Delete this note? The family will no longer see it.')) return;
+    if (typeof state !== 'object' || state === null || !window.confirm('Delete this note from the athlete’s profile?')) return;
     try {
       await deleteCoachNote(token, note.id);
       setState({ ...state, notes: state.notes.filter((item) => item.id !== note.id) });
@@ -65,7 +65,7 @@ export function CoachNotesPanel({ token, slug, firstName }: { token: string; slu
       id="coach-notes"
       icon={NotebookPen}
       title="Coach notes"
-      description={`Training focus and feedback from ${firstName}’s coaches. The family can read every note.`}
+      description={`Training focus and feedback from ${firstName}’s coaches. The profile owner can read every note.`}
     >
       {state === 'failed' ? (
         <Empty>Could not load coach notes.</Empty>
@@ -85,7 +85,7 @@ export function CoachNotesPanel({ token, slug, firstName }: { token: string; slu
                 onChange={(event) => setDraft(event.target.value)}
               />
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-mute">{draft.length}/{MAX_LENGTH} · Keep it about sport. {firstName}’s family will be notified.</p>
+                <p className="text-xs text-mute">{draft.length}/{MAX_LENGTH} · Keep it about sport. The profile owner will be notified.</p>
                 <button type="submit" disabled={busy || draft.trim().length < 3} className={buttonClass('primary', 'sm')}>
                   {busy ? 'Saving…' : 'Save note'}
                 </button>

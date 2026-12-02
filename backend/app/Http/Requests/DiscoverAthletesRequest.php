@@ -13,7 +13,7 @@ class DiscoverAthletesRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->canViewTalent() ?? false;
+        return $this->user()?->canSearchAthletes() ?? false;
     }
 
     protected function failedAuthorization(): void

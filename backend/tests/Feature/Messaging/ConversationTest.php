@@ -5,6 +5,7 @@ use App\Models\AthleteProfile;
 use App\Models\ContactRequest;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Organization;
 use App\Models\User;
 
 beforeEach(function () {
@@ -12,6 +13,7 @@ beforeEach(function () {
     $this->guardian = $athlete->owner;
     $this->guardian->update(['first_name' => 'Claudine', 'last_name' => 'Ingabire']);
     $this->club = User::factory()->withRole(Role::OrgAdmin)->create(['first_name' => 'Eric', 'last_name' => 'Mugisha']);
+    Organization::factory()->verified()->administeredBy($this->club)->create();
     $this->conversation = Conversation::factory()->create([
         'contact_request_id' => ContactRequest::factory()->for($athlete)->create([
             'requester_id' => $this->club->id,
@@ -69,6 +71,34 @@ it('hides conversations from everyone else', function () {
     $this->withToken($token)->getJson("/api/v1/conversations/{$this->conversation->id}/messages")->assertForbidden();
     $this->withToken($token)->postJson("/api/v1/conversations/{$this->conversation->id}/messages", ['body' => 'Hi'])->assertForbidden();
     $this->withToken($token)->postJson("/api/v1/conversations/{$this->conversation->id}/close")->assertForbidden();
+});
+
+it('orders the thread by timestamp and uses message IDs to break ties', function () {
+    $sentAt = now()->subMinute();
+    $reply = Message::factory()->for($this->conversation)->create([
+        'sender_id' => $this->guardian->id,
+        'created_at' => $sentAt,
+    ]);
+    $sameTime = Message::factory()->for($this->conversation)->create([
+        'sender_id' => $this->guardian->id,
+        'body' => 'One more thing.',
+        'created_at' => $sentAt,
+    ]);
+    $original = Message::factory()->for($this->conversation)->create([
+        'sender_id' => $this->club->id,
+        'created_at' => $sentAt->copy()->subMinute(),
+    ]);
+
+    $this->withToken(bearerFor($this->guardian))
+        ->getJson("/api/v1/conversations/{$this->conversation->id}/messages")
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $original->id)
+        ->assertJsonPath('data.1.id', (string) $reply->id)
+        ->assertJsonPath('data.2.id', (string) $sameTime->id);
+
+    $this->getJson('/api/v1/conversations')
+        ->assertOk()
+        ->assertJsonPath('data.0.lastMessage.body', 'One more thing.');
 });
 
 it('silences a requester who loses access to talent', function () {

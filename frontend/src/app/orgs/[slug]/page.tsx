@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Calendar, Clock, Dumbbell, MapPin, Users } from 'lucide-react';
+import { Calendar, Clock, Dumbbell, Mail, MapPin, Users } from 'lucide-react';
 import { fetchPublicEvents } from '@/lib/api-events';
-import { ORG_TYPE_LABEL, getOrg, getOrgs, orgRoster } from '@/lib/orgs';
+import { ORG_TYPE_LABEL, getOrg, getOrgs, orgRoster, orgRosterCount } from '@/lib/orgs';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { formatDate, fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
@@ -48,7 +48,7 @@ export default async function OrgPage({ params }: Props) {
             </div>
             <h1 className="text-4xl font-extrabold leading-none sm:text-5xl">{org.name}</h1>
             <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/80">
-              <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden="true" />{org.sector}, {org.district}, {org.province}</span>
+              <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden="true" />{org.sector}, {org.district}, {org.province}, {org.country}</span>
               {org.founded ? <span>Since {org.founded}</span> : null}
             </p>
           </div>
@@ -61,10 +61,14 @@ export default async function OrgPage({ params }: Props) {
             <h2 id="about-h" className="mb-2 text-xl font-bold">About</h2>
             <p className="max-w-prose leading-relaxed">{org.description}</p>
             <dl className="panel mt-4 grid gap-4 p-4 sm:grid-cols-2">
-              <div className="flex gap-3"><Users className="mt-0.5 h-5 w-5 shrink-0 text-pitch" aria-hidden="true" /><div><dt className="text-xs text-mute">Age groups</dt><dd className="font-semibold">{org.ageGroups.join(', ')}</dd></div></div>
+              {org.type === 'ACADEMY' && org.ageGroups.length > 0 && <div className="flex gap-3"><Users className="mt-0.5 h-5 w-5 shrink-0 text-pitch" aria-hidden="true" /><div><dt className="text-xs text-mute">Age groups</dt><dd className="font-semibold">{org.ageGroups.join(', ')}</dd></div></div>}
+              {org.type !== 'FEDERATION' && <div><dt className="text-xs text-mute">Coaches / players</dt><dd className="font-semibold">{org.coaches?.length ?? 0} coaches · {orgRosterCount(org)} players</dd></div>}
               <div className="flex gap-3"><Clock className="mt-0.5 h-5 w-5 shrink-0 text-pitch" aria-hidden="true" /><div><dt className="text-xs text-mute">Training</dt><dd className="font-semibold">{org.schedule}</dd></div></div>
               <div className="flex gap-3"><Dumbbell className="mt-0.5 h-5 w-5 shrink-0 text-pitch" aria-hidden="true" /><div><dt className="text-xs text-mute">Facilities</dt><dd className="font-semibold">{org.facilities}</dd></div></div>
               <div className="flex gap-3"><Calendar className="mt-0.5 h-5 w-5 shrink-0 text-pitch" aria-hidden="true" /><div><dt className="text-xs text-mute">Events</dt><dd className="font-semibold">{hosted.length} upcoming</dd></div></div>
+              {org.contactEmail && <div className="flex gap-3"><Mail className="mt-0.5 h-5 w-5 shrink-0 text-pitch" aria-hidden="true" /><div><dt className="text-xs text-mute">Organisation email</dt><dd className="font-semibold"><a href={`mailto:${org.contactEmail}`} className="hover:underline">{org.contactEmail}</a></dd></div></div>}
+              {org.affiliation && <div><dt className="text-xs text-mute">Federation / affiliation</dt><dd className="font-semibold">{org.affiliation}</dd></div>}
+              {org.licenseNumber && <div><dt className="text-xs text-mute">Licence</dt><dd className="font-semibold">{org.licenseNumber}</dd></div>}
             </dl>
           </section>
 
@@ -113,7 +117,7 @@ export default async function OrgPage({ params }: Props) {
           {org.type !== 'FEDERATION' && (
             <section aria-labelledby="roster-h">
               <h2 id="roster-h" className="mb-1 text-xl font-bold">Athletes</h2>
-              <p className="mb-3 text-sm text-mute">Only athletes whose guardians agreed to be listed appear here. Portfolios open for signed-in scouts, coaches and clubs.</p>
+              <p className="mb-3 text-sm text-mute">This roster shows confirmed members. Portfolios open for signed-in scouts, coaches and clubs.</p>
               {roster.length === 0 ? (
                 <p className="panel p-4 text-sm text-mute">No athletes are listed yet.</p>
               ) : (
