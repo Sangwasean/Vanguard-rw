@@ -11,7 +11,7 @@
     "require": {
         "php": "^8.3",
         "dedoc/scramble": "^0.13.34",
-        "laravel/framework": "^13.17",
+        "laravel/framework": "^13.44.1",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0"
     },
