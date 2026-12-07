@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Enums\Role;
-use App\Http\Requests\Auth\CompleteAthleteOnboardingRequest;
 use App\Exceptions\EmailNotVerifiedException;
 use App\Exceptions\InvalidCredentialsException;
 use App\Exceptions\PasswordResetException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
+use App\Http\Requests\Auth\CompleteAthleteOnboardingRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterNewUserRequest;
@@ -16,9 +16,9 @@ use App\Http\Requests\Auth\ResendEmailVerificationRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Requests\Auth\VerifyEmailTokenRequest;
 use App\Http\Resources\UserResource;
-use App\Services\Athletes\AthleteProfileService;
 use App\Models\User;
 use App\Notifications\Auth\VerifyEmailNotification;
+use App\Services\Athletes\AthleteProfileService;
 use App\Services\Auth\AuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

@@ -19,7 +19,7 @@ export default function VerificationPdfPreview({ file, label }: { file: Blob; la
       try {
         const data = new Uint8Array(await file.arrayBuffer());
         if (!active) return;
-        task = getDocument({ data, isEvalSupported: false });
+        task = getDocument({ data });
         const loaded = await task.promise;
         if (active) setPdf(loaded);
       } catch {
