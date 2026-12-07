@@ -11,15 +11,15 @@ use App\Models\User;
 use App\Notifications\AthleteClaimInvitation;
 use App\Notifications\PlatformNotification;
 use App\Policies\EventPolicy;
+use App\Services\Athletes\AthleteProfileService;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 
-/** A full registrar payload: unlike families, registrars must give positions, sides and milestones. */
+/** A payload for maintaining an existing roster record. */
 function registrarPayload(array $overrides = []): array
 {
     return array_replace_recursive([
-        'organizationSlug' => 'remera-fa',
         'ownerEmail' => 'parent@example.com',
         'firstName' => 'Divine',
         'lastName' => 'Mukamana',
@@ -28,13 +28,22 @@ function registrarPayload(array $overrides = []): array
         'location' => ['province' => 'City of Kigali', 'district' => 'Gasabo', 'sector' => 'Gisozi', 'cell' => null, 'village' => null],
         'bio' => null,
         'sports' => [
-            ['sport' => 'SOCCER', 'isPrimary' => true, 'position' => 'LW', 'dominantSide' => 'LEFT', 'yearsPlaying' => 4, 'style' => null],
+            ['sport' => 'SOCCER', 'isPrimary' => true],
         ],
         'milestones' => [
             ['title' => 'District U15 champion', 'sport' => 'SOCCER', 'achievedOn' => '2026-06-01', 'source' => 'Gasabo district'],
         ],
         'consent' => true,
     ], $overrides);
+}
+
+function existingRegistrarRecord(Organization $club, User $registrar, array $overrides = []): AthleteProfile
+{
+    $payload = registrarPayload($overrides);
+    $email = $payload['ownerEmail'];
+    unset($payload['ownerEmail']);
+
+    return app(AthleteProfileService::class)->createForOrganization($registrar, $club, $payload, $email);
 }
 
 function familyPayload(array $overrides = []): array
@@ -111,92 +120,82 @@ describe('appointing registrars', function () {
     });
 });
 
-describe('registrar athlete entry', function () {
-    it('creates an unpublished athlete awaiting the family and logs it', function () {
+describe('registrar athlete records', function () {
+    it('does not let a registrar create an athlete record', function () {
+        [, , $registrar] = clubWithRegistrar();
+
+        $this->withToken(bearerFor($registrar))
+            ->postJson('/api/v1/registrar/athletes', registrarPayload())
+            ->assertStatus(405);
+
+        expect(AthleteProfile::count())->toBe(0);
+    });
+
+    it('invites a family when the registrar corrects an existing claim email', function () {
         Notification::fake();
         [$club, , $registrar] = clubWithRegistrar();
-
-        $response = $this->withToken(bearerFor($registrar))
-            ->postJson('/api/v1/registrar/athletes', registrarPayload())
-            ->assertCreated()
-            ->assertJsonPath('data.status', 'AWAITING_FAMILY')
-            ->assertJsonPath('data.lastName', 'Mukamana')
-            ->assertJsonPath('data.ownerEmail', 'parent@example.com')
-            ->assertJsonPath('data.organization.slug', 'remera-fa')
-            ->assertJsonPath('data.milestones.0.verified', true);
-
-        $athlete = AthleteProfile::firstWhere('slug', $response->json('data.slug'));
-
-        expect($athlete->isPublished())->toBeFalse()
-            ->and($athlete->owner_id)->toBeNull()
-            ->and($athlete->managed_by_organization_id)->toBe($club->id)
-            ->and($athlete->recordChanges()->where('action', AthleteRecordChange::ACTION_CREATED)->count())->toBe(1);
+        $athlete = existingRegistrarRecord($club, $registrar, ['ownerEmail' => 'old@example.com']);
+        $this->withToken(bearerFor($registrar))
+            ->putJson("/api/v1/registrar/athletes/{$athlete->slug}", registrarPayload())
+            ->assertOk()
+            ->assertJsonPath('data.ownerEmail', 'parent@example.com');
 
         Notification::assertSentOnDemand(AthleteClaimInvitation::class, fn ($notification, $channels, AnonymousNotifiable $notifiable) => $notifiable->routes['mail'] === 'parent@example.com');
     });
 
-    it('notifies a family that already has an account', function () {
+    it('notifies a family with an account when the registrar corrects the claim email', function () {
         Notification::fake();
-        [, , $registrar] = clubWithRegistrar();
+        [$club, , $registrar] = clubWithRegistrar();
+        $athlete = existingRegistrarRecord($club, $registrar, ['ownerEmail' => 'old@example.com']);
         $guardian = User::factory()->guardian()->create(['email' => 'parent@example.com']);
 
-        $this->withToken(bearerFor($registrar))->postJson('/api/v1/registrar/athletes', registrarPayload())->assertCreated();
+        $this->withToken(bearerFor($registrar))
+            ->putJson("/api/v1/registrar/athletes/{$athlete->slug}", registrarPayload())
+            ->assertOk();
 
         Notification::assertSentTo($guardian, PlatformNotification::class, fn (PlatformNotification $notification) => $notification->title === 'Remera FA added Divine');
     });
 
-    it('requires the full sport details and a family email', function () {
-        [, , $registrar] = clubWithRegistrar();
+    it('rejects changes to owner-managed sport details', function () {
+        [$club, , $registrar] = clubWithRegistrar();
+        $athlete = existingRegistrarRecord($club, $registrar);
 
         $this->withToken(bearerFor($registrar))
-            ->postJson('/api/v1/registrar/athletes', registrarPayload(['ownerEmail' => null]))
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['ownerEmail']);
-
-        $this->withToken(bearerFor($registrar))
-            ->postJson('/api/v1/registrar/athletes', registrarPayload([
-                'sports' => [['sport' => 'SOCCER', 'isPrimary' => true, 'position' => null, 'dominantSide' => null, 'yearsPlaying' => null, 'style' => null]],
+            ->putJson("/api/v1/registrar/athletes/{$athlete->slug}", registrarPayload([
+                'sports' => [['position' => 'ST', 'dominantSide' => 'RIGHT']],
             ]))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['sports.0.position', 'sports.0.dominantSide']);
     });
 
-    it('refuses an organisation the registrar does not belong to', function () {
+    it('refuses edits to an athlete outside the registrar’s organizations', function () {
         [, , $registrar] = clubWithRegistrar();
-        Organization::factory()->create(['slug' => 'other-club']);
+        $athlete = AthleteProfile::factory()->create();
 
         $this->withToken(bearerFor($registrar))
-            ->postJson('/api/v1/registrar/athletes', registrarPayload(['organizationSlug' => 'other-club']))
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['organizationSlug']);
+            ->putJson("/api/v1/registrar/athletes/{$athlete->slug}", registrarPayload())
+            ->assertForbidden();
     });
 
-    it('keeps registrars to their own athletes and out of discovery and messaging', function () {
+    it('lets registrars browse published athletes while limiting access to private records', function () {
         [, , $registrar] = clubWithRegistrar();
         $stranger = AthleteProfile::factory()->create();
-
         $this->withToken(bearerFor($registrar))->getJson("/api/v1/registrar/athletes/{$stranger->slug}")->assertForbidden();
-        $this->withToken(bearerFor($registrar))->getJson('/api/v1/discover/athletes')->assertForbidden();
+        $this->withToken(bearerFor($registrar))->getJson('/api/v1/discover/athletes')->assertOk();
         $this->withToken(bearerFor($registrar))->getJson('/api/v1/contact-requests')->assertOk()->assertJsonCount(0, 'data');
     });
 
     it('lists and corrects athletes, recording the change', function () {
-        Notification::fake();
-        [, , $registrar] = clubWithRegistrar();
-        $slug = $this->withToken(bearerFor($registrar))->postJson('/api/v1/registrar/athletes', registrarPayload())->json('data.slug');
-
+        [$club, , $registrar] = clubWithRegistrar();
+        $athlete = existingRegistrarRecord($club, $registrar);
         $this->withToken(bearerFor($registrar))->getJson('/api/v1/registrar/athletes')->assertOk()->assertJsonCount(1, 'data');
-
         $this->withToken(bearerFor($registrar))
-            ->putJson("/api/v1/registrar/athletes/{$slug}", registrarPayload([
-                'organizationSlug' => null,
-                'sports' => [['sport' => 'SOCCER', 'isPrimary' => true, 'position' => 'ST', 'dominantSide' => 'RIGHT', 'yearsPlaying' => 5, 'style' => null]],
-            ]))
+            ->putJson("/api/v1/registrar/athletes/{$athlete->slug}", registrarPayload(['firstName' => 'Diane']))
             ->assertOk()
-            ->assertJsonPath('data.sports.0.position', 'ST');
+            ->assertJsonPath('data.firstName', 'Diane');
 
-        $change = AthleteProfile::firstWhere('slug', $slug)->recordChanges()->where('action', AthleteRecordChange::ACTION_UPDATED)->first();
-        expect($change->changes)->toHaveKey('sports')
+        $change = $athlete->recordChanges()->where('action', AthleteRecordChange::ACTION_UPDATED)->sole();
+        expect($change->changes)->toHaveKey('firstName')
             ->and($change->user_id)->toBe($registrar->id);
     });
 
@@ -221,8 +220,7 @@ describe('family confirmation', function () {
 
     it('lets a guardian confirm and publish, joining the club roster', function () {
         $guardian = User::factory()->guardian()->create(['email' => 'parent@example.com']);
-        $slug = $this->withToken(bearerFor($this->registrar))->postJson('/api/v1/registrar/athletes', registrarPayload())->json('data.slug');
-        resetAuth();
+        $slug = existingRegistrarRecord($this->club, $this->registrar)->slug;
 
         $this->withToken(bearerFor($guardian))
             ->getJson('/api/v1/me/athlete-claims')
@@ -250,13 +248,10 @@ describe('family confirmation', function () {
     });
 
     it('shows the claim to someone who signs up later and makes an adult an athlete', function () {
-        $slug = $this->withToken(bearerFor($this->registrar))
-            ->postJson('/api/v1/registrar/athletes', registrarPayload([
-                'ownerEmail' => 'olivier@example.com',
-                'dateOfBirth' => Carbon::today('Africa/Kigali')->subYears(19)->subMonths(2)->toDateString(),
-            ]))
-            ->json('data.slug');
-        resetAuth();
+        $slug = existingRegistrarRecord($this->club, $this->registrar, [
+            'ownerEmail' => 'olivier@example.com',
+            'dateOfBirth' => Carbon::today('Africa/Kigali')->subYears(19)->subMonths(2)->toDateString(),
+        ])->slug;
 
         $newcomer = User::factory()->create(['email' => 'olivier@example.com']);
 
@@ -270,8 +265,7 @@ describe('family confirmation', function () {
 
     it('lets the family decline, deleting the record', function () {
         $guardian = User::factory()->guardian()->create(['email' => 'parent@example.com']);
-        $slug = $this->withToken(bearerFor($this->registrar))->postJson('/api/v1/registrar/athletes', registrarPayload())->json('data.slug');
-        resetAuth();
+        $slug = existingRegistrarRecord($this->club, $this->registrar)->slug;
 
         $this->withToken(bearerFor($guardian))->postJson("/api/v1/me/athlete-claims/{$slug}/decline")->assertNoContent();
 
@@ -279,8 +273,7 @@ describe('family confirmation', function () {
     });
 
     it('hides the claim from everyone else, and the profile from scouts until confirmed', function () {
-        $slug = $this->withToken(bearerFor($this->registrar))->postJson('/api/v1/registrar/athletes', registrarPayload())->json('data.slug');
-        resetAuth();
+        $slug = existingRegistrarRecord($this->club, $this->registrar)->slug;
 
         $this->withToken(bearerFor(User::factory()->guardian()->create()))
             ->postJson("/api/v1/me/athlete-claims/{$slug}/confirm", ['publish' => true, 'guardianRelationship' => 'parent'])
@@ -294,8 +287,7 @@ describe('family confirmation', function () {
 
     it('shows the owner the change history', function () {
         $guardian = User::factory()->guardian()->create(['email' => 'parent@example.com']);
-        $slug = $this->withToken(bearerFor($this->registrar))->postJson('/api/v1/registrar/athletes', registrarPayload())->json('data.slug');
-        resetAuth();
+        $slug = existingRegistrarRecord($this->club, $this->registrar)->slug;
         $this->withToken(bearerFor($guardian))->postJson("/api/v1/me/athlete-claims/{$slug}/confirm", ['publish' => true, 'guardianRelationship' => 'parent']);
 
         $this->withToken(bearerFor($guardian))
@@ -345,7 +337,7 @@ describe('athlete accounts and family entry', function () {
             ->assertJsonPath('data.sports.0.position', null);
     });
 
-    it('keeps the club’s sport details and milestones when the owner edits', function () {
+    it('lets the owner update sport details while retaining existing milestones', function () {
         $athlete = AthleteProfile::factory()->playing('SOCCER', 'ST')->create();
         $athlete->milestones()->create(['title' => 'Cup winner', 'sport' => 'SOCCER', 'achieved_on' => '2026-05-01']);
 
@@ -353,10 +345,10 @@ describe('athlete accounts and family entry', function () {
             ->putJson("/api/v1/athletes/{$athlete->slug}", familyPayload([
                 'dateOfBirth' => $athlete->date_of_birth->toDateString(),
                 'guardianRelationship' => 'parent',
-                'sports' => [['sport' => 'SOCCER', 'isPrimary' => true]],
+                'sports' => [['sport' => 'SOCCER', 'isPrimary' => true, 'position' => 'LW']],
             ]))
             ->assertOk()
-            ->assertJsonPath('data.sports.0.position', 'ST')
+            ->assertJsonPath('data.sports.0.position', 'LW')
             ->assertJsonPath('data.milestones.0.title', 'Cup winner');
     });
 

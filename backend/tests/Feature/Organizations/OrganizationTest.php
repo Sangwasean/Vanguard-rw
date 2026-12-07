@@ -82,15 +82,24 @@ describe('creating', function () {
             ->and($superAdmin->fresh()->account_type)->toBe(Role::SuperAdmin);
     });
 
-    it('refuses everyone except platform admins', function (Role $role) {
-        $user = User::factory()->withRole($role)->create();
+    it('lets a verified organization admin create and manage their own organization', function () {
+        $admin = User::factory()->withRole(Role::OrgAdmin)->create();
 
+        $this->withToken(bearerFor($admin))
+            ->postJson('/api/v1/organizations', organizationPayload())
+            ->assertCreated();
+
+        expect(Organization::sole()->admins()->sole()->id)->toBe($admin->id);
+    });
+
+    it('forbids organization creation for other roles', function (Role $role) {
+        $user = User::factory()->withRole($role)->create();
         $this->withToken(bearerFor($user))
-            ->postJson('/api/v1/organizations', organizationPayload(['adminEmail' => $user->email]))
+            ->postJson('/api/v1/organizations', organizationPayload())
             ->assertForbidden();
 
         expect(Organization::count())->toBe(0);
-    })->with([Role::OrgAdmin, Role::Guardian, Role::Scout, Role::EventOrganizer]);
+    })->with([Role::Guardian, Role::Scout, Role::EventOrganizer]);
 
     it('validates the details and the location', function () {
         $superAdmin = User::factory()->withRole(Role::SuperAdmin)->create();

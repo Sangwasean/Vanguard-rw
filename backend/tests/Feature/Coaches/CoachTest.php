@@ -243,7 +243,7 @@ describe('coach profiles', function () {
 
     it('lets a coach create and then update their profile', function () {
         $coach = User::factory()->coach()->create();
-        $payload = ['bio' => 'Basketball coach.', 'sports' => ['BASKETBALL'], 'yearsExperience' => 5, 'qualifications' => 'FIBA level 1'];
+        $payload = ['bio' => 'Basketball coach.', 'sports' => ['BASKETBALL'], 'coachingTypes' => [['sport' => 'BASKETBALL', 'types' => ['HEAD_COACH']]], 'yearsExperience' => 5, 'qualifications' => 'FIBA level 1'];
 
         $this->withToken(bearerFor($coach))->putJson('/api/v1/me/coach-profile', $payload)
             ->assertOk()
