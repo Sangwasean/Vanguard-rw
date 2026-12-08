@@ -24,7 +24,7 @@ while IFS= read -r lock; do
   echo "$lock"
   while IFS=$'\t' read -r entry problem; do
     report "$lock" "$entry: $problem"
-  done < <(jq -r '
+  done < <(jq -r --arg npm 'https://registry.npmjs.org/' '
     .packages // {} | to_entries[]
     | select(.key != "")
     # Packages shipped inside another package come with it and have no download of their own.
@@ -33,8 +33,8 @@ while IFS= read -r lock; do
     | ($p.name // ($key | sub(".*node_modules/"; ""))) as $name
     | if ($p.link == true) then [$key, "links to a local folder (\($p.resolved // "?"))"]
       elif ($p.resolved == null) then [$key, "no download URL (git, file or local dependency)"]
-      elif ($p.resolved | test("^https://registry\\.npmjs\\.org/") | not) then [$key, "downloads from \($p.resolved)"]
-      elif (($p.resolved | sub("^https://registry\\.npmjs\\.org/"; "") | sub("/-/.*"; "") | gsub("%2[fF]"; "/")) != $name)
+      elif ($p.resolved | startswith($npm) | not) then [$key, "downloads from \($p.resolved)"]
+      elif (($p.resolved | ltrimstr($npm) | sub("/-/.*"; "") | gsub("%2[fF]"; "/")) != $name)
         then [$key, "entry is \($name) but downloads \($p.resolved)"]
       elif ($p.integrity == null) then [$key, "no integrity hash"]
       else empty end
@@ -47,13 +47,14 @@ while IFS= read -r lock; do
   echo "$lock"
   while IFS=$'\t' read -r entry problem; do
     report "$lock" "$entry: $problem"
-  done < <(jq -r '
+  done < <(jq -r --arg api 'https://api.github.com/' --arg codeload 'https://codeload.github.com/' \
+    --arg github 'https://github.com/' '
     (.packages // []) + (."packages-dev" // []) | .[]
     | .name as $name
     | if (.dist.url == null and .source.url == null) then [$name, "no download URL (path or local package)"]
-      elif (.dist.url != null and (.dist.url | test("^https://(api\\.github\\.com|codeload\\.github\\.com)/") | not))
+      elif (.dist.url != null and ((.dist.url | startswith($api)) or (.dist.url | startswith($codeload)) | not))
         then [$name, "downloads from \(.dist.url)"]
-      elif (.source.url != null and (.source.url | test("^https://github\\.com/") | not))
+      elif (.source.url != null and (.source.url | startswith($github) | not))
         then [$name, "source is \(.source.url)"]
       elif ((.dist.reference // .source.reference // "") | test("^[0-9a-f]{40}$") | not)
         then [$name, "not pinned to a commit"]
