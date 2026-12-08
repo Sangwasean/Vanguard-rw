@@ -1,0 +1,57 @@
+# Gitleaks rules, used by .github/scripts/secret-scan.sh in CI and locally.
+#
+# A false alarm: add the finding's fingerprint (printed by gitleaks) to .gitleaksignore, or add a narrow allowlist
+# below. Never allowlist a real secret: remove it, change it, and keep it in GitHub secrets or a local .env instead.
+
+title = "Vanguard secrets"
+
+# Start from the ~150 built-in rules (cloud keys, tokens, private keys...).
+[extend]
+useDefault = true
+
+# Passwords and secrets written into config files: .env, YAML, compose, JSON. Values read from the environment
+# (${...}) are fine.
+[[rules]]
+id = "vanguard-config-secret"
+description = "Password, secret or key written into a config file"
+regex = '''(?i)^[ \t]*(?:-[ \t]*)?["']?[a-z0-9_.\-]*(?:password|passwd|secret|jwt[_.\-]?key|api[_.\-]?key|access[_.\-]?key|private[_.\-]?key|client[_.\-]?secret|token)[a-z0-9_.\-]*["']?[ \t]*[=:][ \t]*["']?([^\s"'$#{<][^\s"']{5,})'''
+secretGroup = 1
+entropy = 3.0
+path = '''(?i)(\.(ya?ml|env|conf|cfg|ini|toml|json|xml)|(^|/)\.env[^/]*|(^|/)Dockerfile[^/]*)$'''
+keywords = ["password", "passwd", "secret", "key", "token"]
+tags = ["vanguard", "config"]
+
+# Database, Redis and mail URLs with the password in them.
+[[rules]]
+id = "vanguard-url-credentials"
+description = "Connection URL with a password in it"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|redis|rediss|mongodb(?:\+srv)?|amqps?|smtps?)://[^:\s/@]+:([^@\s/]{4,})@'''
+secretGroup = 1
+keywords = ["://"]
+tags = ["vanguard", "url"]
+
+# Example env files and test code hold values that only look like secrets (the local Docker database password).
+# Only the two rules above skip them; the built-in rules still check these paths.
+[[allowlists]]
+description = "Example env files, local Docker config and tests"
+targetRules = ["vanguard-config-secret", "vanguard-url-credentials"]
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)(tests?|e2e|__tests__)/''',
+  '''^\.github/workflows/''',
+]
+
+[[allowlists]]
+description = "Placeholders, examples and environment lookups"
+regexes = [
+  '''(?i)^(changeme|change[_-]?me|example|placeholder|dummy|sample|redacted|null|x{3,}|\*{3,})$''',
+  '''(?i)^(your|my|replace|example)[_-]''',
+  '''^\$\{.*\}$''',
+]
+
+[[allowlists]]
+description = "Lockfiles and this file"
+paths = [
+  '''(^|/)(package-lock\.json|composer\.lock|yarn\.lock)$''',
+  '''(^|/)\.gitleaks\.toml$''',
+]

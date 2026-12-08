@@ -5,3 +5,6 @@ node_modules
 next-env.d.ts
 *.tsbuildinfo
 repomix-output.xml
+
+# CI checks out main's copy of the security scripts here
+.checks-main/

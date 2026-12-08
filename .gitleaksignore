@@ -1,0 +1,3 @@
+# Gitleaks findings that are not secrets, one fingerprint per line, with the reason.
+# A fake token in a validation test.
+4d928f6f101aa4bd12a5de37bf830c941d6eee37:backend/tests/Unit/Http/Requests/Auth/VerifyEmailTokenRequestTest.php:generic-api-key:20

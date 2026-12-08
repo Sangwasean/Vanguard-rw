@@ -1,5 +1,6 @@
 # Runs on every pull request and every push to main. The security scan runs first and reads files only: if it finds
-# planted code, nothing else runs, so no npm or composer step ever executes a suspicious commit.
+# planted code or a tampered lockfile, nothing else runs, so no npm or composer step ever executes a suspicious commit.
+# The security scan and the secret scan use main's copy of their scripts and rules, so a branch cannot weaken them.
 name: Checks
 
 on:
@@ -23,8 +24,63 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Main's copy of the scripts checks this branch, so a branch cannot loosen the checks for itself.
+      # Changes to the checks apply once they are reviewed and merged.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: .checks-main
+          sparse-checkout: |
+            .github/scripts
+            .gitleaks.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Use main's copy of the checks
+        run: |
+          if [ -f .checks-main/.github/scripts/lockfile-check.sh ]; then
+            echo "SCRIPTS=.checks-main/.github/scripts" >> "$GITHUB_ENV"
+          else
+            echo "::warning::main does not have these checks yet; using this branch's copy."
+            echo "SCRIPTS=.github/scripts" >> "$GITHUB_ENV"
+          fi
       - name: Look for planted code
-        run: bash .github/scripts/check-suspicious-code.sh
+        run: bash "$SCRIPTS/check-suspicious-code.sh"
+      - name: Lockfiles download only from the official registries
+        run: bash "$SCRIPTS/lockfile-check.sh"
+
+  secret-scan:
+    name: Leaked secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: .checks-main
+          sparse-checkout: |
+            .github/scripts
+            .gitleaks.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Gitleaks on the commits this change adds
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          script=.checks-main/.github/scripts/secret-scan.sh
+          export GITLEAKS_CONFIG=.checks-main/.gitleaks.toml
+          if [ ! -f "$script" ]; then
+            echo "::warning::main does not have the secret scan yet; using this branch's copy."
+            script=.github/scripts/secret-scan.sh
+            export GITLEAKS_CONFIG=.gitleaks.toml
+          fi
+          # A new branch or a force-push: compare with main instead.
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
+          bash "$script" "$BASE" "$HEAD"
 
   backend:
     name: Backend tests and style
