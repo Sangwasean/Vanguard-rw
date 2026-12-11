@@ -1,0 +1,9 @@
+# Every change needs approval from one of these people before it can merge into main
+# (enforced by the "protect main" ruleset). Nobody can approve their own pull request,
+# so a change by one of them needs the other's approval.
+*                     @Viateur-akimana @Sangwasean
+
+# Changes to the pipeline and its security checks.
+/.github/             @Viateur-akimana @Sangwasean
+/.gitleaks.toml       @Viateur-akimana @Sangwasean
+/.gitleaksignore      @Viateur-akimana @Sangwasean
