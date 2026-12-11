@@ -28,7 +28,7 @@ ALLOWED_WORKFLOWS='checks.yml'
 # The only secrets workflows may use. Add deploy secrets here, in their own reviewed change, when CI starts deploying.
 ALLOWED_SECRETS='GITHUB_TOKEN'
 # The only web addresses pipeline files (.github, package.json, composer.json) may contain.
-ALLOWED_HOSTS='localhost 127.0.0.1 0.0.0.0 github.com api.github.com codeload.github.com registry.npmjs.org osv.dev packagist.org repo.packagist.org getcomposer.org www.schemastore.org'
+ALLOWED_HOSTS='localhost 127.0.0.1 0.0.0.0 github.com api.github.com codeload.github.com registry.npmjs.org packagist.org repo.packagist.org getcomposer.org www.schemastore.org'
 
 # ----------------------------------------------------------------------------------------------------------------------
 

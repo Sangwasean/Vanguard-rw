@@ -83,7 +83,7 @@ licenses() {
 vuln_table() {
   echo '| Package | Version | Advisory | Score |'
   echo '|---|---|---|---|'
-  awk -F'\t' '{ printf "| %s | %s | [%s](https://osv.dev/%s) | %s |\n", $1, $2, $3, $3, $4 }'
+  awk -F'\t' '{ printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4 }'
 }
 
 license_table() {
