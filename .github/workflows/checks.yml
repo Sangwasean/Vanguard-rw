@@ -82,6 +82,64 @@ jobs:
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
           bash "$script" "$BASE" "$HEAD"
 
+  code-scan:
+    name: Code scan (Semgrep)
+    needs: security-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: .checks-main
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      # Pull requests fail only on security findings they add; pushes to main list every finding without failing.
+      - name: Semgrep (PHP, TypeScript, React, Next.js, workflows, Dockerfiles)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          script=.checks-main/.github/scripts/code-scan.sh
+          if [ ! -f "$script" ]; then
+            echo "::warning::main does not have the code scan yet; using this branch's copy."
+            script=.github/scripts/code-scan.sh
+          fi
+          bash "$script" p/php p/typescript p/javascript p/react p/nextjs p/github-actions p/dockerfile
+
+  dependency-check:
+    name: Dependency vulnerabilities and licences (OSV)
+    needs: security-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: .checks-main
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      # Pull requests fail only on vulnerabilities or disallowed licences they add; pushes to main report everything.
+      - name: osv-scanner
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          script=.checks-main/.github/scripts/dependency-check.sh
+          if [ ! -f "$script" ]; then
+            echo "::warning::main does not have the dependency check yet; using this branch's copy."
+            script=.github/scripts/dependency-check.sh
+          fi
+          bash "$script" backend/composer.lock frontend/package-lock.json backend/package-lock.json
+
   backend:
     name: Backend tests and style
     needs: security-scan
