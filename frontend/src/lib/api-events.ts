@@ -19,8 +19,26 @@ export interface ApiEvent extends EventItem {
   canViewHostRegistrations?: boolean;
   /** The academy or club hosting the event, when it is hosted as one. */
   organization: { slug: string; name: string } | null;
+  startedAt: string | null;
+  assignedRegistrars?: { id: string; name: string }[];
+  lineups?: { organizationSlug: string; organizationName: string; athleteId: string; athleteName: string; jerseyNumber: number }[];
   /** The event organiser who created it, when they hold the organiser role. */
   organizer?: { id: string; name: string } | null;
+}
+
+export type BasketballStat = 'POINT_1' | 'POINT_2' | 'POINT_3' | 'REBOUND' | 'ASSIST' | 'STEAL' | 'BLOCK' | 'TURNOVER' | 'FOUL';
+export interface BasketballPlayerStats { points: number; rebounds: number; assists: number; steals: number; blocks: number; turnovers: number; fouls: number }
+export interface BasketballGameAction {
+  id: string; action: BasketballStat; points: number; period: number; secondsRemaining: number;
+  athleteId: string; athleteName: string; jerseyNumber: number; organizationSlug: string; organizationName: string;
+  registrarName: string; createdAt: string;
+}
+export interface BasketballGameBoard {
+  eventId: string; home: { slug: string; name: string }; away: { slug: string; name: string };
+  period: number; secondsRemaining: number; status: 'RUNNING' | 'PAUSED' | 'FINAL'; clockStartedAt: string | null;
+  homeScore: number; awayScore: number;
+  lineups: { athleteId: string; name: string; jerseyNumber: number; organizationSlug: string; organizationName: string }[];
+  playerStats: Record<string, BasketballPlayerStats>; actions: BasketballGameAction[];
 }
 
 export interface EventPass {
@@ -81,6 +99,37 @@ export interface SyncResult {
 
 export type EventPayload = ReturnType<typeof toEventPayload>;
 
+export interface MatchSetup {
+  organizations: { slug: string; name: string; athletes: { id: string; firstName: string; lastName: string; sports: SportKey[] }[]; registrars: { id: string; name: string }[] }[];
+  registrars: { id: string; name: string }[];
+}
+
+export async function getMatchSetup(token: string, organizationSlugs: [string, string], sport: SportKey): Promise<MatchSetup> {
+  const params = new URLSearchParams({ 'organizations[0]': organizationSlugs[0], 'organizations[1]': organizationSlugs[1], sport });
+  const { data } = await request<{ data: MatchSetup }>(`${V1}/registrar/match-setup?${params}`, undefined, token);
+  return data;
+}
+
+export async function startMatch(token: string, eventId: string): Promise<ApiEvent> {
+  const { data } = await request<{ data: ApiEvent }>(`${V1}/events/${encodeURIComponent(eventId)}/start`, undefined, token, 'POST');
+  return data;
+}
+
+export async function getBasketballGameBoard(token: string, eventId: string): Promise<BasketballGameBoard> {
+  const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board`, undefined, token);
+  return data;
+}
+
+export async function recordBasketballAction(token: string, eventId: string, action: Pick<BasketballGameAction, 'action' | 'athleteId' | 'organizationSlug'>): Promise<BasketballGameBoard> {
+  const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/actions`, action, token, 'POST');
+  return data;
+}
+
+export async function updateBasketballClock(token: string, eventId: string, update: { period: number; secondsRemaining: number; status: BasketballGameBoard['status'] }): Promise<BasketballGameBoard> {
+  const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/clock`, update, token, 'PATCH');
+  return data;
+}
+
 /** Event ids are numeric; anything else cannot be an event. */
 export const isLiveEventId = (id: string) => /^\d+$/.test(id);
 
@@ -93,10 +142,10 @@ export async function getLiveEvents(): Promise<ApiEvent[]> {
  * Upcoming public events for server-rendered pages, cached for a minute.
  * Returns an empty list when the API cannot be reached, so the page still renders.
  */
-export async function fetchPublicEvents(filter: { organization?: string } = {}): Promise<ApiEvent[]> {
+export async function fetchPublicEvents(filter: { organization?: string } = {}, baseUrl = API_BASE_URL): Promise<ApiEvent[]> {
   const query = filter.organization ? `?organization=${encodeURIComponent(filter.organization)}` : '';
   try {
-    const response = await fetch(`${V1}/events${query}`, { headers: { Accept: 'application/json' }, next: { revalidate: 60 } });
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/v1/events${query}`, { headers: { Accept: 'application/json' }, next: { revalidate: 60 } });
     if (!response.ok) return [];
     const { data } = (await response.json()) as { data: ApiEvent[] };
     return data;

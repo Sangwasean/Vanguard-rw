@@ -9,5 +9,8 @@ const EventsMap = dynamic(() => import('./EventsMap'), {
 });
 
 export function EventLocationMap({ event }: { event: EventItem }) {
+  if (event.lat === null || event.lng === null) {
+    return <div className="flex h-full items-center justify-center rounded-xl bg-pitch-soft p-6 text-center text-sm text-mute">{event.venue}, {event.district}</div>;
+  }
   return <EventsMap events={[event]} center={[event.lat, event.lng]} zoom={14} />;
 }

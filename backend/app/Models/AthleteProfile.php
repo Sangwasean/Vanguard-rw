@@ -120,6 +120,12 @@ class AthleteProfile extends Model
         return $this->hasMany(AthleteSport::class)->orderByDesc('is_primary')->orderBy('id');
     }
 
+    /** @return HasMany<OrganizationRosterEntry, $this> */
+    public function organizationRosterEntries(): HasMany
+    {
+        return $this->hasMany(OrganizationRosterEntry::class);
+    }
+
     /** @return HasMany<AthleteMilestone, $this> */
     public function milestones(): HasMany
     {

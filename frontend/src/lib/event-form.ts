@@ -13,6 +13,8 @@ export interface EventForm {
   /** Slug of the academy or club hosting the event, or '' for the organiser themselves. */
   organizationSlug: string;
   opponentOrganizationSlug: string;
+  registrarIds: string[];
+  lineups: { organizationSlug: string; athleteId: string; jerseyNumber: string }[];
 }
 
 export const emptyEventForm: EventForm = {
@@ -23,6 +25,8 @@ export const emptyEventForm: EventForm = {
   lat: null, lng: null,
   organizationSlug: '',
   opponentOrganizationSlug: '',
+  registrarIds: [],
+  lineups: [],
 };
 
 /** Splits an ISO timestamp into the Kigali date (YYYY-MM-DD) and time (HH:MM) the form fields use. */
@@ -39,8 +43,10 @@ export function eventToForm(event: {
   title: string; type: EventType; sport: SportKey; description: string; startsAt: string; endsAt: string;
   registrationDeadline: string | null; feeRwf: number; capacity: number; minAge: number; maxAge: number;
   gender: 'MALE' | 'FEMALE' | null; visibility: 'PUBLIC' | 'INVITE_ONLY'; host: string; province: string;
-  district: string; sector: string; venue: string; lat: number; lng: number; organization: { slug: string } | null;
+  district: string; sector: string; venue: string; lat: number | null; lng: number | null; organization: { slug: string } | null;
   opponentOrganization?: { slug: string } | null;
+  assignedRegistrars?: { id: string }[];
+  lineups?: { organizationSlug: string; athleteId: string; jerseyNumber: number }[];
 }): EventForm {
   const start = kigaliParts(event.startsAt);
   const end = kigaliParts(event.endsAt);
@@ -53,6 +59,8 @@ export function eventToForm(event: {
     province: event.province, district: event.district, sector: event.sector, venue: event.venue,
     lat: event.lat, lng: event.lng, organizationSlug: event.organization?.slug ?? '',
     opponentOrganizationSlug: event.opponentOrganization?.slug ?? '',
+    registrarIds: event.assignedRegistrars?.map((registrar) => registrar.id) ?? [],
+    lineups: event.lineups?.map((lineup) => ({ ...lineup, jerseyNumber: String(lineup.jerseyNumber) })) ?? [],
   };
 }
 
@@ -85,7 +93,15 @@ export function validateEvent(f: EventForm, now = new Date()): FormErrors {
   if (f.type === 'MATCH' && !f.organizationSlug) e.organizationSlug = 'Choose your organisation for the match.';
   if (f.type === 'MATCH' && !f.opponentOrganizationSlug) e.opponentOrganizationSlug = 'Choose the opposing organisation.';
   if (f.type === 'MATCH' && f.organizationSlug && f.organizationSlug === f.opponentOrganizationSlug) e.opponentOrganizationSlug = 'Choose a different opposing organisation.';
-  if (!f.sport) e.sport = 'Choose the sport.';
+  if (f.type === 'MATCH' && f.registrarIds.length === 0) e.registrarIds = 'Choose at least one registrar for the match.';
+  const jerseyNumbers = new Set<string>();
+  f.lineups.forEach((lineup, index) => {
+    if (!/^([1-9]|[1-9]\d)$/.test(lineup.jerseyNumber)) e[`lineups.${index}.jerseyNumber`] = 'Use a jersey number from 1 to 99.';
+    const key = `${lineup.organizationSlug}:${lineup.jerseyNumber}`;
+    if (jerseyNumbers.has(key)) e[`lineups.${index}.jerseyNumber`] = 'Jersey numbers must be unique within a team.';
+    jerseyNumbers.add(key);
+  });
+  if (!f.sport) e.sport = f.type === 'MATCH' ? 'Choose the sport for this match.' : 'Choose the sport.';
   if (f.description.trim().length < 20) e.description = 'Describe what to bring and what will happen, in at least 20 characters.';
   if (f.description.length > 600) e.description = 'Keep the description under 600 characters.';
 
@@ -110,9 +126,9 @@ export function validateEvent(f: EventForm, now = new Date()): FormErrors {
   if (!f.host.trim()) e.host = 'Enter the academy, club or organiser hosting this.';
   if (!f.province) e.province = 'Choose a province.';
   else if (!f.district) e.district = 'Choose a district.';
-  if (f.venue.trim().length < 3) e.venue = 'Enter the name of the pitch, court or pool.';
-  if (f.lat === null || f.lng === null) e.pin = 'Tap the map to place the pin on the exact venue.';
-  else if (f.lat < RW.latMin || f.lat > RW.latMax || f.lng < RW.lngMin || f.lng > RW.lngMax) e.pin = 'The pin is outside Rwanda. Move it onto the venue.';
+  if (f.venue.trim().length < 3 && (f.lat === null || f.lng === null)) e.venue = 'Enter a venue name or select a location on the map.';
+  if ((f.lat === null) !== (f.lng === null)) e.pin = 'Choose a complete map location, or clear the pin to use the manually entered venue.';
+  else if (f.lat !== null && f.lng !== null && (f.lat < RW.latMin || f.lat > RW.latMax || f.lng < RW.lngMin || f.lng > RW.lngMax)) e.pin = 'The pin is outside Rwanda. Move it onto the venue.';
   return e;
 }
 
@@ -139,5 +155,7 @@ export function toEventPayload(f: EventForm) {
     lng: f.lng,
     organizationSlug: f.organizationSlug || undefined,
     opponentOrganizationSlug: f.type === 'MATCH' ? f.opponentOrganizationSlug || undefined : undefined,
+    registrarIds: f.type === 'MATCH' ? f.registrarIds : undefined,
+    lineups: f.type === 'MATCH' ? f.lineups.map((lineup) => ({ ...lineup, jerseyNumber: Number(lineup.jerseyNumber) })) : undefined,
   };
 }

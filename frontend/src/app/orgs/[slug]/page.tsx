@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Calendar, Clock, Dumbbell, Mail, MapPin, Users } from 'lucide-react';
 import { fetchPublicEvents } from '@/lib/api-events';
-import { ORG_TYPE_LABEL, getOrg, getOrgs, orgRoster, orgRosterCount } from '@/lib/orgs';
+import { API_BASE_URL } from '@/lib/auth';
+import { ORG_TYPE_LABEL, getOrg, orgRoster, orgRosterCount } from '@/lib/orgs';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { formatDate, fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
@@ -15,23 +16,21 @@ import { OrgActions } from '@/components/orgs/OrgActions';
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const revalidate = 60;
-
-export async function generateStaticParams() {
-  return (await getOrgs()).map((o) => ({ slug: o.slug }));
-}
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const o = await getOrg(slug);
+  const serverApiUrl = process.env.INTERNAL_API_URL?.trim() || API_BASE_URL;
+  const o = await getOrg(slug, serverApiUrl);
   return o ? { title: o.name, description: o.description } : { title: 'Organisation not found' };
 }
 
 export default async function OrgPage({ params }: Props) {
   const { slug } = await params;
-  const org = await getOrg(slug);
+  const serverApiUrl = process.env.INTERNAL_API_URL?.trim() || API_BASE_URL;
+  const org = await getOrg(slug, serverApiUrl);
   if (!org) notFound();
-  const hosted = await fetchPublicEvents({ organization: org.slug });
+  const hosted = await fetchPublicEvents({ organization: org.slug }, serverApiUrl);
   const roster = orgRoster(org);
 
   return (

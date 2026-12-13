@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { QrCode } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Play, QrCode } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
-import { getLiveEvent, type ApiEvent } from '@/lib/api-events';
+import { getLiveEvent, startMatch, type ApiEvent } from '@/lib/api-events';
 import { apiRole, canViewTalent, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 import { CancelEventButton } from './CancelEventButton';
@@ -14,10 +15,28 @@ import { RegisteredEventAthletes } from './RegisteredEventAthletes';
 
 /** A real event loaded from the API. Organisers also get a link to the check-in screen. */
 export function LiveEventPage({ id }: { id: string }) {
+  const router = useRouter();
   const { accessToken, apiUser, ready } = useSession();
   const showScoutAthletes = apiRole(apiUser) === 'SCOUT' && canViewTalent(apiUser);
   const [event, setEvent] = useState<ApiEvent | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
+  const [starting, setStarting] = useState(false);
+  const [startFailure, setStartFailure] = useState('');
+
+  async function start() {
+    if (!accessToken || !event || starting) return;
+    setStarting(true);
+    setStartFailure('');
+    try {
+      const started = await startMatch(accessToken, event.id);
+      setEvent(started);
+      if (started.sport === 'BASKETBALL') router.push(`/events/${started.id}/game-board`);
+    } catch (cause) {
+      setStartFailure(cause instanceof Error ? cause.message : 'Could not start this match.');
+    } finally {
+      setStarting(false);
+    }
+  }
 
   const load = useCallback(() => {
     getLiveEvent(id, accessToken)
@@ -72,8 +91,14 @@ export function LiveEventPage({ id }: { id: string }) {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-pitch-soft p-3 text-sm">
               <span>You organise this event.</span>
               <span className="flex flex-wrap items-center gap-2">
-                {!event.cancelled && new Date(event.startsAt) > new Date() && (
+                {!event.cancelled && !event.startedAt && new Date(event.startsAt) > new Date() && (
                   <Link href={`/events/${event.id}/edit`} className={buttonClass('outline', 'sm')}>Edit</Link>
+                )}
+                {event.type === 'MATCH' && !event.cancelled && !event.startedAt && (
+                  <button type="button" onClick={() => void start()} disabled={starting} className={buttonClass('primary', 'sm')}><Play className="h-4 w-4" aria-hidden="true" />{starting ? 'Starting…' : 'Start match'}</button>
+                )}
+                {event.type === 'MATCH' && event.sport === 'BASKETBALL' && event.startedAt && (
+                  <Link href={`/events/${event.id}/game-board`} className={buttonClass('primary', 'sm')}>Open game board</Link>
                 )}
                 <CancelEventButton event={event} onCancelled={(updated) => setEvent({ ...updated, canViewHostRegistrations: event.canViewHostRegistrations })} />
                 <Link href={`/events/${event.id}/checkin`} className={buttonClass('primary', 'sm')}>
@@ -82,6 +107,27 @@ export function LiveEventPage({ id }: { id: string }) {
                 </Link>
               </span>
             </div>
+          )}
+          {startFailure && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-danger">{startFailure}</p>}
+          {event.type === 'MATCH' && event.isOrganizer && (
+            <section className="mb-4 rounded-xl border border-line bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold">Match preview</h2>
+                {event.startedAt && <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-semibold text-red-800">Match started</span>}
+              </div>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                {[event.organization, event.opponentOrganization].map((team) => team && (
+                  <div key={team.slug} className="rounded-lg bg-pitch-soft p-3">
+                    <h3 className="font-semibold">{team.name}</h3>
+                    <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-mute">Lineup</p>
+                    {(event.lineups ?? []).filter((player) => player.organizationSlug === team.slug).length === 0
+                      ? <p className="mt-1 text-sm text-mute">No players assigned yet.</p>
+                      : <ul className="mt-1 space-y-1 text-sm">{(event.lineups ?? []).filter((player) => player.organizationSlug === team.slug).map((player) => <li key={player.athleteId} className="flex justify-between gap-3"><span>{player.athleteName}</span><span className="font-semibold">#{player.jerseyNumber}</span></li>)}</ul>}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-mute">Registrars: {(event.assignedRegistrars ?? []).map((registrar) => registrar.name).join(', ') || 'None assigned'}</p>
+            </section>
           )}
         </>
       }

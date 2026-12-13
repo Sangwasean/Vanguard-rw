@@ -31,7 +31,7 @@ class DemoDataSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    public const DEMO_PASSWORD = 'Vanguard#2026';
+    public const DEMO_PASSWORD = 'Kdsean@12.';
 
     public function __construct(
         private readonly AthleteProfileService $athleteProfileService,

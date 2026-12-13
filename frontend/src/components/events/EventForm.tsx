@@ -16,7 +16,7 @@ import { Field, ariaErr } from '@/components/wizard/Field';
 import { LocationMapPicker } from './LocationMapPicker';
 import { DatePicker, localDateString } from '@/components/ui/DatePicker';
 import { SelectField } from '@/components/ui/SelectField';
-import { createEvent, updateEvent, type ApiEvent } from '@/lib/api-events';
+import { createEvent, getMatchSetup, updateEvent, type ApiEvent, type MatchSetup } from '@/lib/api-events';
 import { getMyOrganizations } from '@/lib/api-orgs';
 import { getRegistrarOrganizations } from '@/lib/api-registrars';
 import { getOrgs } from '@/lib/orgs';
@@ -38,12 +38,18 @@ export function EventForm({ event }: { event?: ApiEvent }) {
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
-  const [focus, setFocus] = useState<[number, number] | null>(event ? [event.lat, event.lng] : null);
+  const [focus, setFocus] = useState<[number, number] | null>(event?.lat !== null && event?.lat !== undefined && event.lng !== null ? [event.lat, event.lng] : null);
   const [geoMsg, setGeoMsg] = useState('');
   const [myOrgs, setMyOrgs] = useState<Org[]>([]);
   const [opponentOrgs, setOpponentOrgs] = useState<Org[]>([]);
+  const [matchSetupResult, setMatchSetupResult] = useState<{ key: string; setup: MatchSetup | null } | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
   const role = apiRole(apiUser);
+  const matchSetupKey = role === 'REGISTRAR' && f.type === 'MATCH' && f.sport && f.organizationSlug && f.opponentOrganizationSlug && f.organizationSlug !== f.opponentOrganizationSlug
+    ? `${f.organizationSlug}:${f.opponentOrganizationSlug}:${f.sport}`
+    : '';
+  const matchSetup = matchSetupResult?.key === matchSetupKey ? matchSetupResult.setup : null;
+  const matchSetupLoading = Boolean(matchSetupKey && matchSetupResult?.key !== matchSetupKey);
 
   useEffect(() => {
     if (!accessToken || (role !== 'ORG_ADMIN' && role !== 'SUPER_ADMIN' && role !== 'REGISTRAR')) return;
@@ -54,19 +60,56 @@ export function EventForm({ event }: { event?: ApiEvent }) {
       .catch(() => { /* hosting as a club is optional; the organiser can still publish */ });
     if (role === 'REGISTRAR') {
       getOrgs()
-        .then((orgs) => { if (active) setOpponentOrgs(orgs.filter((org) => org.type === 'CLUB' || org.type === 'ACADEMY')); })
+        .then((orgs) => { if (active) setOpponentOrgs(orgs); })
         .catch(() => { if (active) setOpponentOrgs([]); });
     }
     return () => { active = false; };
   }, [accessToken, role]);
 
+  useEffect(() => {
+    if (!accessToken || role !== 'REGISTRAR' || f.type !== 'MATCH' || !f.sport || !f.organizationSlug || !f.opponentOrganizationSlug || f.organizationSlug === f.opponentOrganizationSlug) {
+      return;
+    }
+    let active = true;
+    getMatchSetup(accessToken, [f.organizationSlug, f.opponentOrganizationSlug], f.sport)
+      .then((setup) => {
+        if (!active) return;
+        setMatchSetupResult({ key: `${f.organizationSlug}:${f.opponentOrganizationSlug}:${f.sport}`, setup });
+        setF((current) => ({
+          ...current,
+          registrarIds: current.registrarIds.filter((id) => setup.registrars.some((registrar) => registrar.id === id)),
+          lineups: current.lineups.filter((lineup) => setup.organizations.some((organization) => organization.slug === lineup.organizationSlug && organization.athletes.some((athlete) => athlete.id === lineup.athleteId))),
+        }));
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setMatchSetupResult({ key: `${f.organizationSlug}:${f.opponentOrganizationSlug}:${f.sport}`, setup: null });
+        setFailure(cause instanceof Error ? cause.message : 'Could not load team rosters and registrars.');
+      });
+    return () => { active = false; };
+  }, [accessToken, role, f.type, f.sport, f.organizationSlug, f.opponentOrganizationSlug]);
+
   function chooseOrganization(choice: string) {
-    const org = myOrgs.find((o) => o.slug === choice);
-    setF((p) => ({ ...p, organizationSlug: org ? org.slug : '', host: org ? org.name : p.host }));
+    const org = [...myOrgs, ...opponentOrgs].find((o) => o.slug === choice);
+    const savedOrganization = event?.organization?.slug === choice ? event.organization : null;
+    setF((p) => ({ ...p, organizationSlug: org?.slug ?? savedOrganization?.slug ?? '', host: org?.name ?? savedOrganization?.name ?? p.host, lineups: [], registrarIds: [] }));
   }
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
   const today = localDateString();
+  // Registrars may choose either participant first. The backend verifies that
+  // they are appointed to at least one of the two selected organizations.
+  const hostChoices = [...opponentOrgs];
+  for (const organization of myOrgs) {
+    if (!hostChoices.some((candidate) => candidate.slug === organization.slug)) hostChoices.push(organization);
+  }
+  if (event?.organization && !hostChoices.some((organization) => organization.slug === event.organization?.slug)) {
+    hostChoices.push({ slug: event.organization.slug, name: event.organization.name } as Org);
+  }
+  const opponentChoices = [...opponentOrgs];
+  if (event?.opponentOrganization && !opponentChoices.some((organization) => organization.slug === event.opponentOrganization?.slug)) {
+    opponentChoices.push({ slug: event.opponentOrganization.slug, name: event.opponentOrganization.name } as Org);
+  }
 
   function onStartDate(v: string) {
     // Keep the end date in step for one-day events
@@ -115,14 +158,14 @@ export function EventForm({ event }: { event?: ApiEvent }) {
       <div className="mx-auto max-w-2xl">
         <div className="panel p-6 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-pitch" aria-hidden="true" />
-          <h1 className="mt-3 text-3xl font-extrabold">{editing ? 'Event updated' : 'Event published'}</h1>
+            <h1 className="mt-3 text-3xl font-extrabold">{editing ? 'Event updated' : role === 'REGISTRAR' ? 'Match published' : 'Event published'}</h1>
           <p className="mx-auto mt-2 max-w-md text-sm text-mute">
             {editing
               ? 'Families who registered see the new details on their passes.'
               : 'Athletes can now find it on the events map and register. You will get a pass list and a check-in screen on the day.'}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link href={`/events/${saved.id}`} className={buttonClass('primary', 'md')}>View event</Link>
+            <Link href={`/events/${saved.id}`} className={buttonClass('primary', 'md')}>{saved.type === 'MATCH' ? 'Preview match' : 'View event'}</Link>
             <Link href="/dashboard" className={buttonClass('outline', 'md')}>Back to dashboard</Link>
             {!editing && (
               <button type="button" onClick={() => { setSaved(null); setF(emptyEventForm); setErrors({}); }} className={buttonClass('ghost', 'md')}>Create another event</button>
@@ -140,11 +183,11 @@ export function EventForm({ event }: { event?: ApiEvent }) {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         icon={editing ? CalendarCog : CalendarPlus}
-        title={editing ? 'Edit event' : 'Create an event'}
+        title={editing ? 'Edit event' : role === 'REGISTRAR' ? 'Create match event' : 'Create an event'}
         description={editing
           ? `${event?.registered ?? 0} athletes are registered. Capacity cannot go below that.`
           : role === 'REGISTRAR'
-            ? 'Create a match between your organisation and another club or academy.'
+            ? 'Choose the sport, two participants, the venue, officials and team lineups for this match.'
             : 'Tryouts, camps, tournaments and workshops. The preview on the right shows how athletes will see it.'}
       />
 
@@ -166,15 +209,50 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField id={fid('type')} label="Event type" placeholder="Select event type" value={f.type} onValueChange={(v) => set('type', v as EventType)} options={(Object.keys(EVENT_TYPE_LABEL) as EventType[]).filter((key) => role === 'REGISTRAR' ? key === 'MATCH' : key !== 'MATCH').map((k) => ({ value: k, label: EVENT_TYPE_LABEL[k] }))} error={errors.type} />
-              <SelectField id={fid('sport')} label="Sport" placeholder="Select sport" value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
+              <SelectField id={fid('sport')} label={role === 'REGISTRAR' ? 'Sport for this match' : 'Sport'} placeholder={role === 'REGISTRAR' ? 'Choose the match sport' : 'Select sport'} value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
             </div>
             <Field id={fid('description')} label="Description" error={errors.description} hint={`${f.description.length}/600. What will happen, what to bring, who will be watching.`}>
               <textarea placeholder="What will happen, what to bring, and who will be watching." id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />
             </Field>
             {f.type === 'MATCH' ? (
               <>
-                <SelectField id={fid('organizationSlug')} label="Your team" placeholder="Choose your organisation" value={f.organizationSlug} onValueChange={chooseOrganization} options={myOrgs.map((org) => ({ value: org.slug, label: org.name }))} error={errors.organizationSlug} />
-                <SelectField id={fid('opponentOrganizationSlug')} label="Opposing team" placeholder="Choose the other club or academy" value={f.opponentOrganizationSlug} onValueChange={(value) => set('opponentOrganizationSlug', value)} options={opponentOrgs.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: org.name }))} error={errors.opponentOrganizationSlug} />
+                <SelectField id={fid('organizationSlug')} label="First participant" placeholder="Choose a club, academy or organisation" value={f.organizationSlug} onValueChange={chooseOrganization} options={hostChoices.map((org) => ({ value: org.slug, label: org.type ? `${org.name} (${org.type.toLowerCase()})` : org.name }))} error={errors.organizationSlug} />
+                <SelectField id={fid('opponentOrganizationSlug')} label="Second participant" placeholder="Choose the other participant" value={f.opponentOrganizationSlug} onValueChange={(value) => setF((current) => ({ ...current, opponentOrganizationSlug: value, lineups: [], registrarIds: [] }))} options={opponentChoices.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: org.type ? `${org.name} (${org.type.toLowerCase()})` : org.name }))} error={errors.opponentOrganizationSlug} />
+                {f.organizationSlug && f.opponentOrganizationSlug && (
+                  <div className="space-y-4 rounded-xl border border-line p-4 sm:col-span-2">
+                    <h3 className="font-semibold">Registrars</h3>
+                    {matchSetupLoading ? <p className="text-sm text-mute">Loading team registrars…</p> : matchSetup?.registrars.length ? (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {matchSetup.registrars.map((registrar) => (
+                          <label key={registrar.id} className="flex items-center gap-2 rounded-lg bg-pitch-soft p-3 text-sm">
+                            <input type="checkbox" checked={f.registrarIds.includes(registrar.id)} onChange={(e) => set('registrarIds', e.target.checked ? [...f.registrarIds, registrar.id] : f.registrarIds.filter((id) => id !== registrar.id))} />
+                            {registrar.name}{registrar.id === String(apiUser?.id) ? ' (you)' : ''}
+                          </label>
+                        ))}
+                      </div>
+                    ) : <p className="text-sm text-mute">No registrar accounts are available yet. Create a registrar account before assigning match officials.</p>}
+                    {errors.registrarIds && <p role="alert" className="text-sm text-danger">{errors.registrarIds}</p>}
+                    <h3 className="pt-2 font-semibold">Lineups and jersey numbers</h3>
+                    {matchSetupLoading ? <p className="text-sm text-mute">Loading confirmed athlete rosters…</p> : matchSetup?.organizations.map((organization) => (
+                      <section key={organization.slug} className="space-y-2">
+                        <h4 className="text-sm font-semibold">{organization.name}</h4>
+                        {organization.athletes.length === 0 ? <p className="text-sm text-mute">No published athletes playing {SPORT_CONFIG[f.sport as SportKey]?.label} are on this confirmed roster.</p> : organization.athletes.map((athlete) => {
+                          const selected = f.lineups.find((lineup) => lineup.athleteId === athlete.id && lineup.organizationSlug === organization.slug);
+                          return (
+                            <div key={athlete.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-2 text-sm">
+                              <label className="flex min-w-0 flex-1 items-center gap-2">
+                                <input type="checkbox" checked={Boolean(selected)} onChange={(e) => set('lineups', e.target.checked ? [...f.lineups, { organizationSlug: organization.slug, athleteId: athlete.id, jerseyNumber: '' }] : f.lineups.filter((lineup) => lineup.athleteId !== athlete.id))} />
+                                <span>{athlete.firstName} {athlete.lastName}</span>
+                              </label>
+                              {selected && <label className="flex items-center gap-2">Jersey <input className="field w-20" type="number" min="1" max="99" value={selected.jerseyNumber} onChange={(e) => set('lineups', f.lineups.map((lineup) => lineup.athleteId === athlete.id ? { ...lineup, jerseyNumber: e.target.value } : lineup))} /></label>}
+                            </div>
+                          );
+                        })}
+                      </section>
+                    ))}
+                    <p className="text-xs text-mute">Only published athletes with a confirmed place on the team roster and a profile in this sport can be selected.</p>
+                  </div>
+                )}
               </>
             ) : myOrgs.length > 0 && (
               <SelectField
@@ -242,18 +320,19 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             />
             {(errors.province || errors.district) && <p role="alert" className="text-sm font-medium text-danger">{errors.province ?? errors.district}</p>}
             <Field id={fid('venue')} label="Venue name" error={errors.venue}>
-              <input id={fid('venue')} className="field" placeholder="Remera Community Pitch" value={f.venue} onChange={(e) => set('venue', e.target.value)} {...ariaErr(fid('venue'), errors.venue)} />
+              <input id={fid('venue')} className="field" placeholder="Remera Community Pitch (optional when using map)" value={f.venue} onChange={(e) => set('venue', e.target.value)} {...ariaErr(fid('venue'), errors.venue)} />
             </Field>
 
             <div>
               <p className="label">Exact location</p>
-              <p className="mb-2 text-sm text-mute">Tap the map to drop the pin, then drag it to fine-tune. Zoom in so the pin sits on the pitch, court or pool.</p>
+              <p className="mb-2 text-sm text-mute">Enter a venue name, or select its location on the map. You can also provide both for a precise venue preview.</p>
               <div className="h-72 overflow-hidden rounded-xl border border-line">
                 <LocationMapPicker value={f.lat !== null && f.lng !== null ? { lat: f.lat, lng: f.lng } : null} onChange={(lat, lng) => { set('lat', lat); set('lng', lng); }} focus={focus} />
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <button type="button" onClick={useMyLocation} className={buttonClass('outline', 'sm')}><LocateFixed className="h-4 w-4" aria-hidden="true" />I am at the venue</button>
                 {f.lat !== null && f.lng !== null && <span className="text-xs text-mute">Pin at {f.lat.toFixed(5)}, {f.lng.toFixed(5)}</span>}
+                {f.lat !== null && f.lng !== null && <button type="button" className="text-sm font-medium text-pitch-dark underline" onClick={() => { set('lat', null); set('lng', null); }}>Clear pin and use venue details</button>}
               </div>
               {geoMsg && <p role="status" className="mt-1 text-sm text-mute">{geoMsg}</p>}
               <div id={fid('pin')} tabIndex={-1} />

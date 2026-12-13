@@ -12,7 +12,10 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         if ($this->command && app()->environment('local')) {
-            $this->call(DemoDataSeeder::class);
+            $this->call([
+                DemoDataSeeder::class,
+                VanguardSampleDataSeeder::class,
+            ]);
         }
     }
 }

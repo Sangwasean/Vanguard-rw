@@ -50,7 +50,7 @@ export interface RosterAthlete {
 
 export const orgSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const ORGS_API = `${API_BASE_URL}/api/v1/organizations`;
+const orgsApi = (baseUrl: string) => `${baseUrl.replace(/\/+$/, '')}/api/v1/organizations`;
 const ORGS_REVALIDATE_SECONDS = 60;
 
 /**
@@ -71,13 +71,13 @@ async function fetchOrgs<T>(url: string): Promise<{ ok: true; data: T } | { ok: 
   }
 }
 
-export async function getOrgs(): Promise<Org[]> {
-  const result = await fetchOrgs<Org[]>(ORGS_API);
+export async function getOrgs(baseUrl = API_BASE_URL): Promise<Org[]> {
+  const result = await fetchOrgs<Org[]>(orgsApi(baseUrl));
   return result.ok ? result.data : [];
 }
 
-export async function getOrg(slug: string): Promise<Org | undefined> {
-  const result = await fetchOrgs<Org>(`${ORGS_API}/${encodeURIComponent(slug)}`);
+export async function getOrg(slug: string, baseUrl = API_BASE_URL): Promise<Org | undefined> {
+  const result = await fetchOrgs<Org>(`${orgsApi(baseUrl)}/${encodeURIComponent(slug)}`);
   if (result.ok) return result.data;
   if (result.status === 404) return undefined;
   throw new Error('Could not load this organisation. Try again shortly.');

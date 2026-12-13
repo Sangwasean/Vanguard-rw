@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Registrar\AthleteClaimController;
 use App\Http\Controllers\Registrar\AthleteHistoryController;
+use App\Http\Controllers\Registrar\MatchSetupController;
 use App\Http\Controllers\Registrar\OrganizationRegistrarController;
 use App\Http\Controllers\Registrar\RegistrarAthleteController;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:REGISTRAR')->prefix('registrar')->group(function () {
         Route::get('/organizations', [RegistrarAthleteController::class, 'organizations']);
+        Route::get('/match-setup', MatchSetupController::class);
         Route::get('/athletes', [RegistrarAthleteController::class, 'index']);
         Route::get('/athletes/{athlete}', [RegistrarAthleteController::class, 'show']);
         Route::put('/athletes/{athlete}', [RegistrarAthleteController::class, 'update'])->middleware('throttle:registrar-entries');
