@@ -141,6 +141,7 @@ class SaveEventRequest extends FormRequest
             $organization = Organization::query()->where('slug', $lineup['organizationSlug'] ?? null)->first();
             if (! $organization || ! $eligibleOrganizationIds->contains($organization->id)) {
                 $validator->errors()->add("lineups.{$index}.organizationSlug", 'Choose one of the match participants for this lineup.');
+
                 continue;
             }
 

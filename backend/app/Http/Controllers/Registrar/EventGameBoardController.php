@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Registrar;
 
-use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventGameBoard;
@@ -54,7 +53,9 @@ class EventGameBoardController extends Controller
             $key = (string) $lineup->athlete_profile_id;
             $stats[$key] ??= ['points' => 0, 'rebounds' => 0, 'assists' => 0, 'steals' => 0, 'blocks' => 0, 'turnovers' => 0, 'fouls' => 0];
             $action = $data['action'];
-            $points = match ($action) { 'POINT_1' => 1, 'POINT_2' => 2, 'POINT_3' => 3, default => 0 };
+            $points = match ($action) {
+                'POINT_1' => 1, 'POINT_2' => 2, 'POINT_3' => 3, default => 0
+            };
             $stat = match ($action) {
                 'POINT_1', 'POINT_2', 'POINT_3' => 'points',
                 'REBOUND' => 'rebounds', 'ASSIST' => 'assists', 'STEAL' => 'steals',

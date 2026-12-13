@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Calendar, Clock, Dumbbell, Mail, MapPin, Users } from 'lucide-react';
 import { fetchPublicEvents } from '@/lib/api-events';
 import { API_BASE_URL } from '@/lib/auth';
-import { ORG_TYPE_LABEL, getOrg, getOrgs, orgRoster, orgRosterCount } from '@/lib/orgs';
+import { ORG_TYPE_LABEL, getOrg, orgRoster, orgRosterCount } from '@/lib/orgs';
 import { SPORT_CONFIG } from '@/lib/sports';
 import { formatDate, fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';

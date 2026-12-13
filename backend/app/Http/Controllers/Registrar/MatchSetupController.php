@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\RosterAthleteResource;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -42,7 +43,7 @@ class MatchSetupController extends Controller
             ];
         });
 
-        $registrars = \App\Models\User::query()
+        $registrars = User::query()
             ->where('account_type', Role::Registrar->value)
             ->orderBy('first_name')
             ->get()

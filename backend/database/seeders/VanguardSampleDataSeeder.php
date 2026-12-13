@@ -174,7 +174,7 @@ class VanguardSampleDataSeeder extends Seeder
     }
 
     /** @param list<Organization> $organizations
-     *  @param list<User> $guardians
+     * @param  list<User>  $guardians
      */
     private function seedTeamsAndAthletes(array $organizations, array $guardians): void
     {

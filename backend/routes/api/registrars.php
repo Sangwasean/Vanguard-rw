@@ -2,8 +2,8 @@
 
 use App\Http\Controllers\Registrar\AthleteClaimController;
 use App\Http\Controllers\Registrar\AthleteHistoryController;
-use App\Http\Controllers\Registrar\OrganizationRegistrarController;
 use App\Http\Controllers\Registrar\MatchSetupController;
+use App\Http\Controllers\Registrar\OrganizationRegistrarController;
 use App\Http\Controllers\Registrar\RegistrarAthleteController;
 use Illuminate\Support\Facades\Route;
 

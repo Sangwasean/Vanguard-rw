@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Pause, Play, RotateCcw } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
@@ -9,6 +9,27 @@ import { useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 
 const PERIOD_SECONDS = 600;
+let currentTime = 0;
+let clockTimer: number | undefined;
+const clockListeners = new Set<() => void>();
+function subscribeToClock(listener: () => void) {
+  clockListeners.add(listener);
+  if (clockTimer === undefined) {
+    clockTimer = window.setInterval(() => {
+      currentTime = Date.now();
+      clockListeners.forEach((notify) => notify());
+    }, 250);
+  }
+  return () => {
+    clockListeners.delete(listener);
+    if (clockListeners.size === 0 && clockTimer !== undefined) {
+      window.clearInterval(clockTimer);
+      clockTimer = undefined;
+    }
+  };
+}
+const getClockSnapshot = () => currentTime;
+const getServerClockSnapshot = () => 0;
 const emptyStats = { points: 0, rebounds: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0 };
 const quickStats: { action: BasketballStat; label: string }[] = [
   { action: 'POINT_1', label: 'Free throw +1' }, { action: 'POINT_2', label: '2 points' }, { action: 'POINT_3', label: '3 points' },
@@ -28,7 +49,7 @@ export function BasketballGameBoardPage({ eventId }: { eventId: string }) {
   const [busy, setBusy] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState('');
   const [selectedAthlete, setSelectedAthlete] = useState('');
-  const [now, setNow] = useState(Date.now());
+  const now = useSyncExternalStore(subscribeToClock, getClockSnapshot, getServerClockSnapshot);
 
   const load = useCallback(async (quiet = false) => {
     if (!accessToken) return;
@@ -42,11 +63,23 @@ export function BasketballGameBoardPage({ eventId }: { eventId: string }) {
     }
   }, [accessToken, eventId]);
 
-  useEffect(() => { if (ready) void load(); }, [ready, load]);
+  useEffect(() => {
+    if (!ready || !accessToken) return;
+    let active = true;
+    getBasketballGameBoard(accessToken, eventId)
+      .then((fresh) => {
+        if (!active) return;
+        setBoard(fresh);
+        setSelectedTeam((current) => current || fresh.home.slug);
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof AuthApiError ? cause.message : 'Could not load this game board.');
+      });
+    return () => { active = false; };
+  }, [ready, accessToken, eventId]);
   useEffect(() => {
     const poll = window.setInterval(() => void load(true), 4000);
-    const tick = window.setInterval(() => setNow(Date.now()), 250);
-    return () => { window.clearInterval(poll); window.clearInterval(tick); };
+    return () => window.clearInterval(poll);
   }, [load]);
 
   const seconds = useMemo(() => {

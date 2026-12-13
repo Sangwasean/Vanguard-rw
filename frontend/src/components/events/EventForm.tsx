@@ -42,10 +42,14 @@ export function EventForm({ event }: { event?: ApiEvent }) {
   const [geoMsg, setGeoMsg] = useState('');
   const [myOrgs, setMyOrgs] = useState<Org[]>([]);
   const [opponentOrgs, setOpponentOrgs] = useState<Org[]>([]);
-  const [matchSetup, setMatchSetup] = useState<MatchSetup | null>(null);
-  const [matchSetupLoading, setMatchSetupLoading] = useState(false);
+  const [matchSetupResult, setMatchSetupResult] = useState<{ key: string; setup: MatchSetup | null } | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
   const role = apiRole(apiUser);
+  const matchSetupKey = role === 'REGISTRAR' && f.type === 'MATCH' && f.sport && f.organizationSlug && f.opponentOrganizationSlug && f.organizationSlug !== f.opponentOrganizationSlug
+    ? `${f.organizationSlug}:${f.opponentOrganizationSlug}:${f.sport}`
+    : '';
+  const matchSetup = matchSetupResult?.key === matchSetupKey ? matchSetupResult.setup : null;
+  const matchSetupLoading = Boolean(matchSetupKey && matchSetupResult?.key !== matchSetupKey);
 
   useEffect(() => {
     if (!accessToken || (role !== 'ORG_ADMIN' && role !== 'SUPER_ADMIN' && role !== 'REGISTRAR')) return;
@@ -64,23 +68,24 @@ export function EventForm({ event }: { event?: ApiEvent }) {
 
   useEffect(() => {
     if (!accessToken || role !== 'REGISTRAR' || f.type !== 'MATCH' || !f.sport || !f.organizationSlug || !f.opponentOrganizationSlug || f.organizationSlug === f.opponentOrganizationSlug) {
-      setMatchSetup(null);
       return;
     }
     let active = true;
-    setMatchSetupLoading(true);
     getMatchSetup(accessToken, [f.organizationSlug, f.opponentOrganizationSlug], f.sport)
       .then((setup) => {
         if (!active) return;
-        setMatchSetup(setup);
+        setMatchSetupResult({ key: `${f.organizationSlug}:${f.opponentOrganizationSlug}:${f.sport}`, setup });
         setF((current) => ({
           ...current,
           registrarIds: current.registrarIds.filter((id) => setup.registrars.some((registrar) => registrar.id === id)),
           lineups: current.lineups.filter((lineup) => setup.organizations.some((organization) => organization.slug === lineup.organizationSlug && organization.athletes.some((athlete) => athlete.id === lineup.athleteId))),
         }));
       })
-      .catch((cause) => { if (active) setFailure(cause instanceof Error ? cause.message : 'Could not load team rosters and registrars.'); })
-      .finally(() => { if (active) setMatchSetupLoading(false); });
+      .catch((cause) => {
+        if (!active) return;
+        setMatchSetupResult({ key: `${f.organizationSlug}:${f.opponentOrganizationSlug}:${f.sport}`, setup: null });
+        setFailure(cause instanceof Error ? cause.message : 'Could not load team rosters and registrars.');
+      });
     return () => { active = false; };
   }, [accessToken, role, f.type, f.sport, f.organizationSlug, f.opponentOrganizationSlug]);
 
