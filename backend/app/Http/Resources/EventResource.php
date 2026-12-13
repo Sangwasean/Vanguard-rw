@@ -19,6 +19,9 @@ class EventResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $viewer = $request->user('sanctum');
+        $canManage = (bool) $viewer?->can('manage', $this->resource);
+
         return [
             'id' => (string) $this->id,
             'type' => $this->type,
@@ -55,8 +58,22 @@ class EventResource extends JsonResource
             'lat' => $this->lat,
             'lng' => $this->lng,
             'cancelled' => $this->isCancelled(),
+            'startedAt' => $this->started_at?->toIso8601String(),
             'acceptingRegistrations' => $this->acceptsRegistrations(),
-            'isOrganizer' => (bool) $request->user('sanctum')?->can('manage', $this->resource),
+            'isOrganizer' => $canManage,
+            'assignedRegistrars' => $this->when($canManage && $this->relationLoaded('assignedRegistrars'), fn (): array => $this->assignedRegistrars
+                ->map(fn ($registrar): array => [
+                    'id' => (string) $registrar->id,
+                    'name' => trim("{$registrar->first_name} {$registrar->last_name}") ?: $registrar->email,
+                ])->values()->all()),
+            'lineups' => $this->when($canManage && $this->relationLoaded('lineupEntries'), fn (): array => $this->lineupEntries
+                ->map(fn ($entry): array => [
+                    'organizationSlug' => $entry->organization?->slug,
+                    'organizationName' => $entry->organization?->name,
+                    'athleteId' => (string) $entry->athlete_profile_id,
+                    'athleteName' => trim("{$entry->athlete?->first_name} {$entry->athlete?->last_name}"),
+                    'jerseyNumber' => (int) $entry->jersey_number,
+                ])->values()->all()),
         ];
     }
 }

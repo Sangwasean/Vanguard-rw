@@ -1,21 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 import { HomeChrome } from "@/components/layout/HomeChrome";
 import { SwRegister } from "@/components/layout/SwRegister";
 import { SessionProvider } from "@/lib/session";
 import { NotificationsProvider } from "@/lib/notifications-context";
-
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-const body = Figtree({
-  subsets: ["latin"],
-  variable: "--font-body",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   referrer: "no-referrer",
@@ -44,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    <html lang="en">
       <body>
         <SessionProvider>
           <NotificationsProvider>

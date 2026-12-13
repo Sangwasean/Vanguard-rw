@@ -1,20 +1,31 @@
 # Running the API with Docker
 
 You only need **Docker** and **Git**. No PHP, Composer or SQLite required.
-The Compose stack includes PostgreSQL 18; the API connects to it over the private Docker network and the database is persisted in a named volume.
+The Compose stack starts the Next.js frontend, Laravel API, PostgreSQL 16, a queue worker and Mailpit. The database is persisted in a named Docker volume.
 
 ## First time
 ```bash
-git clone <repo-url>
-cd <repo>
-cp .env.example .env        # Windows PowerShell: copy .env.example .env
-docker compose up --build
+cd backend
 ```
 
-The first start creates a local `.env` file and application key, then runs database migrations. PostgreSQL data is kept in a named Docker volume between restarts.
+Windows PowerShell:
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+```
 
+macOS/Linux:
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+The first build may take several minutes. The API applies pending migrations when it starts. The frontend is built with `NEXT_PUBLIC_API_URL=http://localhost:8000`; the browser uses that address to reach the API. PostgreSQL data remains in the Compose `vanguard_pgdata` volume between restarts.
+
+- Frontend: `http://localhost:3000`
 - API base URL: `http://localhost:8000/api/v1`
 - Health check: `http://localhost:8000/api/v1/health`
+- Mailpit: `http://localhost:8025`
 - OpenAPI UI: `http://localhost:8000/docs/api`
 - OpenAPI JSON: `http://localhost:8000/docs/api.json`
 - Scramble restricts the docs UI to the `local` environment by default.
@@ -23,9 +34,15 @@ The first start creates a local `.env` file and application key, then runs datab
 - For local-only email capture, set `MAIL_MAILER=log`, leave the Mailpit copy enabled, and run the regular Compose stack. Verification and password-reset copies appear in Mailpit at `http://localhost:8025`. If you route the primary mailer to Mailpit directly (`MAIL_MAILER=smtp`, `MAIL_HOST=mailpit`, `MAIL_PORT=1025`, `MAIL_REQUIRE_TLS=false`), set `MAILPIT_COPY_ENABLED=false` to avoid duplicate messages.
 - Recreate the API and worker after changing mail settings with `docker compose up -d app queue`.
 
-## After pulling new code
+## After pulling new code or changing frontend settings
 ```bash
-git pull
-docker compose up --build
+docker compose up -d --build
 ```
-The PostgreSQL database is stored in the `postgres_data` Docker volume. Container restarts apply pending migrations and preserve existing data. The former `sqlite_data` volume is left untouched; it is not copied into PostgreSQL automatically.
+
+This rebuilds the frontend and API images, restarts the services, applies pending migrations and keeps the PostgreSQL volume. Do not add `-v` to `docker compose down` unless you intend to remove the database volume.
+
+## Troubleshooting
+
+- If Docker reports it cannot connect to `dockerDesktopLinuxEngine`, start Docker Desktop and wait for its engine to become ready, then retry the Compose command.
+- See service output with `docker compose logs -f frontend app queue`.
+- Stop the stack without deleting the database with `docker compose down`.

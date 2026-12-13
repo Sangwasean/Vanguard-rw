@@ -38,7 +38,7 @@ export default function EventsMap({
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      {events.map((e) => (
+      {events.map((e) => e.lat === null || e.lng === null ? null : (
         <Marker key={e.id} position={[e.lat, e.lng]} icon={pin(e.type)}>
           <Popup>
             <p className="m-0 font-semibold">{e.title}</p>

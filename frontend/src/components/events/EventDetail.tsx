@@ -62,7 +62,7 @@ export function EventDetail({ event, aside, notice, attendees }: { event: EventI
             </div>
           </dl>
 
-          <div>
+          {event.type !== 'MATCH' && <div>
             <div className="mb-1 flex justify-between text-sm">
               <span className="font-medium">{event.registered} of {event.capacity} spots taken</span>
               <span className="text-mute">{left === 0 ? 'Full' : `${left} left`}</span>
@@ -70,14 +70,14 @@ export function EventDetail({ event, aside, notice, attendees }: { event: EventI
             <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={fill} aria-valuemin={0} aria-valuemax={100} aria-label="Spots taken">
               <div className="h-full bg-pitch" style={{ width: `${fill}%` }} />
             </div>
-          </div>
+          </div>}
 
           <div className="h-72 overflow-hidden rounded-xl border border-line">
             <EventLocationMap event={event} />
           </div>
         </div>
 
-        <aside>{aside}</aside>
+        <aside>{event.type === 'MATCH' ? <p className="panel p-4 text-sm text-mute">This is a scheduled match. Match lineups are managed by its registrars.</p> : aside}</aside>
       </div>
       {attendees}
     </div>

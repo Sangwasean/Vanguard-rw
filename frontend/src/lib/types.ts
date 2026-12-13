@@ -76,8 +76,8 @@ export interface EventItem {
   district: string;
   sector: string;
   venue: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
 }
 
 export interface PostComment { id: string; author: string; body: string }

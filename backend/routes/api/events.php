@@ -4,6 +4,7 @@ use App\Http\Controllers\EventCheckInController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventInvitationController;
 use App\Http\Controllers\EventRegistrationController;
+use App\Http\Controllers\Registrar\EventGameBoardController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,6 +24,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events', [EventController::class, 'store']);
     Route::put('/events/{event}', [EventController::class, 'update'])->whereNumber('event');
     Route::post('/events/{event}/cancel', [EventController::class, 'cancel'])->whereNumber('event');
+    Route::post('/events/{event}/start', [EventController::class, 'start'])->whereNumber('event');
+    Route::get('/events/{event}/game-board', [EventGameBoardController::class, 'show'])->whereNumber('event');
+    Route::post('/events/{event}/game-board/actions', [EventGameBoardController::class, 'action'])->whereNumber('event');
+    Route::patch('/events/{event}/game-board/clock', [EventGameBoardController::class, 'clock'])->whereNumber('event');
 
     // Guardians: registrations and passes
     Route::post('/events/{event}/registrations', [EventRegistrationController::class, 'store'])

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'lat',
     'lng',
     'opponent_organization_id',
+    'started_at',
 ])]
 class Event extends Model
 {
@@ -53,6 +55,7 @@ class Event extends Model
             'registration_deadline' => 'datetime',
             'published_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'started_at' => 'datetime',
             'fee_rwf' => 'integer',
             'capacity' => 'integer',
             'min_age' => 'integer',
@@ -84,6 +87,18 @@ class Event extends Model
     public function registrations(): HasMany
     {
         return $this->hasMany(EventRegistration::class);
+    }
+
+    /** @return BelongsToMany<User, $this> */
+    public function assignedRegistrars(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_registrars')->withTimestamps();
+    }
+
+    /** @return HasMany<EventLineupEntry, $this> */
+    public function lineupEntries(): HasMany
+    {
+        return $this->hasMany(EventLineupEntry::class);
     }
 
     /**
@@ -119,7 +134,8 @@ class Event extends Model
      */
     public function acceptsRegistrations(): bool
     {
-        return $this->isPublished()
+        return $this->type !== 'MATCH'
+            && $this->isPublished()
             && ! $this->isCancelled()
             && $this->starts_at->isFuture()
             && ($this->registration_deadline === null || $this->registration_deadline->isFuture());

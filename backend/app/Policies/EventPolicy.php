@@ -34,6 +34,12 @@ class EventPolicy
             return true;
         }
 
+        if ($event->type === 'MATCH'
+            && $user->hasRole(Role::Registrar)
+            && ($event->isOrganizedBy($user) || $event->assignedRegistrars()->whereKey($user->id)->exists())) {
+            return true;
+        }
+
         if (! $event->isOrganizedBy($user)) {
             return false;
         }
@@ -48,7 +54,7 @@ class EventPolicy
      */
     public function register(User $user, Event $event): bool
     {
-        return $user->hasVerifiedEmail() && $user->ownsAthleteProfiles();
+        return $event->type !== 'MATCH' && $user->hasVerifiedEmail() && $user->ownsAthleteProfiles();
     }
 
     /** Only approved scouts can view the limited athlete list for a public event. */

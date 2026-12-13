@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class EventController extends Controller
@@ -43,7 +44,7 @@ class EventController extends Controller
     public function show(Request $request, Event $event): EventResource
     {
         $viewer = $request->user('sanctum');
-        $event->load(['organization', 'opponentOrganization', 'organizer']);
+        $event->load(['organization', 'opponentOrganization', 'organizer', 'assignedRegistrars', 'lineupEntries.organization', 'lineupEntries.athlete']);
         $canViewHostRegistrations = (bool) $viewer?->can('viewHostRegistrations', $event);
 
         if (! $event->isPublished() && ! $canViewHostRegistrations) {
@@ -68,11 +69,16 @@ class EventController extends Controller
             abort_unless($organization->isAdministeredBy($viewer), 403);
             $events->where('organization_id', $organization->id);
         } else {
-            $events->where('organizer_id', $viewer->id);
+            $events->where(function ($query) use ($viewer): void {
+                $query->where('organizer_id', $viewer->id);
+                if ($viewer->hasRole(Role::Registrar)) {
+                    $query->orWhereHas('assignedRegistrars', fn ($registrars) => $registrars->whereKey($viewer->id));
+                }
+            });
         }
 
         return EventResource::collection($events
-            ->with(['organization', 'opponentOrganization', 'organizer'])
+            ->with(['organization', 'opponentOrganization', 'organizer', 'assignedRegistrars', 'lineupEntries.organization', 'lineupEntries.athlete'])
             ->withCount('registrations')
             ->orderByDesc('starts_at')
             ->get());
@@ -82,14 +88,19 @@ class EventController extends Controller
     {
         Gate::authorize($request->input('type') === 'MATCH' ? 'createMatch' : 'create', Event::class);
 
-        $event = new Event($request->eventAttributes());
-        $event->organizer()->associate($request->user());
-        $event->organization()->associate($request->hostingOrganization());
-        $event->opponentOrganization()->associate($request->opponentOrganization());
-        $event->published_at = now();
-        $event->save();
+        $event = DB::transaction(function () use ($request): Event {
+            $event = new Event($request->eventAttributes());
+            $event->organizer()->associate($request->user());
+            $event->organization()->associate($request->hostingOrganization());
+            $event->opponentOrganization()->associate($request->opponentOrganization());
+            $event->published_at = now();
+            $event->save();
+            $this->syncMatchAssignments($event, $request);
 
-        return (new EventResource($event->load(['organization', 'opponentOrganization', 'organizer'])->loadCount('registrations')))
+            return $event;
+        });
+
+        return (new EventResource($event->load(['organization', 'opponentOrganization', 'organizer', 'assignedRegistrars', 'lineupEntries.organization', 'lineupEntries.athlete'])->loadCount('registrations')))
             ->response()
             ->setStatusCode(201);
     }
@@ -97,6 +108,7 @@ class EventController extends Controller
     public function update(SaveEventRequest $request, Event $event): EventResource
     {
         Gate::authorize('manage', $event);
+        abort_if($event->started_at !== null, 409, 'A started match cannot be edited.');
 
         $attributes = $request->eventAttributes();
         $registered = $event->registrations()->count();
@@ -107,12 +119,50 @@ class EventController extends Controller
             ]);
         }
 
-        $event->fill($attributes);
-        $event->organization()->associate($request->hostingOrganization());
-        $event->opponentOrganization()->associate($request->opponentOrganization());
-        $event->save();
+        DB::transaction(function () use ($event, $request, $attributes): void {
+            $event->fill($attributes);
+            $event->organization()->associate($request->hostingOrganization());
+            $event->opponentOrganization()->associate($request->opponentOrganization());
+            $event->save();
+            $this->syncMatchAssignments($event, $request);
+        });
 
-        return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer'])->loadCount('registrations'));
+        return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer', 'assignedRegistrars', 'lineupEntries.organization', 'lineupEntries.athlete'])->loadCount('registrations'));
+    }
+
+    public function start(Event $event): EventResource
+    {
+        Gate::authorize('manage', $event);
+        abort_unless($event->type === 'MATCH', 422, 'Only match events can be started.');
+        abort_if($event->isCancelled(), 409, 'A cancelled match cannot be started.');
+        abort_if($event->started_at !== null, 409, 'This match has already started.');
+
+        $event->forceFill(['started_at' => now()])->save();
+
+        return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer', 'assignedRegistrars', 'lineupEntries.organization', 'lineupEntries.athlete'])->loadCount('registrations'));
+    }
+
+    private function syncMatchAssignments(Event $event, SaveEventRequest $request): void
+    {
+        if ($event->type !== 'MATCH') {
+            $event->assignedRegistrars()->detach();
+            $event->lineupEntries()->delete();
+
+            return;
+        }
+
+        $event->assignedRegistrars()->sync($request->registrarIds());
+        $organizationsBySlug = Organization::query()
+            ->whereIn('slug', collect($request->lineups())->pluck('organizationSlug')->unique())
+            ->pluck('id', 'slug');
+        $event->lineupEntries()->delete();
+        foreach ($request->lineups() as $lineup) {
+            $event->lineupEntries()->create([
+                'organization_id' => $organizationsBySlug[$lineup['organizationSlug']],
+                'athlete_profile_id' => $lineup['athleteId'],
+                'jersey_number' => $lineup['jerseyNumber'],
+            ]);
+        }
     }
 
     /**
@@ -126,6 +176,6 @@ class EventController extends Controller
             $event->forceFill(['cancelled_at' => now()])->save();
         }
 
-        return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer'])->loadCount('registrations'));
+        return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer', 'assignedRegistrars', 'lineupEntries.organization', 'lineupEntries.athlete'])->loadCount('registrations'));
     }
 }
