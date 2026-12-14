@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Exceptions\ScoutNotApprovedException;
 use App\Services\Rankings\RankingService;
 use App\Services\Rankings\SportStatistics;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,16 +10,11 @@ use Illuminate\Validation\Rule;
 class RankingsRequest extends FormRequest
 {
     /**
-     * The route middleware checks the role; this also requires scouts to be vetted.
+     * Rankings are available to every signed-in account type.
      */
     public function authorize(): bool
     {
-        return $this->user()?->canViewTalent() ?? false;
-    }
-
-    protected function failedAuthorization(): void
-    {
-        throw new ScoutNotApprovedException;
+        return $this->user() !== null;
     }
 
     /**

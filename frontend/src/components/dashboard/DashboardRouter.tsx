@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ClipboardList, UsersRound } from 'lucide-react';
+import { AlertCircle, ClipboardList, Gamepad2, UsersRound } from 'lucide-react';
 import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
 import { navigationFor } from '@/components/layout/navigation';
 import { AddAthleteModal } from '@/components/wizard/ProfileWizard';
@@ -20,6 +20,7 @@ import { QuickActionsCard } from './QuickActionsCard';
 import { RoleHero } from './RoleHero';
 import { CardLink, CardSkeleton, Section } from './parts';
 import { RegistrarAthleteList } from '@/components/registrar/RegistrarAthleteList';
+import { RegistrarGamesList } from '@/components/registrar/RegistrarGamesList';
 import { AthleteClaimsPanel } from '@/components/registrar/AthleteClaimsPanel';
 import { CoachSquadList } from '@/components/coach/CoachSquadList';
 import { HeroSkeleton } from './HeroCard';
@@ -109,6 +110,9 @@ export function DashboardRouter() {
   }
   if (role === 'REGISTRAR') {
     main.push(
+      <Section key="registrar-games" id="registrar-games" icon={Gamepad2} title="Your recorded games" description="Completed matches you created or were assigned to. Open a preview to review the score and player stats.">
+        <RegistrarGamesList token={accessToken} />
+      </Section>,
       <Section key="registrar" id="registrar-athletes" icon={ClipboardList} title="Your athletes" description="Athletes you entered and athletes on your club’s confirmed roster." action={<CardLink href="/registrar">All athletes</CardLink>}>
         <RegistrarAthleteList token={accessToken} limit={6} />
       </Section>,

@@ -60,6 +60,9 @@ class RankingService
 
         $lines = AthleteStatLine::query()
             ->where('sport', $sport)
+            // Basketball rankings are based on finalized Vanguard game boards. Older seeded/manual
+            // lines remain available in athlete history but do not affect this ranking table.
+            ->when($sport === 'BASKETBALL', fn (Builder $query) => $query->where('source', 'GAME'))
             ->where('season', $season)
             ->where('qualified', true)
             ->whereNotNull('rating')

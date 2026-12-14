@@ -12,7 +12,7 @@ Route::get('/stat-metrics', [RankingsController::class, 'metrics']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/rankings', [RankingsController::class, 'index'])
-        ->middleware(['role:SCOUT,ORG_ADMIN,SUPER_ADMIN', 'throttle:discover']);
+        ->middleware('throttle:discover');
 
     Route::get('/athletes/{athlete}/stats', [AthleteStatsController::class, 'index']);
     Route::put('/athletes/{athlete}/stats', [AthleteStatsController::class, 'upsert'])

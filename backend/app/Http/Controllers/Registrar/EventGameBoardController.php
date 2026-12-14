@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventGameBoard;
 use App\Models\EventLineupEntry;
+use App\Services\Rankings\BasketballGameRankingSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -61,7 +62,9 @@ class EventGameBoardController extends Controller
                 'REBOUND' => 'rebounds', 'ASSIST' => 'assists', 'STEAL' => 'steals',
                 'BLOCK' => 'blocks', 'TURNOVER' => 'turnovers', 'FOUL' => 'fouls',
             };
-            $stats[$key][$stat]++;
+            // Scoring actions add their actual point value to the player's total. The team scoreboard
+            // already used $points, which is why its score was correct while player points were not.
+            $stats[$key][$stat] += $stat === 'points' ? $points : 1;
 
             if ($points > 0) {
                 $isHome = $lineup->organization_id === $event->organization_id;
@@ -106,7 +109,7 @@ class EventGameBoardController extends Controller
             'status' => ['required', Rule::in(['RUNNING', 'PAUSED', 'FINAL'])],
         ]);
 
-        $board = DB::transaction(function () use ($event, $data): EventGameBoard {
+        $board = DB::transaction(function () use ($event, $data, $request): EventGameBoard {
             $board = EventGameBoard::query()->where('event_id', $event->id)->lockForUpdate()->firstOrFail();
             if ($board->status === 'FINAL' && $data['status'] !== 'FINAL') {
                 abort(409, 'A final match cannot be resumed.');
@@ -117,6 +120,10 @@ class EventGameBoardController extends Controller
             $board->status = $data['status'];
             $board->clock_started_at = $data['status'] === 'RUNNING' ? now() : null;
             $board->save();
+
+            if ($data['status'] === 'FINAL') {
+                app(BasketballGameRankingSync::class)->sync($request->user()->id);
+            }
 
             return $board;
         });

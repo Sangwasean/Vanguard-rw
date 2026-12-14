@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\AthleteGamesController;
 use App\Http\Controllers\EventCheckInController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventInvitationController;
 use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\Registrar\EventGameBoardController;
+use App\Http\Controllers\Registrar\RegistrarGamesController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,6 +20,9 @@ Route::get('/events/{event}', [EventController::class, 'show'])->whereNumber('ev
 Route::middleware('auth:sanctum')->get('/events/{event}/athletes', [EventCheckInController::class, 'registeredAthletes'])->whereNumber('event');
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/me/games', [AthleteGamesController::class, 'index'])->middleware('role:ATHLETE');
+    Route::get('/registrar/games', [RegistrarGamesController::class, 'index'])->middleware('role:REGISTRAR');
+
     // Organisers
     Route::get('/me/events', [EventController::class, 'mine'])
         ->middleware('role:EVENT_ORGANIZER,ORG_ADMIN,REGISTRAR,SUPER_ADMIN');
