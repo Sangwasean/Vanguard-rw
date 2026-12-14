@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\EventGameBoard;
 use App\Models\EventLineupEntry;
 use App\Services\Rankings\BasketballGameRankingSync;
+use App\Services\Rankings\SoccerGameRankingSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,11 +20,11 @@ class EventGameBoardController extends Controller
     public function show(Event $event): JsonResponse
     {
         Gate::authorize('manage', $event);
-        $this->assertBasketballMatch($event);
+        $this->assertSupportedMatch($event);
 
         $board = EventGameBoard::query()->firstOrCreate(
             ['event_id' => $event->id],
-            ['player_stats' => [], 'action_log' => []],
+            ['seconds_remaining' => $this->periodSeconds($event), 'player_stats' => [], 'action_log' => []],
         );
 
         return response()->json(['data' => $this->payload($event, $board)]);
@@ -32,12 +33,16 @@ class EventGameBoardController extends Controller
     public function action(Request $request, Event $event): JsonResponse
     {
         Gate::authorize('manage', $event);
-        $this->assertBasketballMatch($event);
+        $this->assertSupportedMatch($event);
+
+        $actions = $event->sport === 'SOCCER'
+            ? ['GOAL', 'ASSIST', 'YELLOW_CARD', 'RED_CARD']
+            : ['POINT_1', 'POINT_2', 'POINT_3', 'REBOUND', 'ASSIST', 'STEAL', 'BLOCK', 'TURNOVER', 'FOUL'];
 
         $data = $request->validate([
             'organizationSlug' => ['required', 'string', 'max:120'],
             'athleteId' => ['required', 'integer'],
-            'action' => ['required', Rule::in(['POINT_1', 'POINT_2', 'POINT_3', 'REBOUND', 'ASSIST', 'STEAL', 'BLOCK', 'TURNOVER', 'FOUL'])],
+            'action' => ['required', Rule::in($actions)],
         ]);
 
         $lineup = EventLineupEntry::query()
@@ -52,18 +57,19 @@ class EventGameBoardController extends Controller
             abort_if($board->status === 'FINAL', 409, 'A final match cannot accept more plays.');
             $stats = $board->player_stats ?? [];
             $key = (string) $lineup->athlete_profile_id;
-            $stats[$key] ??= ['points' => 0, 'rebounds' => 0, 'assists' => 0, 'steals' => 0, 'blocks' => 0, 'turnovers' => 0, 'fouls' => 0];
+            $stats[$key] ??= $this->emptyPlayerStats($event);
             $action = $data['action'];
             $points = match ($action) {
-                'POINT_1' => 1, 'POINT_2' => 2, 'POINT_3' => 3, default => 0
+                'POINT_1' => 1, 'POINT_2' => 2, 'POINT_3' => 3, 'GOAL' => 1, default => 0
             };
             $stat = match ($action) {
                 'POINT_1', 'POINT_2', 'POINT_3' => 'points',
+                'GOAL' => 'goals',
                 'REBOUND' => 'rebounds', 'ASSIST' => 'assists', 'STEAL' => 'steals',
                 'BLOCK' => 'blocks', 'TURNOVER' => 'turnovers', 'FOUL' => 'fouls',
+                'YELLOW_CARD' => 'yellow_cards', 'RED_CARD' => 'red_cards',
             };
-            // Scoring actions add their actual point value to the player's total. The team scoreboard
-            // already used $points, which is why its score was correct while player points were not.
+            // Basketball points use their actual value, while goals, assists and cards count as one action.
             $stats[$key][$stat] += $stat === 'points' ? $points : 1;
 
             if ($points > 0) {
@@ -102,10 +108,12 @@ class EventGameBoardController extends Controller
     public function clock(Request $request, Event $event): JsonResponse
     {
         Gate::authorize('manage', $event);
-        $this->assertBasketballMatch($event);
+        $this->assertSupportedMatch($event);
+        $periodCount = $this->periodCount($event);
+        $periodSeconds = $this->periodSeconds($event);
         $data = $request->validate([
-            'period' => ['required', 'integer', 'between:1,4'],
-            'secondsRemaining' => ['required', 'integer', 'between:0,600'],
+            'period' => ['required', 'integer', "between:1,{$periodCount}"],
+            'secondsRemaining' => ['required', 'integer', "between:0,{$periodSeconds}"],
             'status' => ['required', Rule::in(['RUNNING', 'PAUSED', 'FINAL'])],
         ]);
 
@@ -119,10 +127,24 @@ class EventGameBoardController extends Controller
             $board->seconds_remaining = $data['secondsRemaining'];
             $board->status = $data['status'];
             $board->clock_started_at = $data['status'] === 'RUNNING' ? now() : null;
+            if ($data['status'] === 'FINAL' && $event->sport === 'SOCCER') {
+                $stats = $board->player_stats ?? [];
+                foreach ($event->lineupEntries as $entry) {
+                    $key = (string) $entry->athlete_profile_id;
+                    $stats[$key] ??= $this->emptyPlayerStats($event);
+                    $conceded = $entry->organization_id === $event->organization_id ? $board->away_score : $board->home_score;
+                    $stats[$key]['clean_sheets'] = $conceded === 0 ? 1 : 0;
+                }
+                $board->player_stats = $stats;
+            }
             $board->save();
 
             if ($data['status'] === 'FINAL') {
-                app(BasketballGameRankingSync::class)->sync($request->user()->id);
+                if ($event->sport === 'BASKETBALL') {
+                    app(BasketballGameRankingSync::class)->sync($request->user()->id);
+                } else {
+                    app(SoccerGameRankingSync::class)->sync($request->user()->id);
+                }
             }
 
             return $board;
@@ -144,6 +166,7 @@ class EventGameBoardController extends Controller
 
         return [
             'eventId' => (string) $event->id,
+            'sport' => $event->sport,
             'home' => ['slug' => $event->organization?->slug, 'name' => $event->organization?->name ?? $event->host_name],
             'away' => ['slug' => $event->opponentOrganization?->slug, 'name' => $event->opponentOrganization?->name ?? 'Opponent'],
             'period' => (int) $board->period,
@@ -167,10 +190,30 @@ class EventGameBoardController extends Controller
         return max(0, (int) $board->seconds_remaining - (int) Carbon::parse($board->clock_started_at)->diffInSeconds(now()));
     }
 
-    private function assertBasketballMatch(Event $event): void
+    private function assertSupportedMatch(Event $event): void
     {
-        abort_unless($event->type === 'MATCH' && $event->sport === 'BASKETBALL', 422, 'This game board is only available for basketball matches.');
+        abort_unless($event->type === 'MATCH' && in_array($event->sport, ['BASKETBALL', 'SOCCER'], true), 422, 'A live game board is available only for basketball and soccer matches.');
         abort_unless($event->started_at !== null, 409, 'Start the match before opening its game board.');
         abort_if($event->isCancelled(), 409, 'A cancelled match cannot be recorded.');
+    }
+
+    private function periodCount(Event $event): int
+    {
+        return $event->sport === 'SOCCER' ? 2 : 4;
+    }
+
+    private function periodSeconds(Event $event): int
+    {
+        return $event->sport === 'SOCCER' ? 2700 : 600;
+    }
+
+    /** @return array<string, int> */
+    private function emptyPlayerStats(Event $event): array
+    {
+        if ($event->sport === 'SOCCER') {
+            return ['goals' => 0, 'assists' => 0, 'clean_sheets' => 0, 'yellow_cards' => 0, 'red_cards' => 0];
+        }
+
+        return ['points' => 0, 'rebounds' => 0, 'assists' => 0, 'steals' => 0, 'blocks' => 0, 'turnovers' => 0, 'fouls' => 0];
     }
 }

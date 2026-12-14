@@ -17,6 +17,7 @@ function soccerLine(AthleteProfile $athlete, int $goals, int $matches = 10, ?str
         'athlete_profile_id' => $athlete->id,
         'season' => $season ?? RankingService::currentSeason(),
         'metrics' => ['matches' => $matches, 'goals' => $goals, 'assists' => 0],
+        'source' => 'GAME',
     ]);
 }
 
@@ -144,7 +145,7 @@ it('filters by district, ranking within it', function () {
 
 it('leaves out unpublished athletes, small samples and other seasons', function () {
     soccerLine(AthleteProfile::factory()->unpublished()->create(), 9);
-    soccerLine(AthleteProfile::factory()->create(), 9, matches: 2);
+    soccerLine(AthleteProfile::factory()->create(), 9, matches: 0);
     soccerLine(AthleteProfile::factory()->create(), 9, season: '2020');
 
     $this->withToken($this->scoutToken)

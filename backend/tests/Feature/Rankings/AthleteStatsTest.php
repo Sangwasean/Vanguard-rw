@@ -35,8 +35,8 @@ describe('ratings', function () {
         'swimming' => ['SWIMMING', ['races' => 3, 'best_50m_seconds' => 31.42], 31.42],
     ]);
 
-    it('does not rate an athlete below the minimum sample', function () {
-        expect(SportStatistics::rating('SOCCER', ['matches' => 2, 'goals' => 9, 'assists' => 0]))->toBeNull()
+    it('ranks soccer after one match while keeping other sport minimums', function () {
+        expect(SportStatistics::rating('SOCCER', ['matches' => 1, 'goals' => 1, 'assists' => 0]))->toBe(1.0)
             ->and(SportStatistics::rating('TENNIS', ['matches_played' => 4, 'matches_won' => 4]))->toBeNull();
     });
 });
@@ -56,7 +56,7 @@ describe('recording statistics', function () {
             ->assertJsonPath('data.rating', 0.9)
             ->assertJsonPath('data.qualified', true)
             ->assertJsonPath('data.organization.slug', $club->slug)
-            ->assertJsonPath('data.rank.rank', 1);
+            ->assertJsonPath('data.rank', null);
 
         $line = $athlete->statLines()->sole();
         expect($line->organization_id)->toBe($club->id)
