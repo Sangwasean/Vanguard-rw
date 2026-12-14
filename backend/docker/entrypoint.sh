@@ -3,6 +3,13 @@ set -eu
 
 cd /var/www/html
 
+# The project is bind-mounted in the development Compose setup, so Laravel's
+# package manifests can come from the host machine and reference dev-only
+# providers that are not installed in the production-style image.
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+echo "[entrypoint] Discovering installed Laravel packages ..."
+php artisan package:discover --ansi
+
 # 1. APP_KEY: generate a throwaway one if .env left it empty
 if [ -z "${APP_KEY:-}" ]; then
     export APP_KEY="base64:$(head -c 32 /dev/urandom | base64)"

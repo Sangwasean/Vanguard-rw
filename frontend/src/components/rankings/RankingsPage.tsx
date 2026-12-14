@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Info, LogIn, RotateCcw, Search, ShieldCheck, Trophy, X } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Info, LogIn, RotateCcw, Search, Trophy, X } from 'lucide-react';
 import {
   AGE_GROUPS,
   categoryLabel,
@@ -15,7 +15,7 @@ import {
   type StatMetricsReference,
 } from '@/lib/api-rankings';
 import { GEO } from '@/lib/geo';
-import { apiRole, canViewTalent, useSession } from '@/lib/session';
+import { canViewTalent, useSession } from '@/lib/session';
 import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import type { SportKey } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
@@ -105,7 +105,8 @@ export function RankingsPage() {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
-  const allowed = canViewTalent(apiUser);
+  const allowed = Boolean(apiUser);
+  const canOpenProfiles = canViewTalent(apiUser);
   const season = state.season || reference?.currentSeason || '';
 
   const update = (patch: Partial<State>, keepPage = false) => setState((current) => ({ ...current, ...patch, page: keepPage ? (patch.page ?? current.page) : 1 }));
@@ -165,26 +166,7 @@ export function RankingsPage() {
     return (
       <div className="container-page py-10">
         <NoticeCard icon={LogIn} title="Sign in to see rankings" actions={<Link href="/login" className={buttonClass('primary', 'md')}>Sign in</Link>}>
-          Rankings are shown to approved scouts, coaches and clubs.
-        </NoticeCard>
-      </div>
-    );
-  }
-
-  if (!allowed) {
-    const role = apiRole(apiUser);
-    return (
-      <div className="container-page py-10">
-        <NoticeCard
-          icon={ShieldCheck}
-          title={role === 'SCOUT' ? 'Get verified to see rankings' : 'Rankings are for scouts, coaches and clubs'}
-          actions={role === 'SCOUT'
-            ? <Link href="/scout/apply" className={buttonClass('primary', 'md')}>Scout verification</Link>
-            : <Link href="/dashboard" className={buttonClass('primary', 'md')}>Back to dashboard</Link>}
-        >
-          {role === 'SCOUT'
-            ? 'Once a Vanguard admin approves your application you can see rankings and athlete portfolios.'
-            : 'Rankings protect young athletes, so only approved scouts, coaches and clubs can open them.'}
+          Sign in with any Vanguard account type to view athlete rankings.
         </NoticeCard>
       </div>
     );
@@ -306,7 +288,11 @@ export function RankingsPage() {
           <div className="panel p-8 text-center">
             <Trophy className="mx-auto size-8 text-line" aria-hidden="true" />
             <p className="mt-2 font-semibold">No ranked {SPORT_CONFIG[state.sport].label.toLowerCase()} athletes{state.district ? ` in ${state.district}` : ''} for {season} yet.</p>
-            <p className="mt-1 text-sm text-mute">Athletes appear once a club registrar records enough statistics for this season.</p>
+            <p className="mt-1 text-sm text-mute">
+              {state.sport === 'BASKETBALL'
+                ? `Basketball players qualify after appearing in ${definition?.minSample ?? 1} finalized ${definition?.minSample === 1 ? 'game' : 'games'} in this season. Their game-board stats are added when a registrar ends each game.`
+                : 'Athletes appear once enough statistics have been recorded for this season.'}
+            </p>
           </div>
         ) : (
           <div className="card overflow-hidden">
@@ -346,9 +332,9 @@ export function RankingsPage() {
                   </button>
                 </li>
               )}
-              {table?.data.map((row) => (
-                <li key={row.athlete.id}>
-                  <Link href={`/athletes/${row.athlete.slug}`} className={cn('flex items-start gap-3 px-4 py-3', row.rank <= 3 && 'bg-sun-soft/20')}>
+              {table?.data.map((row) => {
+                const content = (
+                  <>
                     <span aria-label={`Rank ${row.rank}`} className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg font-display text-base font-extrabold ring-1', MEDAL[row.rank] ?? 'bg-chalk text-ink ring-line')}>
                       {row.rank}
                     </span>
@@ -367,9 +353,18 @@ export function RankingsPage() {
                     <span className="shrink-0 rounded-lg bg-pitch-soft px-2 py-1 font-display text-sm font-extrabold tabular-nums text-pitch-dark">
                       {formatRating(row.rating, definition)}
                     </span>
-                  </Link>
-                </li>
-              ))}
+                  </>
+                );
+                const className = cn('flex items-start gap-3 px-4 py-3', row.rank <= 3 && 'bg-sun-soft/20');
+
+                return (
+                  <li key={row.athlete.id}>
+                    {canOpenProfiles
+                      ? <Link href={`/athletes/${row.athlete.slug}`} className={className}>{content}</Link>
+                      : <div className={className}>{content}</div>}
+                  </li>
+                );
+              })}
             </ol>
 
             <div className={cn('hidden overflow-x-auto transition-opacity md:block', loading && table && 'opacity-60')}>
@@ -418,13 +413,19 @@ export function RankingsPage() {
                         </span>
                       </td>
                       <th scope="row" className="px-3 py-3 font-normal">
-                        <Link href={`/athletes/${row.athlete.slug}`} className="group flex items-center gap-3">
+                        {canOpenProfiles ? <Link href={`/athletes/${row.athlete.slug}`} className="group flex items-center gap-3">
                           <Avatar name={fullName(row.athlete)} size="sm" />
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="truncate font-bold group-hover:underline">{fullName(row.athlete)}</span>
                             {row.athlete.verified && <VerifiedBadge compact />}
                           </span>
-                        </Link>
+                        </Link> : <div className="flex items-center gap-3">
+                          <Avatar name={fullName(row.athlete)} size="sm" />
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate font-bold">{fullName(row.athlete)}</span>
+                            {row.athlete.verified && <VerifiedBadge compact />}
+                          </span>
+                        </div>}
                       </th>
                       <td className="px-3 py-3 text-center tabular-nums">{row.athlete.age}</td>
                       <td className="px-3 py-3">{row.athlete.district}</td>

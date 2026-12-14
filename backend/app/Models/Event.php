@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'type',
@@ -99,6 +100,12 @@ class Event extends Model
     public function lineupEntries(): HasMany
     {
         return $this->hasMany(EventLineupEntry::class);
+    }
+
+    /** @return HasOne<EventGameBoard, $this> */
+    public function gameBoard(): HasOne
+    {
+        return $this->hasOne(EventGameBoard::class);
     }
 
     /**

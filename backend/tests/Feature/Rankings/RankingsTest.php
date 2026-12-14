@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\AthleteProfile;
 use App\Models\AthleteStatLine;
 use App\Models\Organization;
@@ -176,16 +177,14 @@ it('applies the child-safety rules to ranked athletes', function () {
     expect($response->json('data.0.athlete'))->not->toHaveKeys(['dateOfBirth', 'village', 'cell']);
 });
 
-it('is only for approved scouts, clubs and admins', function () {
-    $this->withToken(bearerFor(User::factory()->scout()->create()))
-        ->getJson('/api/v1/rankings?sport=SOCCER')
-        ->assertForbidden()
-        ->assertJsonPath('code', 'SCOUT_NOT_APPROVED');
-    resetAuth();
-    $this->withToken(bearerFor(User::factory()->guardian()->create()))
-        ->getJson('/api/v1/rankings?sport=SOCCER')
-        ->assertForbidden();
-    resetAuth();
+it('allows every signed-in account type to view rankings', function () {
+    foreach (Role::cases() as $role) {
+        $this->withToken(bearerFor(User::factory()->withRole($role)->create()))
+            ->getJson('/api/v1/rankings?sport=SOCCER')
+            ->assertOk();
+        resetAuth();
+    }
+
     $this->withoutToken()->getJson('/api/v1/rankings?sport=SOCCER')->assertUnauthorized();
 });
 

@@ -8,7 +8,7 @@ use InvalidArgumentException;
  * The statistics recorded for each sport and the formula that turns them into a ranking rating.
  *
  * Every formula is a simple, explainable "per match" style number so families, scouts and registrars can check it
- * by hand. Athletes are only ranked once they reach the sport's minimum sample, so one good match cannot top a table.
+ * by hand. Each sport has a minimum sample; basketball rankings include players after their first finalized game.
  *
  * - Soccer: (goals + 0.75 × assists + 0.6 × clean sheets) ÷ matches. Clean sheets count for goalkeepers and defenders.
  * - Basketball: (points + 1.2 × rebounds + 1.5 × assists) ÷ games.
@@ -54,8 +54,8 @@ class SportStatistics
                 'ratingLabel' => 'Contribution per game',
                 'higherIsBetter' => true,
                 'sampleKey' => 'games',
-                'minSample' => 3,
-                'explanation' => 'Points, plus 1.2 for each rebound and 1.5 for each assist, divided by games played. At least 3 games are needed to be ranked.',
+                'minSample' => 1,
+                'explanation' => 'Points, plus 1.2 for each rebound and 1.5 for each assist, divided by games played. Players are ranked after their first finalized game.',
             ],
             'VOLLEYBALL' => [
                 'metrics' => [

@@ -62,7 +62,7 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
       { href: '/coach/profile', label: 'My coach profile', icon: Contact },
     ] : []),
     ...(athleteSearch ? [{ href: '/scout', label: 'Discover athletes', icon: Search }] : []),
-    ...(talent ? [{ href: '/rankings', label: 'Rankings', icon: Trophy }] : []),
+    { href: '/rankings', label: 'Rankings', icon: Trophy },
     ...(role === 'SCOUT' && !talent ? [{ href: '/scout/apply', label: 'Scout verification', icon: BadgeCheck }] : []),
     ...(role === 'SCOUT' && talent ? [{ href: '/scout/profile', label: 'My scout profile', icon: Contact }] : []),
     ...(messaging ? [{ href: '/inbox', label: 'Messages', icon: MessageSquare }] : []),
@@ -78,7 +78,10 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
 
   const manage: NavItem[] = [
     ...(role === 'GUARDIAN' ? [{ href: '/dashboard?add=athlete', label: 'Add an athlete', icon: UserRoundPlus }] : []),
-    ...(role === 'ATHLETE' ? [{ href: '/dashboard?add=athlete', label: 'My profile', icon: UserRoundPlus }] : []),
+    ...(role === 'ATHLETE' ? [
+      { href: '/dashboard?add=athlete', label: 'My profile', icon: UserRoundPlus },
+      { href: '/me/games', label: 'My games', icon: Trophy },
+    ] : []),
     ...(role === 'REGISTRAR' ? [
       { href: '/registrar', label: 'Athletes', icon: ClipboardList },
     ] : []),

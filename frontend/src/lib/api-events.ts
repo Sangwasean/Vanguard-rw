@@ -41,6 +41,41 @@ export interface BasketballGameBoard {
   playerStats: Record<string, BasketballPlayerStats>; actions: BasketballGameAction[];
 }
 
+export interface AthleteGame {
+  eventId: string;
+  title: string;
+  sport: SportKey;
+  playedAt: string | null;
+  venue: string | null;
+  team: string;
+  opponent: string;
+  teamScore: number;
+  opponentScore: number;
+  result: 'WIN' | 'LOSS' | 'DRAW';
+  athlete: { id: string; name: string; jerseyNumber: number };
+  stats: BasketballPlayerStats;
+}
+
+export interface RegistrarGame {
+  id: string;
+  title: string;
+  sport: SportKey;
+  playedAt: string | null;
+  venue: string | null;
+  home: { name: string; score: number };
+  away: { name: string; score: number };
+}
+
+export async function getRegistrarGames(token: string): Promise<RegistrarGame[]> {
+  const { data } = await request<{ data: RegistrarGame[] }>(`${V1}/registrar/games`, undefined, token);
+  return data;
+}
+
+export async function getMyGames(token: string): Promise<AthleteGame[]> {
+  const { data } = await request<{ data: AthleteGame[] }>(`${V1}/me/games`, undefined, token);
+  return data;
+}
+
 export interface EventPass {
   id: string;
   eventId: string;
