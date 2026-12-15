@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
 /**
- * One feed entry: a club announcement or a newly published event.
+ * One feed entry: a club announcement, a newly published event, an athlete milestone or a finished match's result.
  *
  * @property array{kind: string, occurredAt: Carbon, model: Event|OrganizationAnnouncement|AthleteMilestone} $resource
  */
@@ -58,6 +58,15 @@ class FeedItemResource extends JsonResource
                     'liked' => (bool) $model->liked_by_viewer,
                     'mentions' => array_map(fn (array $tag): array => ['name' => $tag['name'], 'href' => $tag['href']], $model->mentions ?? []),
                 ],
+            ];
+        }
+
+        if ($kind === 'MATCH_RESULT' && $model instanceof Event) {
+            return [
+                'id' => "match-{$model->id}",
+                'kind' => $kind,
+                'occurredAt' => $occurredAt->toIso8601String(),
+                'match' => (new MatchResource($model))->resolve($request),
             ];
         }
 

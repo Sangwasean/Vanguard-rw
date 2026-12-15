@@ -5,6 +5,7 @@ use App\Http\Controllers\EventCheckInController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventInvitationController;
 use App\Http\Controllers\EventRegistrationController;
+use App\Http\Controllers\MatchController;
 use App\Http\Controllers\Registrar\EventGameBoardController;
 use App\Http\Controllers\Registrar\RegistrarGamesController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,9 @@ Route::get('/events/{event}', [EventController::class, 'show'])->whereNumber('ev
 Route::middleware('auth:sanctum')->get('/events/{event}/athletes', [EventCheckInController::class, 'registeredAthletes'])->whereNumber('event');
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/matches', [MatchController::class, 'index']);
+    Route::get('/matches/{event}', [MatchController::class, 'show'])->whereNumber('event');
+
     Route::get('/me/games', [AthleteGamesController::class, 'index'])->middleware('role:ATHLETE');
     Route::get('/registrar/games', [RegistrarGamesController::class, 'index'])->middleware('role:REGISTRAR');
 

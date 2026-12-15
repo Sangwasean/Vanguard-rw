@@ -150,6 +150,14 @@ class AthleteProfile extends Model
         return $this->age() < 18;
     }
 
+    /** The name shown to the wider platform: minors appear with their last initial only ("Aline U."). */
+    public function publicName(): string
+    {
+        $lastName = $this->isMinor() ? mb_substr((string) $this->last_name, 0, 1).'.' : $this->last_name;
+
+        return trim("{$this->first_name} {$lastName}");
+    }
+
     public function isPublished(): bool
     {
         return $this->published_at !== null;

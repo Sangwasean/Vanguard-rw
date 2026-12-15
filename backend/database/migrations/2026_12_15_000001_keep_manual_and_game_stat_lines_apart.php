@@ -1,7 +1,6 @@
 <?php
 
-use App\Services\Rankings\BasketballGameRankingSync;
-use App\Services\Rankings\SoccerGameRankingSync;
+use App\Services\Rankings\GameBoardRankingSync;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +20,7 @@ return new class extends Migration
             $table->unique(['athlete_profile_id', 'sport', 'season', 'source']);
         });
 
-        app(SoccerGameRankingSync::class)->sync();
-        app(BasketballGameRankingSync::class)->sync();
+        app(GameBoardRankingSync::class)->sync();
     }
 
     public function down(): void

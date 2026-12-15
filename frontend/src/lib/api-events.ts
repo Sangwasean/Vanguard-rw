@@ -26,34 +26,73 @@ export interface ApiEvent extends EventItem {
   organizer?: { id: string; name: string } | null;
 }
 
-export type BasketballStat = 'POINT_1' | 'POINT_2' | 'POINT_3' | 'REBOUND' | 'ASSIST' | 'STEAL' | 'BLOCK' | 'TURNOVER' | 'FOUL';
-export interface BasketballPlayerStats { points: number; rebounds: number; assists: number; steals: number; blocks: number; turnovers: number; fouls: number }
-export interface BasketballGameAction {
-  id: string; action: BasketballStat; points: number; period: number; secondsRemaining: number;
-  athleteId: string; athleteName: string; jerseyNumber: number; organizationSlug: string; organizationName: string;
-  registrarName: string; createdAt: string;
-}
-export interface BasketballGameBoard {
-  eventId: string; sport: SportKey; home: { slug: string; name: string }; away: { slug: string; name: string };
-  period: number; secondsRemaining: number; status: 'RUNNING' | 'PAUSED' | 'FINAL'; clockStartedAt: string | null;
-  homeScore: number; awayScore: number;
-  lineups: { athleteId: string; name: string; jerseyNumber: number; organizationSlug: string; organizationName: string }[];
-  playerStats: Record<string, BasketballPlayerStats>; actions: BasketballGameAction[];
+/** Sports registrars can score live on a game board. Matches in other sports are scheduled but not scored. */
+export const GAME_BOARD_SPORTS: SportKey[] = ['SOCCER', 'BASKETBALL', 'VOLLEYBALL', 'HANDBALL', 'NETBALL'];
+
+export type GameBoardStatus = 'RUNNING' | 'PAUSED' | 'FINAL';
+
+export interface GameStatRule { key: string; label: string; short: string; derived?: boolean }
+
+/** How the sport is played on the board. Sent by the API, so the board never hard-codes a sport. */
+export interface GameBoardRules {
+  periods: number;
+  /** Null for volleyball, which is played to points in sets rather than against a clock. */
+  periodSeconds: number | null;
+  periodLabel: string;
+  periodShort: string;
+  scoring: 'POINTS' | 'SETS';
+  /** Points needed to win the set in play (volleyball only). */
+  setTarget: number | null;
+  setsToWin: number | null;
+  stats: GameStatRule[];
+  actions: { key: string; label: string; points: number; team: boolean }[];
 }
 
-export type SoccerStat = 'GOAL' | 'ASSIST' | 'YELLOW_CARD' | 'RED_CARD';
-export interface SoccerPlayerStats { goals: number; assists: number; clean_sheets: number; yellow_cards: number; red_cards: number }
-export interface SoccerGameAction {
-  id: string; action: SoccerStat; points: number; period: number; secondsRemaining: number;
-  athleteId: string; athleteName: string; jerseyNumber: number; organizationSlug: string; organizationName: string;
-  registrarName: string; createdAt: string;
+export interface GameBoardPlayer {
+  athleteId: string;
+  name: string;
+  /** Set when the athlete has a published portfolio. */
+  profileSlug: string | null;
+  jerseyNumber: number;
+  organizationSlug: string;
+  organizationName: string;
+  side: 'home' | 'away';
+  stats: Record<string, number>;
 }
-export interface SoccerGameBoard {
-  eventId: string; sport: 'SOCCER'; home: { slug: string; name: string }; away: { slug: string; name: string };
-  period: number; secondsRemaining: number; status: 'RUNNING' | 'PAUSED' | 'FINAL'; clockStartedAt: string | null;
-  homeScore: number; awayScore: number;
-  lineups: { athleteId: string; name: string; jerseyNumber: number; organizationSlug: string; organizationName: string }[];
-  playerStats: Record<string, SoccerPlayerStats>; actions: SoccerGameAction[];
+
+export interface GameBoardPlay {
+  id: string;
+  action: string;
+  label: string;
+  points: number;
+  side: 'home' | 'away' | null;
+  period: number;
+  secondsRemaining: number | null;
+  athleteId: string | null;
+  athleteName: string | null;
+  jerseyNumber: number | null;
+  organizationName: string | null;
+  /** Only sent to the match's registrars. */
+  registrarName: string | null;
+  createdAt: string | null;
+}
+
+export interface GameBoard {
+  eventId: string;
+  sport: SportKey;
+  rules: GameBoardRules;
+  home: { slug: string; name: string };
+  away: { slug: string; name: string };
+  period: number;
+  secondsRemaining: number | null;
+  status: GameBoardStatus;
+  clockStartedAt: string | null;
+  homeScore: number;
+  awayScore: number;
+  periodScores: { home: number; away: number }[];
+  finalizedAt: string | null;
+  lineups: GameBoardPlayer[];
+  actions: GameBoardPlay[];
 }
 
 export interface AthleteGame {
@@ -68,6 +107,10 @@ export interface AthleteGame {
   opponentScore: number;
   result: 'WIN' | 'LOSS' | 'DRAW';
   athlete: { id: string; name: string; jerseyNumber: number };
+  scoring: GameBoardRules['scoring'];
+  /** Public matches have a match centre page with the full box score. */
+  hasMatchCentre: boolean;
+  statColumns: Omit<GameStatRule, 'derived'>[];
   stats: Record<string, number>;
 }
 
@@ -167,44 +210,29 @@ export async function startMatch(token: string, eventId: string): Promise<ApiEve
   return data;
 }
 
-export async function getBasketballGameBoard(token: string, eventId: string): Promise<BasketballGameBoard> {
-  const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board`, undefined, token);
+const gameBoardUrl = (eventId: string) => `${V1}/events/${encodeURIComponent(eventId)}/game-board`;
+
+/** The registrars' live score sheet. Only the match's registrars can open it. */
+export async function getGameBoard(token: string, eventId: string): Promise<GameBoard> {
+  const { data } = await request<{ data: GameBoard }>(gameBoardUrl(eventId), undefined, token);
   return data;
 }
 
-export async function getMatchGameBoardSport(token: string, eventId: string): Promise<SportKey> {
-  const { data } = await request<{ data: { sport: SportKey } }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board`, undefined, token);
-  return data.sport;
-}
-
-export async function recordBasketballAction(token: string, eventId: string, action: Pick<BasketballGameAction, 'action' | 'athleteId' | 'organizationSlug'>): Promise<BasketballGameBoard> {
-  const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/actions`, action, token, 'POST');
-  return data;
-}
-
-export async function updateBasketballClock(token: string, eventId: string, update: { period: number; secondsRemaining: number; status: BasketballGameBoard['status'] }): Promise<BasketballGameBoard> {
-  const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/clock`, update, token, 'PATCH');
+/** Records one play. Team plays (a volleyball point nobody is credited with) leave out the athlete. */
+export async function recordGameAction(token: string, eventId: string, play: { action: string; organizationSlug: string; athleteId?: string }): Promise<GameBoard> {
+  const { data } = await request<{ data: GameBoard }>(`${gameBoardUrl(eventId)}/actions`, play, token, 'POST');
   return data;
 }
 
 /** Removes one recorded play and reverses its score and stat change. Not allowed once the match is final. */
-export async function undoGameAction<Board extends BasketballGameBoard | SoccerGameBoard>(token: string, eventId: string, actionId: string): Promise<Board> {
-  const { data } = await request<{ data: Board }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/actions/${encodeURIComponent(actionId)}`, undefined, token, 'DELETE');
+export async function undoGameAction(token: string, eventId: string, actionId: string): Promise<GameBoard> {
+  const { data } = await request<{ data: GameBoard }>(`${gameBoardUrl(eventId)}/actions/${encodeURIComponent(actionId)}`, undefined, token, 'DELETE');
   return data;
 }
 
-export async function getSoccerGameBoard(token: string, eventId: string): Promise<SoccerGameBoard> {
-  const { data } = await request<{ data: SoccerGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board`, undefined, token);
-  return data;
-}
-
-export async function recordSoccerAction(token: string, eventId: string, action: Pick<SoccerGameAction, 'action' | 'athleteId' | 'organizationSlug'>): Promise<SoccerGameBoard> {
-  const { data } = await request<{ data: SoccerGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/actions`, action, token, 'POST');
-  return data;
-}
-
-export async function updateSoccerClock(token: string, eventId: string, update: { period: number; secondsRemaining: number; status: SoccerGameBoard['status'] }): Promise<SoccerGameBoard> {
-  const { data } = await request<{ data: SoccerGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/clock`, update, token, 'PATCH');
+/** Starts or pauses the clock, moves to the next period or set, or ends the match (FINAL). */
+export async function updateGameClock(token: string, eventId: string, update: { period: number; secondsRemaining: number | null; status: GameBoardStatus }): Promise<GameBoard> {
+  const { data } = await request<{ data: GameBoard }>(`${gameBoardUrl(eventId)}/clock`, update, token, 'PATCH');
   return data;
 }
 

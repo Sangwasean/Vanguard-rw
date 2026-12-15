@@ -10,6 +10,7 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Swords,
   Ticket,
   Trophy,
   ClipboardList,
@@ -72,6 +73,7 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
   ];
 
   const explore: NavItem[] = [
+    { href: '/matches', label: 'Matches', icon: Swords },
     { href: '/events', label: 'Events & tryouts', icon: CalendarDays },
     { href: '/orgs', label: 'Clubs & academies', icon: Building2 },
     ...(owner ? [{ href: '/me/passes', label: 'My passes', icon: Ticket }] : []),

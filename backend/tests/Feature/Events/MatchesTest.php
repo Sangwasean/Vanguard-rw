@@ -1,0 +1,141 @@
+<?php
+
+use App\Enums\Role;
+use App\Models\AthleteProfile;
+use App\Models\AthleteStatLine;
+use App\Models\Event;
+use App\Models\EventGameBoard;
+use App\Models\Organization;
+use App\Models\User;
+
+/**
+ * A public match between two clubs. With `$board` set, it has started and its game board is in that state.
+ */
+function publicMatch(array $attributes = [], ?string $board = null): Event
+{
+    [$home, $away] = Organization::factory()->count(2)->create();
+    $event = Event::factory()->for($home, 'organization')->create(array_replace([
+        'type' => 'MATCH',
+        'sport' => 'SOCCER',
+        'opponent_organization_id' => $away->id,
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHours(2),
+    ], $attributes));
+
+    if ($board !== null) {
+        $event->update(['started_at' => now()->subHour()]);
+        EventGameBoard::openFor($event)->update([
+            'status' => $board,
+            'home_score' => 2,
+            'away_score' => 1,
+            'finalized_at' => $board === EventGameBoard::STATUS_FINAL ? now() : null,
+        ]);
+    }
+
+    return $event;
+}
+
+it('runs volleyball in sets, with errors scoring for the other side', function () {
+    [$home, $away] = Organization::factory()->count(2)->create();
+    $registrar = User::factory()->withRole(Role::Registrar)->create();
+    $registrar->registrarOrganizations()->attach([$home->id, $away->id]);
+    $event = Event::factory()->for($registrar, 'organizer')->for($home, 'organization')
+        ->create(['type' => 'MATCH', 'sport' => 'VOLLEYBALL', 'opponent_organization_id' => $away->id, 'starts_at' => now(), 'ends_at' => now()->addHours(2)]);
+    $hitter = AthleteProfile::factory()->playing('VOLLEYBALL')->create();
+    $setter = AthleteProfile::factory()->playing('VOLLEYBALL')->create();
+    $event->lineupEntries()->create(['organization_id' => $home->id, 'athlete_profile_id' => $hitter->id, 'jersey_number' => 7]);
+    $event->lineupEntries()->create(['organization_id' => $away->id, 'athlete_profile_id' => $setter->id, 'jersey_number' => 3]);
+    $this->withToken(bearerFor($registrar));
+    $this->postJson("/api/v1/events/{$event->id}/start")->assertOk();
+
+    $play = fn (Organization $team, ?AthleteProfile $athlete, string $action) => $this->postJson("/api/v1/events/{$event->id}/game-board/actions", [
+        'organizationSlug' => $team->slug, 'athleteId' => $athlete?->id, 'action' => $action,
+    ]);
+    $clock = fn (int $period, string $status) => $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", ['period' => $period, 'status' => $status]);
+
+    $play($home, $hitter, 'KILL')->assertOk();
+    $play($away, $setter, 'ERROR')->assertOk()->assertJsonPath('data.periodScores.0', ['home' => 2, 'away' => 0]);
+    $play($away, null, 'KILL')->assertUnprocessable();
+    $play($away, null, 'TEAM_POINT')->assertOk();
+    $play($away, null, 'TEAM_POINT')->assertOk();
+    $clock(2, 'PAUSED')->assertUnprocessable();
+
+    $play($home, $hitter, 'KILL')->assertOk();
+    $clock(2, 'PAUSED')->assertOk()->assertJsonPath('data.homeScore', 1)->assertJsonPath('data.awayScore', 0);
+    $clock(3, 'PAUSED')->assertUnprocessable();
+
+    $play($away, null, 'TEAM_POINT')->assertOk();
+    // Ending the match closes the set in play: one set each would be level, so it is refused.
+    $clock(2, 'FINAL')->assertUnprocessable();
+    $play($home, $hitter, 'KILL')->assertOk();
+    $play($home, $hitter, 'KILL')->assertOk();
+    $clock(2, 'FINAL')->assertOk()
+        ->assertJsonPath('data.status', 'FINAL')
+        ->assertJsonPath('data.homeScore', 2)
+        ->assertJsonPath('data.awayScore', 0);
+    $play($home, $hitter, 'KILL')->assertConflict();
+
+    $line = AthleteStatLine::query()->where('athlete_profile_id', $hitter->id)->where('source', AthleteStatLine::SOURCE_GAME)->sole();
+    expect($line->sport)->toBe('VOLLEYBALL')
+        ->and($line->metrics)->toBe(['matches' => 1, 'kills' => 4, 'blocks' => 0, 'aces' => 0]);
+});
+
+it('splits public matches into upcoming, live and results', function () {
+    $upcoming = publicMatch(['title' => 'Upcoming derby']);
+    $live = publicMatch(['title' => 'Live derby'], EventGameBoard::STATUS_RUNNING);
+    $final = publicMatch(['title' => 'Final derby'], EventGameBoard::STATUS_FINAL);
+    publicMatch(['visibility' => 'INVITE_ONLY']);
+    publicMatch(['published_at' => null]);
+    publicMatch(['cancelled_at' => now()]);
+    Event::factory()->create(['type' => 'TRYOUT']);
+    $this->withToken(bearerFor(User::factory()->guardian()->create()));
+
+    $this->getJson('/api/v1/matches')->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $upcoming->id)
+        ->assertJsonPath('data.0.status', 'UPCOMING')->assertJsonPath('counts.live', 1);
+    $this->getJson('/api/v1/matches?status=live')->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $live->id)->assertJsonPath('data.0.status', 'LIVE');
+    $this->getJson('/api/v1/matches?status=results')->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $final->id)
+        ->assertJsonPath('data.0.homeScore', 2)->assertJsonPath('data.0.awayScore', 1);
+    $this->getJson('/api/v1/matches?status=results&q='.urlencode($final->opponentOrganization->name))->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/v1/matches?status=results&sport=BASKETBALL')->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('shows a match box score with public names only', function () {
+    $event = publicMatch(board: EventGameBoard::STATUS_FINAL);
+    $minor = AthleteProfile::factory()->aged(15)->create(['first_name' => 'Aline', 'last_name' => 'Uwase']);
+    $hidden = AthleteProfile::factory()->unpublished()->create(['first_name' => 'Hidden']);
+    $event->lineupEntries()->create(['organization_id' => $event->organization_id, 'athlete_profile_id' => $minor->id, 'jersey_number' => 9]);
+    $event->lineupEntries()->create(['organization_id' => $event->opponent_organization_id, 'athlete_profile_id' => $hidden->id, 'jersey_number' => 4]);
+    $event->gameBoard->update(['player_stats' => [(string) $minor->id => ['goals' => 2]]]);
+
+    $response = $this->withToken(bearerFor(User::factory()->scout()->create()))
+        ->getJson("/api/v1/matches/{$event->id}")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'FINAL')
+        ->assertJsonPath('data.highlights.0', ['name' => 'Aline U.', 'side' => 'home', 'value' => 2, 'label' => 'Goals'])
+        ->assertJsonPath('data.board.lineups.0.name', 'Aline U.')
+        ->assertJsonPath('data.board.lineups.1.name', 'Player #4')
+        ->assertJsonPath('data.board.lineups.1.profileSlug', null);
+
+    expect($response->content())->not->toContain('Uwase')->not->toContain('Hidden');
+
+    $private = publicMatch(['visibility' => 'INVITE_ONLY'], EventGameBoard::STATUS_FINAL);
+    $this->getJson("/api/v1/matches/{$private->id}")->assertNotFound();
+});
+
+it('posts finished public matches to everyone\'s feed', function () {
+    $final = publicMatch(['title' => 'Cup final'], EventGameBoard::STATUS_FINAL);
+    publicMatch(['visibility' => 'INVITE_ONLY'], EventGameBoard::STATUS_FINAL);
+    publicMatch([], EventGameBoard::STATUS_RUNNING);
+
+    $response = $this->withToken(bearerFor(User::factory()->guardian()->create()))
+        ->getJson('/api/v1/feed')
+        ->assertOk();
+
+    $results = collect($response->json('data'))->where('kind', 'MATCH_RESULT')->values();
+    expect($results)->toHaveCount(1)
+        ->and($results[0]['id'])->toBe("match-{$final->id}")
+        ->and($results[0]['match'])->toMatchArray(['title' => 'Cup final', 'status' => 'FINAL', 'homeScore' => 2, 'awayScore' => 1]);
+});

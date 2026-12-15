@@ -95,18 +95,21 @@ it('records, undoes and finalizes soccer plays without touching registrar-entere
     $play('GOAL');
     $mistake = $play('GOAL')->assertJsonPath('data.homeScore', 2)->json('data.actions.0.id');
 
-    $this->deleteJson("/api/v1/events/{$event->id}/game-board/actions/{$mistake}")
+    $statsOf = fn ($response, AthleteProfile $athlete): array => collect($response->json('data.lineups'))->firstWhere('athleteId', (string) $athlete->id)['stats'];
+
+    $undone = $this->deleteJson("/api/v1/events/{$event->id}/game-board/actions/{$mistake}")
         ->assertOk()
         ->assertJsonPath('data.homeScore', 1)
-        ->assertJsonPath("data.playerStats.{$striker->id}.goals", 1)
+        ->assertJsonPath('data.periodScores.0', ['home' => 1, 'away' => 0])
         ->assertJsonCount(1, 'data.actions');
+    expect($statsOf($undone, $striker)['goals'])->toBe(1);
 
-    $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", ['period' => 2, 'secondsRemaining' => 0, 'status' => 'FINAL'])
-        ->assertOk()
-        // Only goalkeepers and defenders get a clean sheet, and only when their team concedes nothing.
-        ->assertJsonPath("data.playerStats.{$keeper->id}.clean_sheets", 1)
-        ->assertJsonPath("data.playerStats.{$striker->id}.clean_sheets", 0)
-        ->assertJsonPath("data.playerStats.{$defender->id}.clean_sheets", 0);
+    $final = $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", ['period' => 2, 'secondsRemaining' => 0, 'status' => 'FINAL'])
+        ->assertOk();
+    // Only goalkeepers and defenders get a clean sheet, and only when their team concedes nothing.
+    expect($statsOf($final, $keeper)['clean_sheets'])->toBe(1)
+        ->and($statsOf($final, $striker)['clean_sheets'])->toBe(0)
+        ->and($statsOf($final, $defender)['clean_sheets'])->toBe(0);
     $this->deleteJson("/api/v1/events/{$event->id}/game-board/actions/{$mistake}")->assertConflict();
 
     $season = RankingService::currentSeason();

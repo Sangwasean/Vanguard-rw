@@ -121,6 +121,38 @@ class Event extends Model
             ->where('ends_at', '>=', now());
     }
 
+    /**
+     * Published, publicly listed matches that were not cancelled: the platform-wide matches section and feed.
+     *
+     * @param  Builder<Event>  $query
+     */
+    public function scopePublicMatches(Builder $query): void
+    {
+        $query->where($this->qualifyColumn('type'), 'MATCH')
+            ->whereNotNull($this->qualifyColumn('published_at'))
+            ->whereNull($this->qualifyColumn('cancelled_at'))
+            ->where($this->qualifyColumn('visibility'), 'PUBLIC');
+    }
+
+    /** Whether everyone on the platform can follow this match in the matches section. */
+    public function isPublicMatch(): bool
+    {
+        return $this->type === 'MATCH' && $this->isPublished() && ! $this->isCancelled() && $this->visibility === 'PUBLIC';
+    }
+
+    /**
+     * UPCOMING until kick-off, LIVE while the game board is open and FINAL once registrars end it.
+     */
+    public function matchStatus(): string
+    {
+        return match (true) {
+            $this->isCancelled() => 'CANCELLED',
+            $this->gameBoard?->isFinal() ?? false => 'FINAL',
+            $this->started_at !== null => 'LIVE',
+            default => 'UPCOMING',
+        };
+    }
+
     public function isPublished(): bool
     {
         return $this->published_at !== null;

@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Play, QrCode } from 'lucide-react';
+import { Play, QrCode, Swords } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
-import { getLiveEvent, startMatch, type ApiEvent } from '@/lib/api-events';
+import { GAME_BOARD_SPORTS, getLiveEvent, startMatch, type ApiEvent } from '@/lib/api-events';
 import { apiRole, canViewTalent, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 import { CancelEventButton } from './CancelEventButton';
@@ -87,6 +87,12 @@ export function LiveEventPage({ id }: { id: string }) {
       notice={
         <>
           {event.cancelled && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm font-semibold text-danger" role="status">This event has been cancelled.</p>}
+          {event.type === 'MATCH' && accessToken && !event.cancelled && event.visibility === 'PUBLIC' && GAME_BOARD_SPORTS.includes(event.sport) && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white p-3 text-sm">
+              <span className="flex items-center gap-2"><Swords className="h-4 w-4 text-pitch-dark" aria-hidden="true" />{event.startedAt ? 'Follow the score, box score and play-by-play in the match centre.' : 'The live score and box score appear in the match centre once the match starts.'}</span>
+              <Link href={`/matches/${event.id}`} className={buttonClass('outline', 'sm')}>Match centre</Link>
+            </div>
+          )}
           {event.isOrganizer && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-pitch-soft p-3 text-sm">
               <span>You organise this event.</span>
@@ -97,7 +103,7 @@ export function LiveEventPage({ id }: { id: string }) {
                 {event.type === 'MATCH' && !event.cancelled && !event.startedAt && (
                   <button type="button" onClick={() => void start()} disabled={starting} className={buttonClass('primary', 'sm')}><Play className="h-4 w-4" aria-hidden="true" />{starting ? 'Starting…' : 'Start match'}</button>
                 )}
-                {event.type === 'MATCH' && ['BASKETBALL', 'SOCCER'].includes(event.sport) && event.startedAt && (
+                {event.type === 'MATCH' && GAME_BOARD_SPORTS.includes(event.sport) && event.startedAt && (
                   <Link href={`/events/${event.id}/game-board`} className={buttonClass('primary', 'sm')}>Open game board</Link>
                 )}
                 <CancelEventButton event={event} onCancelled={(updated) => setEvent({ ...updated, canViewHostRegistrations: event.canViewHostRegistrations })} />

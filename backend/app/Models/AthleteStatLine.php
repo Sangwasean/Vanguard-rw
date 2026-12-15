@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Services\Rankings\SportStatistics;
+use App\Services\GameBoards\GameBoardRules;
 use Database\Factories\AthleteStatLineFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,7 +49,7 @@ class AthleteStatLine extends Model
     public function scopeCountsForRankings(Builder $query): void
     {
         $query->where(fn (Builder $lines) => $lines
-            ->whereNotIn('sport', SportStatistics::GAME_BOARD_SPORTS)
+            ->whereNotIn('sport', GameBoardRules::sports())
             ->orWhere('source', self::SOURCE_GAME));
     }
 

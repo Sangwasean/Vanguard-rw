@@ -24,13 +24,6 @@ use InvalidArgumentException;
 class SportStatistics
 {
     /**
-     * Sports ranked only from finalized match game boards. Registrar-entered lines stay in the athlete's history.
-     *
-     * @var list<string>
-     */
-    public const GAME_BOARD_SPORTS = ['SOCCER', 'BASKETBALL'];
-
-    /**
      * Soccer positions credited with a clean sheet when their team concedes no goals: goalkeepers and defenders.
      *
      * @var list<string>
