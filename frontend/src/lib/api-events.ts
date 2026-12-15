@@ -36,8 +36,10 @@ export interface GameStatRule { key: string; label: string; short: string; deriv
 /** How the sport is played on the board. Sent by the API, so the board never hard-codes a sport. */
 export interface GameBoardRules {
   periods: number;
-  /** Null for volleyball, which is played to points in sets rather than against a clock. */
+  /** This match's half or quarter length. Null for volleyball, which is played to points in sets rather than against a clock. */
   periodSeconds: number | null;
+  /** The sport's standard length, for comparison (game boards only). */
+  standardPeriodSeconds?: number | null;
   periodLabel: string;
   periodShort: string;
   scoring: 'POINTS' | 'SETS';
@@ -45,7 +47,8 @@ export interface GameBoardRules {
   setTarget: number | null;
   setsToWin: number | null;
   stats: GameStatRule[];
-  actions: { key: string; label: string; points: number; team: boolean }[];
+  /** `pointTo: 'opponent'` marks a fault (a volleyball error): the player is charged with it, the other team gets the points. */
+  actions: { key: string; label: string; points: number; pointTo: 'own' | 'opponent'; team: boolean }[];
 }
 
 export interface GameBoardPlayer {
@@ -65,6 +68,9 @@ export interface GameBoardPlay {
   action: string;
   label: string;
   points: number;
+  /** Who the points went to: 'opponent' when the player's fault gave the other team the point. */
+  pointTo: 'own' | 'opponent';
+  /** The side that scored (the opponent of the player's team for a fault). */
   side: 'home' | 'away' | null;
   period: number;
   secondsRemaining: number | null;
@@ -84,6 +90,8 @@ export interface GameBoard {
   home: { slug: string; name: string };
   away: { slug: string; name: string };
   period: number;
+  /** True until the first period's clock has run, while the period length can still be changed. */
+  periodLengthEditable: boolean;
   secondsRemaining: number | null;
   status: GameBoardStatus;
   clockStartedAt: string | null;
@@ -239,6 +247,12 @@ export async function updateGameClock(token: string, eventId: string, update: {
   period: number; secondsRemaining: number | null; status: GameBoardStatus; expectedPeriod: number; expectedStatus: Exclude<GameBoardStatus, 'FINAL'>;
 }): Promise<GameBoard> {
   const { data } = await request<{ data: GameBoard }>(`${gameBoardUrl(eventId)}/clock`, update, token, 'PATCH');
+  return data;
+}
+
+/** Sets how many minutes each half or quarter lasts in this match. Only allowed before the first one starts. */
+export async function setGamePeriodLength(token: string, eventId: string, minutes: number): Promise<GameBoard> {
+  const { data } = await request<{ data: GameBoard }>(`${gameBoardUrl(eventId)}/period-length`, { minutes }, token, 'PATCH');
   return data;
 }
 

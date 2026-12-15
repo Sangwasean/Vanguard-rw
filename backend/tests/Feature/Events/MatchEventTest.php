@@ -120,3 +120,35 @@ it('records, undoes and finalizes soccer plays without touching registrar-entere
     expect($game->metrics)->toMatchArray(['matches' => 1, 'goals' => 1])
         ->and($game->qualified)->toBeFalse();
 });
+
+it('lets a registrar set the quarter length before the first quarter starts', function () {
+    [$home, $away] = Organization::factory()->count(2)->create();
+    $registrar = matchRegistrarFor($home);
+    $event = Event::factory()->for($registrar, 'organizer')->for($home, 'organization')
+        ->create(['type' => 'MATCH', 'sport' => 'BASKETBALL', 'opponent_organization_id' => $away->id, 'starts_at' => now(), 'ends_at' => now()->addHours(2)]);
+    $this->withToken(bearerFor($registrar));
+    $this->postJson("/api/v1/events/{$event->id}/start")->assertOk();
+    $length = fn (int $minutes) => $this->patchJson("/api/v1/events/{$event->id}/game-board/period-length", ['minutes' => $minutes]);
+    $clock = fn (array $change) => $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", $change + ['period' => 1, 'expectedPeriod' => 1]);
+
+    $this->getJson("/api/v1/events/{$event->id}/game-board")->assertOk()
+        ->assertJsonPath('data.rules.periodSeconds', 600)
+        ->assertJsonPath('data.periodLengthEditable', true);
+    $length(0)->assertUnprocessable();
+    $length(8)->assertOk()
+        ->assertJsonPath('data.rules.periodSeconds', 480)
+        ->assertJsonPath('data.rules.standardPeriodSeconds', 600)
+        ->assertJsonPath('data.secondsRemaining', 480);
+
+    // The clock can no longer be set beyond the match's own quarter length.
+    $clock(['secondsRemaining' => 600, 'status' => 'RUNNING', 'expectedStatus' => 'PAUSED'])->assertUnprocessable();
+    $clock(['secondsRemaining' => 480, 'status' => 'RUNNING', 'expectedStatus' => 'PAUSED'])->assertOk()
+        ->assertJsonPath('data.periodLengthEditable', false);
+    $length(12)->assertConflict()
+        ->assertJsonPath('detail', 'The quarter length can only be changed before the first quarter starts.');
+
+    // Later quarters keep the chosen length.
+    $clock(['secondsRemaining' => 100, 'status' => 'PAUSED', 'expectedStatus' => 'RUNNING'])->assertOk();
+    $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", ['period' => 2, 'secondsRemaining' => 480, 'status' => 'PAUSED', 'expectedPeriod' => 1, 'expectedStatus' => 'PAUSED'])
+        ->assertOk()->assertJsonPath('data.secondsRemaining', 480)->assertJsonPath('data.rules.periodSeconds', 480);
+});

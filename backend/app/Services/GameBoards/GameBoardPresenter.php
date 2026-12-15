@@ -40,12 +40,14 @@ class GameBoardPresenter
 
         $actions = collect(array_reverse($board->action_log ?? []))->map(function (array $entry) use ($forOfficials, $event, $rules): array {
             $athlete = isset($entry['athleteId']) ? $event->lineupEntries->firstWhere('athlete_profile_id', (int) $entry['athleteId']) : null;
+            $rule = collect($rules['actions'])->firstWhere('key', $entry['action']);
 
             return [
                 'id' => $entry['id'],
                 'action' => $entry['action'],
-                'label' => collect($rules['actions'])->firstWhere('key', $entry['action'])['label'] ?? $entry['action'],
+                'label' => $rule['label'] ?? $entry['action'],
                 'points' => (int) ($entry['points'] ?? 0),
+                'pointTo' => $rule['pointTo'] ?? 'own',
                 'side' => $entry['side'] ?? null,
                 'period' => (int) ($entry['period'] ?? 1),
                 'secondsRemaining' => $entry['secondsRemaining'] ?? null,
@@ -63,7 +65,8 @@ class GameBoardPresenter
             'sport' => $event->sport,
             'rules' => [
                 'periods' => $rules['periods'],
-                'periodSeconds' => $rules['periodSeconds'],
+                'periodSeconds' => $board->periodSeconds($event->sport),
+                'standardPeriodSeconds' => $rules['periodSeconds'],
                 'periodLabel' => $rules['periodLabel'],
                 'periodShort' => $rules['periodShort'],
                 'scoring' => $rules['scoring'],
@@ -74,12 +77,14 @@ class GameBoardPresenter
                     'key' => $action['key'],
                     'label' => $action['label'],
                     'points' => $action['points'],
+                    'pointTo' => $action['pointTo'] ?? 'own',
                     'team' => $action['team'] ?? false,
                 ], $rules['actions']),
             ],
             'home' => ['slug' => $event->organization?->slug, 'name' => $event->organization?->name ?? $event->host_name],
             'away' => ['slug' => $event->opponentOrganization?->slug, 'name' => $event->opponentOrganization?->name ?? 'Opponent'],
             'period' => (int) $board->period,
+            'periodLengthEditable' => $forOfficials && $board->periodLengthEditable($event->sport),
             'secondsRemaining' => $rules['periodSeconds'] === null ? null : $board->remainingSeconds(),
             'status' => $board->status,
             // Sent with the server's "now" so every device counts down from the same reading of the clock.

@@ -25,7 +25,7 @@ class EventGameBoard extends Model
     public const STATUS_FINAL = 'FINAL';
 
     protected $fillable = [
-        'event_id', 'period', 'seconds_remaining', 'status', 'clock_started_at',
+        'event_id', 'period', 'seconds_remaining', 'period_seconds', 'status', 'clock_started_at',
         'home_score', 'away_score', 'period_scores', 'player_stats', 'action_log', 'finalized_at',
     ];
 
@@ -76,6 +76,23 @@ class EventGameBoard extends Model
     }
 
     /** Seconds left on the clock right now, counting down while it runs. */
+    /** Length of each half or quarter in this match: its own setting, else the sport's standard. Null without a clock. */
+    public function periodSeconds(string $sport): ?int
+    {
+        $standard = GameBoardRules::for($sport)['periodSeconds'];
+
+        return $standard === null ? null : (int) ($this->period_seconds ?? $standard);
+    }
+
+    /** The period length can change until the first period's clock has run: first period, paused and untouched. */
+    public function periodLengthEditable(string $sport): bool
+    {
+        $length = $this->periodSeconds($sport);
+
+        return $length !== null && ! $this->isFinal() && (int) $this->period === 1
+            && $this->status === self::STATUS_PAUSED && (int) $this->seconds_remaining === $length;
+    }
+
     public function remainingSeconds(): int
     {
         if ($this->status !== self::STATUS_RUNNING || ! $this->clock_started_at) {

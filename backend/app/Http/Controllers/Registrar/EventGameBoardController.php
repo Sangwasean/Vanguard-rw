@@ -21,6 +21,9 @@ use Illuminate\Validation\Rule;
  */
 class EventGameBoardController extends Controller
 {
+    /** The longest half or quarter a match can be set to. */
+    private const MAX_PERIOD_MINUTES = 60;
+
     public function __construct(private readonly GameBoardPresenter $presenter) {}
 
     public function show(Event $event): JsonResponse
@@ -158,7 +161,8 @@ class EventGameBoardController extends Controller
 
         $data = $request->validate([
             'period' => ['required', 'integer', "between:1,{$rules['periods']}"],
-            'secondsRemaining' => $timed ? ['required', 'integer', "between:0,{$rules['periodSeconds']}"] : ['nullable', 'integer'],
+            // Checked against this match's own period length once the board is loaded.
+            'secondsRemaining' => $timed ? ['required', 'integer', 'min:0'] : ['nullable', 'integer'],
             'status' => ['required', Rule::in([EventGameBoard::STATUS_RUNNING, EventGameBoard::STATUS_PAUSED, EventGameBoard::STATUS_FINAL])],
             'expectedPeriod' => ['required', 'integer'],
             'expectedStatus' => ['required', Rule::in([EventGameBoard::STATUS_RUNNING, EventGameBoard::STATUS_PAUSED])],
@@ -173,6 +177,7 @@ class EventGameBoardController extends Controller
                 409,
                 'The board was updated on another device. Check the latest score and try again.',
             );
+            abort_if($timed && $data['secondsRemaining'] > $board->periodSeconds($event->sport), 422, 'The clock cannot be set above the length of a '.strtolower($rules['periodLabel']).'.');
             abort_if($data['period'] < $board->period, 422, 'A finished period cannot be reopened.');
             abort_if($data['period'] > $board->period + 1, 422, 'Periods are played one at a time.');
 
@@ -201,6 +206,41 @@ class EventGameBoardController extends Controller
             if ($board->isFinal()) {
                 app(GameBoardRankingSync::class)->syncPlayers($event, $request->user()->id);
             }
+
+            return $board;
+        });
+
+        return $this->respond($event, $board);
+    }
+
+    /**
+     * Sets how long each half or quarter lasts in this match, before the first one has started.
+     */
+    public function periodLength(Request $request, Event $event): JsonResponse
+    {
+        Gate::authorize('manage', $event);
+        $this->assertSupportedMatch($event);
+        $rules = GameBoardRules::for($event->sport);
+        abort_if($rules['periodSeconds'] === null, 422, 'This sport is not played against a clock.');
+
+        $data = $request->validate([
+            'minutes' => ['required', 'integer', 'between:1,'.self::MAX_PERIOD_MINUTES],
+        ]);
+
+        $board = DB::transaction(function () use ($event, $data, $rules): EventGameBoard {
+            $board = $this->lockedBoard($event);
+            abort_unless(
+                $board->periodLengthEditable($event->sport),
+                409,
+                'The '.strtolower($rules['periodLabel']).' length can only be changed before the first '.strtolower($rules['periodLabel']).' starts.',
+            );
+
+            $seconds = $data['minutes'] * 60;
+            $board->forceFill([
+                // The sport's standard length is stored as null, so a later change to the standard still applies.
+                'period_seconds' => $seconds === $rules['periodSeconds'] ? null : $seconds,
+                'seconds_remaining' => $seconds,
+            ])->save();
 
             return $board;
         });

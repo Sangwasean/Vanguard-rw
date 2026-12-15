@@ -38,6 +38,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events/{event}/game-board/actions', [EventGameBoardController::class, 'action'])->whereNumber('event');
     Route::delete('/events/{event}/game-board/actions/{actionId}', [EventGameBoardController::class, 'undo'])->whereNumber('event')->whereUuid('actionId');
     Route::patch('/events/{event}/game-board/clock', [EventGameBoardController::class, 'clock'])->whereNumber('event');
+    Route::patch('/events/{event}/game-board/period-length', [EventGameBoardController::class, 'periodLength'])->whereNumber('event');
 
     // Guardians: registrations and passes
     Route::post('/events/{event}/registrations', [EventRegistrationController::class, 'store'])

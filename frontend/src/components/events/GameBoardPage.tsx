@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, ExternalLink, Flag, Pause, Play, RotateCcw, Undo2, Users, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ExternalLink, Flag, Minus, Pause, Play, Plus, RotateCcw, Timer, Undo2, Users, X } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
 import {
-  getGameBoard, recordGameAction, undoGameAction, updateGameClock,
+  getGameBoard, recordGameAction, setGamePeriodLength, undoGameAction, updateGameClock,
   type GameBoard, type GameBoardPlay, type GameBoardPlayer, type GameBoardStatus,
 } from '@/lib/api-events';
 import { clockLabel, liveSeconds, periodTag, useNow, withLocalClock } from '@/lib/game-clock';
@@ -20,6 +20,8 @@ const POLL_MS = 4000;
 const LAST_PLAY_MS = 6000;
 /** Plays shown before "Show all". */
 const RECENT_PLAYS = 6;
+/** The longest half or quarter a match can be set to (the API allows the same). */
+const MAX_PERIOD_MINUTES = 60;
 
 type Side = 'home' | 'away';
 const SIDES: Side[] = ['home', 'away'];
@@ -58,6 +60,8 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const [selectedAthlete, setSelectedAthlete] = useState('');
   const [lastPlay, setLastPlay] = useState<GameBoardPlay | null>(null);
   const [showAllPlays, setShowAllPlays] = useState(false);
+  // Minutes typed into the period length box, until they are saved.
+  const [lengthDraft, setLengthDraft] = useState<string | null>(null);
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   // Set when the board can no longer be read (removed, or access taken away), which stops the background refresh.
   const [lostAccess, setLostAccess] = useState(false);
@@ -189,6 +193,23 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
     setSelectedAthlete('');
   }
 
+  const savedMinutes = rules.periodSeconds !== null ? Math.round(rules.periodSeconds / 60) : null;
+  const standardMinutes = rules.standardPeriodSeconds ? Math.round(rules.standardPeriodSeconds / 60) : null;
+  const draftMinutes = lengthDraft === null ? savedMinutes : Number.parseInt(lengthDraft, 10);
+  const draftValid = draftMinutes !== null && Number.isInteger(draftMinutes) && draftMinutes >= 1 && draftMinutes <= MAX_PERIOD_MINUTES;
+  const lengthChanged = lengthDraft !== null && draftMinutes !== savedMinutes;
+
+  function stepLength(change: number) {
+    const base = draftValid && draftMinutes !== null ? draftMinutes : savedMinutes ?? 1;
+    setLengthDraft(String(Math.min(MAX_PERIOD_MINUTES, Math.max(1, base + change))));
+  }
+
+  async function saveLength() {
+    if (!draftValid || draftMinutes === null) return;
+    const fresh = await run(() => setGamePeriodLength(accessToken!, eventId, draftMinutes), `Could not change the ${periodName} length.`);
+    if (fresh) setLengthDraft(null);
+  }
+
   async function undo(actionId: string) {
     const fresh = await run(() => undoGameAction(accessToken!, eventId, actionId), 'Could not undo this play.');
     if (fresh && lastPlay?.id === actionId) setLastPlay(null);
@@ -199,16 +220,26 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
     setSelectedAthlete('');
   }
 
+  // Each button says what it does to the score: a point for the player's team, a point for the other team (a fault), or a stat only.
   const actionButtons = (player: GameBoardPlayer) => (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {playerActions.map((action) => (
-        <button key={action.key} type="button" disabled={busy} onClick={() => void record(action.key, player.organizationSlug, player.athleteId)}
-          className={cn('relative flex min-h-[56px] items-center justify-center rounded-xl px-3 text-center text-sm font-bold transition-colors disabled:opacity-50',
-            action.points > 0 ? 'bg-pitch text-white shadow-sm hover:bg-pitch-dark active:bg-pitch-dark' : 'border border-line bg-white text-ink hover:bg-canvas active:bg-pitch-soft')}>
-          {action.label}
-          {action.points > 0 && !/\d/.test(action.label) && <span className="absolute right-1.5 top-1.5 rounded-md bg-white/20 px-1 text-[10px] font-black tabular-nums">+{action.points}</span>}
-        </button>
-      ))}
+      {playerActions.map((action) => {
+        const kind = action.points === 0 ? 'stat' : action.pointTo === 'opponent' ? 'fault' : 'score';
+        const effect = kind === 'stat' ? 'Stat only, no point'
+          : kind === 'fault' ? `+${action.points} to ${board[otherSide(player.side)].name}`
+            : `+${action.points} ${action.points === 1 ? 'point' : 'points'}`;
+        return (
+          <button key={action.key} type="button" disabled={busy} onClick={() => void record(action.key, player.organizationSlug, player.athleteId)}
+            aria-label={`${action.label}: ${effect}`}
+            className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-center transition-colors disabled:opacity-50',
+              kind === 'score' && 'bg-pitch text-white shadow-sm hover:bg-pitch-dark active:bg-pitch-dark',
+              kind === 'fault' && 'border border-danger/40 bg-red-50 text-danger hover:bg-red-100 active:bg-red-100',
+              kind === 'stat' && 'border border-line bg-white text-ink hover:bg-canvas active:bg-pitch-soft')}>
+            <span className="text-sm font-bold leading-tight">{action.label}</span>
+            <span className={cn('w-full truncate text-[11px] font-semibold leading-tight', kind === 'score' ? 'text-white/80' : kind === 'fault' ? 'text-danger/80' : 'text-mute')}>{effect}</span>
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -273,6 +304,36 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
 
       <section aria-label="Match controls" className="card space-y-4 p-4 sm:p-5">
         <PeriodStrip board={board} />
+
+        {board.periodLengthEditable && savedMinutes !== null && (
+          <form onSubmit={(e) => { e.preventDefault(); void saveLength(); }} className="flex flex-col items-center gap-3 rounded-xl bg-canvas p-3 sm:flex-row sm:justify-center">
+            <label htmlFor="period-length" className="flex items-center gap-2 text-sm font-semibold">
+              <Timer className="size-4 text-pitch" aria-hidden="true" />{rules.periodLabel} length
+            </label>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center rounded-xl border border-line bg-white shadow-sm">
+                <button type="button" onClick={() => stepLength(-1)} disabled={busy || (draftValid && draftMinutes === 1)} className="flex size-11 items-center justify-center rounded-l-xl text-ink hover:bg-canvas disabled:opacity-40" aria-label="One minute shorter">
+                  <Minus className="size-4" aria-hidden="true" />
+                </button>
+                <input id="period-length" type="number" inputMode="numeric" min={1} max={MAX_PERIOD_MINUTES} value={lengthDraft ?? String(savedMinutes)} onChange={(e) => setLengthDraft(e.target.value)}
+                  aria-invalid={!draftValid} aria-describedby="period-length-hint"
+                  className="h-11 w-14 border-x border-line text-center text-lg font-bold tabular-nums outline-none [appearance:textfield] focus:bg-pitch-soft/50 [&::-webkit-inner-spin-button]:appearance-none" />
+                <button type="button" onClick={() => stepLength(1)} disabled={busy || (draftValid && draftMinutes === MAX_PERIOD_MINUTES)} className="flex size-11 items-center justify-center rounded-r-xl text-ink hover:bg-canvas disabled:opacity-40" aria-label="One minute longer">
+                  <Plus className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+              <span className="text-sm text-mute">min</span>
+              {lengthChanged && (
+                <button type="submit" disabled={busy || !draftValid} className={buttonClass('primary', 'sm')}>Save</button>
+              )}
+            </div>
+            <p id="period-length-hint" className="text-center text-xs text-mute sm:text-left">
+              {!draftValid
+                ? `Enter 1 to ${MAX_PERIOD_MINUTES} minutes.`
+                : `Every ${periodName} lasts this long. It can be changed until the first ${periodName} starts${standardMinutes ? `; the standard is ${standardMinutes} min` : ''}.`}
+            </p>
+          </form>
+        )}
 
         {!isFinal && (
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center">
@@ -369,7 +430,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
                         active ? cn('ring-4', TONE[player.side].ring, TONE[player.side].soft) : 'border-line hover:border-ink/20 active:bg-canvas')}>
                       <span className={cn('font-display text-2xl font-black leading-none tabular-nums', TONE[player.side].text)}>{player.jerseyNumber}</span>
                       <span className="mt-1 line-clamp-2 w-full break-words text-xs font-semibold leading-tight">{player.name}</span>
-                      {headline && <span className="mt-0.5 text-[11px] tabular-nums text-mute">{player.stats[headline.key] ?? 0} {headline.short}</span>}
+                      {headline && <span className="mt-0.5 text-[11px] tabular-nums text-mute">{statCount(player.stats[headline.key] ?? 0, headline.label)}</span>}
                     </button>
                   );
                 })}
