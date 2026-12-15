@@ -18,15 +18,15 @@ export function NotFoundScreen({ overlay = false }: { overlay?: boolean }) {
       overlay={overlay}
       titleId="not-found-title"
       eyebrow={<>Error 404 · Out of bounds</>}
-      title={<>That one went <span className="text-sun">wide</span>.</>}
+      title={<>That shot was an <span className="text-orange-400">airball</span>.</>}
       art={<OutOfBoundsArt />}
     >
       {overlay && <FocusHeading id="not-found-title" />}
-      <p>The page you were looking for isn&apos;t on this pitch. The address may have a typo, or the page may have moved or been removed.</p>
+      <p>The page you were looking for isn&apos;t on this court. The address may have a typo, or the page may have moved or been removed.</p>
       <PathHint />
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-ink shadow-lg transition hover:bg-sun">
-          <Home className="size-4" aria-hidden="true" />Back to kick-off
+          <Home className="size-4" aria-hidden="true" />Back to tip-off
         </Link>
         <BackButton className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/20 px-5 text-sm font-bold text-white transition hover:border-white/40 hover:bg-white/5" />
       </div>

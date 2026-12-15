@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { LifeBuoy } from 'lucide-react';
-import { PitchLines } from '@/components/ui/PitchLines';
+import { SportCourt } from '@/components/matches/SportCourt';
 import { cn } from '@/lib/utils';
 
 /**
- * The full-screen frame shared by the not-found, error and offline pages: a night pitch with the Vanguard mark, the
+ * The full-screen frame shared by the not-found, error and offline pages: a basketball court at night with the Vanguard mark, the
  * message on one side and the artwork on the other. It never shows the app's sidebar or header. Inside the app
  * layout, `overlay` lays it over the whole window so the app frame underneath stays out of sight. Pages already inside
  * the app's <main> (such as offline) pass `insideMain` so the landmark is not repeated.
@@ -26,9 +26,11 @@ export function ErrorScene({ overlay = false, insideMain = false, eyebrow, title
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(29,107,69,0.55),transparent_60%)]" />
         <div className="absolute -bottom-40 -left-24 size-[34rem] rounded-full bg-emerald-500/10 blur-3xl" />
         <div className="absolute -right-24 top-24 size-80 rounded-full bg-sun/10 blur-3xl" />
-        <PitchLines className="absolute left-1/2 top-1/2 h-[140%] w-[140%] -translate-x-1/2 -translate-y-1/2 -rotate-6 text-white/[0.05]" />
-        {/* Mowing stripes, like a real pitch. */}
-        <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.018)_0,rgba(255,255,255,0.018)_80px,transparent_80px,transparent_160px)]" />
+        {/* Arena lights over the centre circle. */}
+        <div className="absolute left-1/2 top-1/3 size-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-400/[0.07] blur-3xl" />
+        <SportCourt sport="BASKETBALL" className="absolute left-1/2 top-1/2 h-[140%] w-[140%] -translate-x-1/2 -translate-y-1/2 -rotate-6 text-white/[0.06]" />
+        {/* Hardwood floorboards. */}
+        <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(255,214,150,0.025)_0,rgba(255,214,150,0.025)_1px,transparent_1px,transparent_56px)]" />
       </div>
 
       <header className="flex items-center justify-between gap-4 px-5 py-5 sm:px-10">
@@ -56,43 +58,36 @@ export function ErrorScene({ overlay = false, insideMain = false, eyebrow, title
   );
 }
 
-/** A classic black-and-white ball, drawn so it can spin. */
+/** A basketball with its black seams, drawn so it can spin. */
 export function Ball({ className }: { className?: string }) {
-  const patch = (cx: number, cy: number, radius: number, rotation: number) =>
-    Array.from({ length: 5 }, (_, index) => {
-      const angle = ((rotation + index * 72) * Math.PI) / 180;
-      return `${(cx + radius * Math.cos(angle)).toFixed(1)},${(cy + radius * Math.sin(angle)).toFixed(1)}`;
-    }).join(' ');
-  const rim = [-90, -18, 54, 126, 198].map((degrees) => {
-    const angle = (degrees * Math.PI) / 180;
-    return { x: 50 + 50 * Math.cos(angle), y: 50 + 50 * Math.sin(angle), rotation: degrees };
-  });
-
   return (
     <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
       <defs>
-        <clipPath id="vg-ball-clip"><circle cx="50" cy="50" r="47" /></clipPath>
-        <radialGradient id="vg-ball-shade" cx="35%" cy="30%" r="75%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="70%" stopColor="#e7ece9" />
-          <stop offset="100%" stopColor="#aab5ae" />
+        <radialGradient id="vg-ball-shade" cx="35%" cy="30%" r="80%">
+          <stop offset="0%" stopColor="#ffb35c" />
+          <stop offset="55%" stopColor="#f07a1a" />
+          <stop offset="100%" stopColor="#a8470a" />
         </radialGradient>
+        <pattern id="vg-ball-grain" width="4" height="4" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="0.6" fill="#000" fillOpacity="0.12" />
+        </pattern>
+        <clipPath id="vg-ball-clip"><circle cx="50" cy="50" r="47" /></clipPath>
       </defs>
       <circle cx="50" cy="50" r="47" fill="url(#vg-ball-shade)" />
-      <g clipPath="url(#vg-ball-clip)" fill="#0d2118" stroke="#0d2118" strokeWidth="2" strokeLinejoin="round">
-        <polygon points={patch(50, 50, 16, -90)} />
-        {rim.map(({ x, y, rotation }) => <polygon key={rotation} points={patch(x, y, 15, rotation + 180)} />)}
-        {[-90, -18, 54, 126, 198].map((degrees) => {
-          const angle = (degrees * Math.PI) / 180;
-          return <line key={degrees} x1={50 + 16 * Math.cos(angle)} y1={50 + 16 * Math.sin(angle)} x2={50 + 36 * Math.cos(angle)} y2={50 + 36 * Math.sin(angle)} fill="none" />;
-        })}
+      <circle cx="50" cy="50" r="47" fill="url(#vg-ball-grain)" />
+      <g clipPath="url(#vg-ball-clip)" fill="none" stroke="#1c0f06" strokeWidth="3" strokeLinecap="round">
+        <path d="M50 3v94" />
+        <path d="M3 50h94" />
+        <path d="M17 13c13 10 20 23 20 37s-7 27-20 37" />
+        <path d="M83 13C70 23 63 36 63 50s7 27 20 37" />
       </g>
-      <circle cx="50" cy="50" r="47" fill="none" stroke="#0d2118" strokeOpacity="0.35" strokeWidth="1.5" />
+      <circle cx="50" cy="50" r="47" fill="none" stroke="#1c0f06" strokeOpacity="0.45" strokeWidth="1.5" />
+      <ellipse cx="34" cy="26" rx="13" ry="7" fill="#fff" fillOpacity="0.18" transform="rotate(-30 34 26)" />
     </svg>
   );
 }
 
-/** 404: the ball has rolled past the touchline and the assistant referee's flag is up. */
+/** 404: the ball is dribbled straight over the baseline and the referee has blown for out of bounds. */
 export function OutOfBoundsArt() {
   return (
     <div className="relative mx-auto w-full max-w-lg select-none" aria-hidden="true">
@@ -100,24 +95,25 @@ export function OutOfBoundsArt() {
         <span className="bg-gradient-to-b from-white to-white/30 bg-clip-text text-[8.5rem] text-transparent sm:text-[11rem]">4</span>
         <span className="relative mb-3 inline-flex flex-col items-center sm:mb-5">
           <span className="vg-ball-bounce block">
-            <Ball className="vg-ball-spin size-[6.5rem] drop-shadow-[0_18px_30px_rgba(0,0,0,0.45)] sm:size-[8.5rem]" />
+            <Ball className="vg-ball-spin size-[6.5rem] drop-shadow-[0_18px_30px_rgba(0,0,0,0.5)] sm:size-[8.5rem]" />
           </span>
           <span className="vg-ball-shadow mt-1 block h-3 w-20 rounded-[50%] bg-black/50 blur-[3px] sm:w-24" />
         </span>
         <span className="bg-gradient-to-b from-white to-white/30 bg-clip-text text-[8.5rem] text-transparent sm:text-[11rem]">4</span>
       </div>
-      {/* The touchline, with the ball already past it. */}
+      {/* The baseline, with the ball already over it. */}
       <div className="relative mt-6 flex items-center gap-3">
         <span className="h-1 flex-1 rounded-full bg-white/80 shadow-[0_0_12px_rgba(255,255,255,0.4)]" />
         <span className="inline-flex items-center gap-2 rounded-full bg-sun px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-ink">
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <path d="M5 21V3" />
-            <path className="vg-flag-wave" d="M5 4h12l-3 4 3 4H5" fill="#E0322B" stroke="#7a1410" strokeWidth="1.2" />
+          <svg viewBox="0 0 48 48" className="vg-whistle size-4" fill="currentColor">
+            <path d="M18 14h22a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4h-6.5A13 13 0 1 1 18 14Zm0 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z" />
+            <rect x="14" y="8" width="10" height="5" rx="2" />
           </svg>
           Out
         </span>
         <span className="h-1 flex-1 rounded-full bg-white/80 shadow-[0_0_12px_rgba(255,255,255,0.4)]" />
       </div>
+      <p className="mt-3 text-center text-[11px] font-bold uppercase tracking-[0.3em] text-white/35">Baseline</p>
     </div>
   );
 }
@@ -129,7 +125,7 @@ export function TimeoutArt() {
       <div className="rounded-[2rem] border border-white/10 bg-gradient-to-b from-[#111a16] to-black p-5 shadow-[0_30px_80px_rgba(0,0,0,0.55)] ring-1 ring-black sm:p-7">
         <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.22em]">
           <span className="inline-flex items-center gap-2 text-amber-300"><span className="vg-blink size-2 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]" />Timeout</span>
-          <span className="font-mono text-white/40">Period 2</span>
+          <span className="font-mono text-white/40">Q2 · Shot clock off</span>
         </div>
         <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <ScoreTeam name="Vanguard" score="0" />
