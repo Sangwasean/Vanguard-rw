@@ -101,6 +101,48 @@ it('runs volleyball in sets, with errors scoring for the other side', function (
         ->and($line->metrics)->toBe(['matches' => 1, 'kills' => 4, 'blocks' => 0, 'aces' => 0]);
 });
 
+it('records volleyball assists and digs as stats only, and marks errors as points for the other side', function () {
+    [$home, $away] = Organization::factory()->count(2)->create();
+    $registrar = User::factory()->withRole(Role::Registrar)->create();
+    $registrar->registrarOrganizations()->attach([$home->id, $away->id]);
+    $event = Event::factory()->for($registrar, 'organizer')->for($home, 'organization')
+        ->create(['type' => 'MATCH', 'sport' => 'VOLLEYBALL', 'opponent_organization_id' => $away->id, 'starts_at' => now(), 'ends_at' => now()->addHours(2)]);
+    $setter = AthleteProfile::factory()->playing('VOLLEYBALL')->create();
+    $libero = AthleteProfile::factory()->playing('VOLLEYBALL')->create();
+    $event->lineupEntries()->create(['organization_id' => $home->id, 'athlete_profile_id' => $setter->id, 'jersey_number' => 2]);
+    $event->lineupEntries()->create(['organization_id' => $away->id, 'athlete_profile_id' => $libero->id, 'jersey_number' => 9]);
+    $this->withToken(bearerFor($registrar));
+    $this->postJson("/api/v1/events/{$event->id}/start")->assertOk();
+
+    // A board saved before assists and digs existed has no keys for them.
+    $event->gameBoard()->sole()->update(['player_stats' => [(string) $setter->id => ['kills' => 1, 'aces' => 0, 'blocks' => 0, 'errors' => 0]]]);
+    $play = fn (Organization $team, AthleteProfile $athlete, string $action) => $this->postJson("/api/v1/events/{$event->id}/game-board/actions", [
+        'organizationSlug' => $team->slug, 'athleteId' => $athlete->id, 'action' => $action,
+    ]);
+
+    $board = $this->getJson("/api/v1/events/{$event->id}/game-board")->assertOk();
+    expect(collect($board->json('data.rules.actions'))->mapWithKeys(fn (array $action): array => [$action['key'] => [$action['points'], $action['pointTo']]])->all())
+        ->toMatchArray(['KILL' => [1, 'own'], 'ASSIST' => [0, 'own'], 'DIG' => [0, 'own'], 'ERROR' => [1, 'opponent']])
+        ->and(collect($board->json('data.rules.stats'))->pluck('key')->all())->toBe(['kills', 'aces', 'blocks', 'assists', 'digs', 'errors'])
+        ->and(collect($board->json('data.lineups'))->firstWhere('athleteId', (string) $setter->id)['stats'])
+        ->toBe(['kills' => 1, 'aces' => 0, 'blocks' => 0, 'assists' => 0, 'digs' => 0, 'errors' => 0]);
+
+    $play($home, $setter, 'ASSIST')->assertOk()
+        ->assertJsonPath('data.actions.0.label', 'Assist (set)')
+        ->assertJsonPath('data.actions.0.points', 0)
+        ->assertJsonPath('data.periodScores.0', ['home' => 0, 'away' => 0]);
+    $play($away, $libero, 'DIG')->assertOk();
+    $response = $play($away, $libero, 'ERROR')->assertOk()
+        ->assertJsonPath('data.actions.0.pointTo', 'opponent')
+        ->assertJsonPath('data.actions.0.side', 'home')
+        ->assertJsonPath('data.actions.1.pointTo', 'own')
+        ->assertJsonPath('data.periodScores.0', ['home' => 1, 'away' => 0]);
+
+    $lineups = collect($response->json('data.lineups'));
+    expect($lineups->firstWhere('athleteId', (string) $setter->id)['stats'])->toMatchArray(['kills' => 1, 'assists' => 1, 'digs' => 0])
+        ->and($lineups->firstWhere('athleteId', (string) $libero->id)['stats'])->toMatchArray(['digs' => 1, 'errors' => 1, 'kills' => 0]);
+});
+
 it('splits public matches into upcoming, live and results', function () {
     $upcoming = publicMatch(['title' => 'Upcoming derby']);
     $live = publicMatch(['title' => 'Live derby'], EventGameBoard::STATUS_RUNNING);

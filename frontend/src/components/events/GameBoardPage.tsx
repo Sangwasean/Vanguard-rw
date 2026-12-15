@@ -40,6 +40,22 @@ function setWinner(target: number | null, score: { home: number; away: number })
   return score[leader] >= target && score[leader] - score[trailer] >= 2 ? leader : null;
 }
 
+function otherSide(side: Side): Side {
+  return side === 'home' ? 'away' : 'home';
+}
+
+/** The team of the player who made the play. A play's `side` is the team that scored, which is the other team for a fault. */
+function playerSideOf(play: GameBoardPlay): Side {
+  const scored = play.side ?? 'home';
+  return play.pointTo === 'opponent' ? otherSide(scored) : scored;
+}
+
+/** "0 kills", "1 kill", "12 points": the statistic in words, so nobody has to decode an abbreviation. */
+function statCount(value: number, label: string): string {
+  const words = label.toLowerCase();
+  return `${value} ${value === 1 ? words.replace(/s$/, '') : words}`;
+}
+
 /** A short vibration confirms a tap on phones that support it. */
 function buzz() {
   try { navigator.vibrate?.(12); } catch { /* not supported */ }
@@ -225,7 +241,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {playerActions.map((action) => {
         const kind = action.points === 0 ? 'stat' : action.pointTo === 'opponent' ? 'fault' : 'score';
-        const effect = kind === 'stat' ? 'Stat only, no point'
+        const effect = kind === 'stat' ? 'No score change'
           : kind === 'fault' ? `+${action.points} to ${board[otherSide(player.side)].name}`
             : `+${action.points} ${action.points === 1 ? 'point' : 'points'}`;
         return (
@@ -489,8 +505,9 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">
-                    {play.athleteName && <>{play.jerseyNumber !== null && <span className={play.side ? TONE[play.side].text : undefined}>#{play.jerseyNumber} </span>}{play.athleteName} · </>}
+                    {play.athleteName && <>{play.jerseyNumber !== null && <span className={play.side ? TONE[playerSideOf(play)].text : undefined}>#{play.jerseyNumber} </span>}{play.athleteName} · </>}
                     {play.label}
+                    {play.pointTo === 'opponent' && play.side && <span className="font-normal text-mute"> · point to {board[play.side].name}</span>}
                   </p>
                   <p className="truncate text-xs text-mute">{play.organizationName}{play.registrarName && ` · by ${play.registrarName}`}</p>
                 </div>
@@ -546,6 +563,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
             <span className="font-semibold">{recent.label}</span>
             {recent.athleteName && <> · {recent.jerseyNumber !== null && `#${recent.jerseyNumber} `}{recent.athleteName}</>}
             {!recent.athleteName && recent.organizationName && <> · {recent.organizationName}</>}
+            {recent.pointTo === 'opponent' && recent.side && <> · point to {board[recent.side].name}</>}
           </p>
           <button type="button" disabled={busy} onClick={() => void undo(recent.id)} className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20 disabled:opacity-50">
             <Undo2 className="size-4" aria-hidden="true" />Undo
