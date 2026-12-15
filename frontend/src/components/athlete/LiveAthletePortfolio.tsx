@@ -80,10 +80,13 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
                 <span className="font-semibold">You manage this profile.</span>{' '}
                 <span className="text-mute">{state.athlete.published ? 'Approved scouts and clubs can see it.' : 'Only you can see it. It is not published.'}</span>
               </p>
-              <button type="button" onClick={() => { setSavedNotice(false); setEditing(true); }} className={buttonClass('primary', 'sm', 'shrink-0 rounded-xl')}>
-                <Pencil className="size-4" aria-hidden="true" />
-                Edit profile
-              </button>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Link href={`/me/athletes/${state.athlete.slug}`} className={buttonClass('outline', 'sm', 'rounded-xl')}>Clubs, schedule and results</Link>
+                <button type="button" onClick={() => { setSavedNotice(false); setEditing(true); }} className={buttonClass('primary', 'sm', 'rounded-xl')}>
+                  <Pencil className="size-4" aria-hidden="true" />
+                  Edit profile
+                </button>
+              </div>
             </div>
             {savedNotice && (
               <p role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-pitch-soft p-3 text-sm font-medium text-pitch-dark">
