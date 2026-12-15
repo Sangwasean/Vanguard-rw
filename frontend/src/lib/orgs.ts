@@ -46,6 +46,8 @@ export interface RosterAthlete {
   age: number;
   verified: boolean;
   sports: SportKey[];
+  /** Best national rank, on the admin roster list for confirmed athletes only. */
+  bestRank?: import('./api-rankings').RankSummary | null;
 }
 
 export const orgSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

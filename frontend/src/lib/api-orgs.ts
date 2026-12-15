@@ -1,5 +1,7 @@
 import { API_BASE_URL, request } from './auth';
 import type { Org, OrgType, RosterAthlete } from './orgs';
+import type { RankSummary } from './api-rankings';
+import type { SportKey } from './types';
 
 /* Organization, roster and announcement endpoints. Public reads live in orgs.ts (getOrgs / getOrg). */
 
@@ -21,6 +23,50 @@ export interface RosterEntry {
 }
 
 export interface Announcement { id: string; body: string; date: string }
+
+export interface ClubFixture {
+  id: string;
+  title: string;
+  type: string;
+  sport: SportKey;
+  startsAt: string;
+  venue: string | null;
+  district: string | null;
+  /** The other club, for matches. */
+  opponent: string | null;
+  /** For matches: whether this club is the home side. */
+  home: boolean | null;
+  /** Already under way. */
+  live: boolean;
+}
+
+export interface ClubResult {
+  id: string;
+  title: string;
+  sport: SportKey;
+  finalizedAt: string;
+  opponent: string | null;
+  score: { ours: number; theirs: number };
+  outcome: 'WIN' | 'LOSS' | 'DRAW';
+}
+
+export type ClubActivityKind = 'JOINED' | 'REQUESTED' | 'INVITED' | 'DECLINED' | 'RESULT' | 'ANNOUNCEMENT';
+
+/** One club at a glance, for its admins' dashboard. */
+export interface ClubOverview {
+  organization: { slug: string; name: string; type: OrgType; verified: boolean; district: string; keepsRoster: boolean };
+  counts: { athletes: number; requests: number; invitations: number; followers: number; coaches: number; registrars: number; upcoming: number };
+  topAthletes: { athlete: RosterAthlete; rank: RankSummary }[];
+  requests: RosterEntry[];
+  upcoming: ClubFixture[];
+  results: ClubResult[];
+  activity: { kind: ClubActivityKind; at: string; text: string; href: string | null }[];
+}
+
+export async function getOrganizationOverview(token: string, slug: string): Promise<ClubOverview> {
+  const { data } = await request<{ data: ClubOverview }>(`${orgPath(slug)}/overview`, undefined, token);
+  return data;
+}
 
 const orgPath = (slug: string) => `${V1}/organizations/${encodeURIComponent(slug)}`;
 

@@ -4,6 +4,7 @@ use App\Http\Controllers\OrganizationAnnouncementController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationFollowController;
 use App\Http\Controllers\OrganizationJoinRequestController;
+use App\Http\Controllers\OrganizationOverviewController;
 use App\Http\Controllers\OrganizationRosterController;
 use App\Http\Controllers\RosterInviteController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:roster-invites');
 
     Route::scopeBindings()->group(function () {
+        Route::get('/organizations/{organization}/overview', OrganizationOverviewController::class);
         Route::get('/organizations/{organization}/roster', [OrganizationRosterController::class, 'index']);
         Route::post('/organizations/{organization}/roster', [OrganizationRosterController::class, 'store'])
             ->middleware('throttle:roster-invites');

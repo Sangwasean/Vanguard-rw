@@ -17,6 +17,7 @@ import {
   UserRoundPlus,
   UsersRound,
   Contact,
+  Settings2,
   type LucideIcon,
 } from 'lucide-react';
 import { apiRole, canSearchAthletes, canViewTalent } from '@/lib/session';
@@ -84,6 +85,10 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
     ...(role === 'ATHLETE' ? [
       { href: '/dashboard?add=athlete', label: 'My profile', icon: UserRoundPlus },
       { href: '/me/games', label: 'My games', icon: Trophy },
+    ] : []),
+    ...(role === 'ORG_ADMIN' ? [
+      { href: '/club/athletes', label: 'Athletes & roster', icon: UsersRound },
+      { href: '/club/manage', label: 'Club management', icon: Settings2 },
     ] : []),
     ...(role === 'REGISTRAR' ? [
       { href: '/registrar', label: 'Athletes', icon: ClipboardList },

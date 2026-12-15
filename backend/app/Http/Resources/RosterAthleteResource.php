@@ -28,6 +28,7 @@ class RosterAthleteResource extends JsonResource
             'age' => $this->age(),
             'verified' => $this->isVerified(),
             'sports' => $this->sports->map(fn (AthleteSport $sport): string => $sport->sport)->values()->all(),
+            'bestRank' => $this->whenHas('best_rank'),
         ];
     }
 }
