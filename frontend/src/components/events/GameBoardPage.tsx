@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ExternalLink, Flag, Pause, Play, RotateCcw, Undo2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ExternalLink, Flag, Pause, Play, RotateCcw, Undo2, Users, X } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
-import { getGameBoard, recordGameAction, undoGameAction, updateGameClock, type GameBoard, type GameBoardPlayer, type GameBoardStatus } from '@/lib/api-events';
+import {
+  getGameBoard, recordGameAction, undoGameAction, updateGameClock,
+  type GameBoard, type GameBoardPlay, type GameBoardPlayer, type GameBoardStatus,
+} from '@/lib/api-events';
 import { clockLabel, liveSeconds, periodTag, useNow, withLocalClock } from '@/lib/game-clock';
 import { useSession } from '@/lib/session';
 import { SPORT_CONFIG } from '@/lib/sports';
@@ -13,25 +16,48 @@ import { cn } from '@/lib/utils';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 const POLL_MS = 4000;
+/** How long the "Recorded … Undo" bar stays after a play. */
+const LAST_PLAY_MS = 6000;
+/** Plays shown before "Show all". */
+const RECENT_PLAYS = 6;
+
+type Side = 'home' | 'away';
+const SIDES: Side[] = ['home', 'away'];
+
+/** Home is green and away is blue everywhere on the board, so a glance tells the teams apart. */
+const TONE = {
+  home: { text: 'text-pitch', dot: 'bg-pitch', soft: 'bg-pitch-soft', ring: 'border-pitch ring-pitch/25', badge: 'bg-pitch-soft text-pitch-dark' },
+  away: { text: 'text-lake', dot: 'bg-lake', soft: 'bg-lake/10', ring: 'border-lake ring-lake/25', badge: 'bg-lake/10 text-lake' },
+} as const;
 
 /** The side that has won the volleyball set in play: the set's target reached with a two-point lead. */
-function setWinner(target: number | null, score: { home: number; away: number }): 'home' | 'away' | null {
+function setWinner(target: number | null, score: { home: number; away: number }): Side | null {
   if (target === null) return null;
   const leader = score.home >= score.away ? 'home' : 'away';
   const trailer = leader === 'home' ? 'away' : 'home';
   return score[leader] >= target && score[leader] - score[trailer] >= 2 ? leader : null;
 }
 
+/** A short vibration confirms a tap on phones that support it. */
+function buzz() {
+  try { navigator.vibrate?.(12); } catch { /* not supported */ }
+}
+
 /**
  * The registrars' live score sheet for every game-board sport. The API sends the sport's rules (periods, clock,
- * plays and statistics), so soccer, basketball, volleyball, handball and netball all share this one screen.
+ * plays and statistics), so soccer, basketball, volleyball, handball and netball all share this one screen. It is
+ * built for phones and tablets first: the score stays pinned at the top, a play is two taps (player, then what they
+ * did), and the last play can be undone straight away.
  */
 export function GameBoardPage({ eventId }: { eventId: string }) {
   const { accessToken, ready } = useSession();
   const [board, setBoardState] = useState<GameBoard | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [team, setTeam] = useState<Side>('home');
   const [selectedAthlete, setSelectedAthlete] = useState('');
+  const [lastPlay, setLastPlay] = useState<GameBoardPlay | null>(null);
+  const [showAllPlays, setShowAllPlays] = useState(false);
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   // Set when the board can no longer be read (removed, or access taken away), which stops the background refresh.
   const [lostAccess, setLostAccess] = useState(false);
@@ -78,17 +104,26 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
     return () => window.clearInterval(poll);
   }, [load, board?.status, lostAccess]);
 
-  const run = useCallback(async (task: () => Promise<GameBoard>, failure: string) => {
-    if (!accessToken || busy) return;
+  useEffect(() => {
+    if (!lastPlay) return;
+    const hide = window.setTimeout(() => setLastPlay(null), LAST_PLAY_MS);
+    return () => window.clearTimeout(hide);
+  }, [lastPlay]);
+
+  const run = useCallback(async (task: () => Promise<GameBoard>, failure: string): Promise<GameBoard | null> => {
+    if (!accessToken || busy) return null;
     setBusy(true);
     changes.current += 1;
     try {
-      setBoard(await task());
+      const fresh = await task();
+      setBoard(fresh);
       setError('');
+      return fresh;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : failure);
       // Someone else changed the board first: show them what it looks like now.
       if (cause instanceof AuthApiError && cause.status === 409) void load(true);
+      return null;
     } finally {
       changes.current += 1;
       setBusy(false);
@@ -97,11 +132,21 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
 
   if (!ready || !board) {
     return (
-      <main className="container-page py-10">
-        <p role={error ? 'alert' : 'status'} className={error ? 'text-danger' : 'text-mute'}>
-          {error || (ready && !accessToken ? 'Sign in to open this game board.' : 'Loading game board…')}
-        </p>
-        {error && accessToken && <button type="button" className={buttonClass('outline', 'sm', 'mt-3')} onClick={() => void load()}>Try again</button>}
+      <main className="container-page py-6">
+        {error || (ready && !accessToken) ? (
+          <div className="card mx-auto max-w-lg p-6 text-center">
+            <p role={error ? 'alert' : 'status'} className={error ? 'font-semibold text-danger' : 'text-mute'}>
+              {error || 'Sign in to open this game board.'}
+            </p>
+            {error && accessToken && <button type="button" className={buttonClass('outline', 'md', 'mt-4')} onClick={() => void load()}>Try again</button>}
+            {!accessToken && <Link href="/login" className={buttonClass('primary', 'md', 'mt-4')}>Sign in</Link>}
+          </div>
+        ) : (
+          <div className="space-y-4" role="status" aria-label="Loading the game board">
+            <div className="h-40 animate-pulse rounded-2xl bg-line/60" />
+            <div className="h-72 animate-pulse rounded-2xl bg-line/60" />
+          </div>
+        )}
       </main>
     );
   }
@@ -113,7 +158,8 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const selected = board.lineups.find((player) => player.athleteId === selectedAthlete) ?? null;
   const playerActions = rules.actions.filter((action) => !action.team);
   const teamActions = rules.actions.filter((action) => action.team);
-  const teamButtons = teamActions.flatMap((action) => (['home', 'away'] as const).map((side) => ({ action, side })));
+  const teamPlayers = board.lineups.filter((player) => player.side === team);
+  const headline = rules.stats[0];
   const current = board.periodScores[board.period - 1] ?? { home: 0, away: 0 };
   const isLastPeriod = board.period >= rules.periods;
   const wonBy = isSets ? setWinner(rules.setTarget, current) : null;
@@ -124,176 +170,327 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const canEndSetsMatch = (wonBy !== null || setIsEmpty) && projected.home !== projected.away;
   const setRuleHint = rules.setTarget !== null ? `A set ends when a team reaches ${rules.setTarget} points with a two-point lead.` : '';
   const statusLabel = isFinal ? 'Final' : isSets || board.status === 'RUNNING' ? 'Live' : 'Paused';
+  const periodName = rules.periodLabel.toLowerCase();
+  const canUndo = (play: GameBoardPlay) => !isFinal && !(isSets && play.period < board.period);
+  // The undo bar only offers a play that is still on the board and can still be undone.
+  const recent = lastPlay && board.actions.some((play) => play.id === lastPlay.id) && canUndo(lastPlay) ? lastPlay : null;
+  const plays = showAllPlays ? board.actions : board.actions.slice(0, RECENT_PLAYS);
 
   const setClock = (next: { period: number; secondsRemaining: number | null; status: GameBoardStatus }) =>
     run(() => updateGameClock(accessToken!, eventId, {
       ...next, expectedPeriod: board.period, expectedStatus: board.status === 'RUNNING' ? 'RUNNING' : 'PAUSED',
     }), 'Could not update the match.');
-  const record = (action: string, organizationSlug: string, athleteId?: string) =>
-    run(() => recordGameAction(accessToken!, eventId, { action, organizationSlug, athleteId }), 'Could not record this play.');
-  const undo = (actionId: string) => run(() => undoGameAction(accessToken!, eventId, actionId), 'Could not undo this play.');
+
+  async function record(action: string, organizationSlug: string, athleteId?: string) {
+    const fresh = await run(() => recordGameAction(accessToken!, eventId, { action, organizationSlug, athleteId }), 'Could not record this play.');
+    if (!fresh) return;
+    buzz();
+    setLastPlay(fresh.actions[0] ?? null);
+    setSelectedAthlete('');
+  }
+
+  async function undo(actionId: string) {
+    const fresh = await run(() => undoGameAction(accessToken!, eventId, actionId), 'Could not undo this play.');
+    if (fresh && lastPlay?.id === actionId) setLastPlay(null);
+  }
+
+  function selectTeam(side: Side) {
+    setTeam(side);
+    setSelectedAthlete('');
+  }
+
+  const actionButtons = (player: GameBoardPlayer) => (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {playerActions.map((action) => (
+        <button key={action.key} type="button" disabled={busy} onClick={() => void record(action.key, player.organizationSlug, player.athleteId)}
+          className={cn('relative flex min-h-[56px] items-center justify-center rounded-xl px-3 text-center text-sm font-bold transition-colors disabled:opacity-50',
+            action.points > 0 ? 'bg-pitch text-white shadow-sm hover:bg-pitch-dark active:bg-pitch-dark' : 'border border-line bg-white text-ink hover:bg-canvas active:bg-pitch-soft')}>
+          {action.label}
+          {action.points > 0 && !/\d/.test(action.label) && <span className="absolute right-1.5 top-1.5 rounded-md bg-white/20 px-1 text-[10px] font-black tabular-nums">+{action.points}</span>}
+        </button>
+      ))}
+    </div>
+  );
+
+  const selectedHeader = (player: GameBoardPlayer, onClose: () => void) => (
+    <div className="mb-3 flex items-center gap-3">
+      <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl font-display text-lg font-black tabular-nums', TONE[player.side].soft, TONE[player.side].text)}>{player.jerseyNumber}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-bold">{player.name}</p>
+        <p className="truncate text-xs text-mute">{player.organizationName}</p>
+      </div>
+      <button type="button" onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-xl text-mute hover:bg-canvas" aria-label="Close without recording">
+        <X className="size-5" aria-hidden="true" />
+      </button>
+    </div>
+  );
 
   return (
-    <main className="min-h-dvh bg-[#0b1512] px-3 py-4 text-white sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-7xl space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href={`/events/${eventId}`} className="inline-flex items-center gap-2 text-sm text-white/70 hover:text-white"><ArrowLeft className="size-4" aria-hidden="true" />Match details</Link>
-          <div className="flex items-center gap-3">
-            <Link href={`/matches/${eventId}`} className="inline-flex items-center gap-1.5 text-sm text-white/70 hover:text-white">Public match page<ExternalLink className="size-3.5" aria-hidden="true" /></Link>
-            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide',
-              isFinal ? 'bg-white/15 text-white/70' : statusLabel === 'Live' ? 'bg-red-500/20 text-red-200' : 'bg-amber-400/15 text-amber-200')}>
-              {statusLabel === 'Live' && <span className="size-1.5 animate-pulse rounded-full bg-red-400" aria-hidden="true" />}{statusLabel}
-            </span>
-          </div>
-        </div>
+    <main className="container-page space-y-4 pb-32 pt-4 sm:pt-6 lg:pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href={`/events/${eventId}`} className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-mute hover:text-ink">
+          <ArrowLeft className="size-4" aria-hidden="true" />Match details
+        </Link>
+        <Link href={`/matches/${eventId}`} className={buttonClass('outline', 'sm')}>
+          Public match page<ExternalLink className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
 
-        <header className="rounded-3xl border border-white/10 bg-[#13211c] p-4 shadow-2xl sm:p-7">
-          <p className="text-center text-xs font-bold uppercase tracking-[0.24em] text-emerald-300">
-            {SPORT_CONFIG[board.sport].label} · {rules.periodLabel} {board.period} of {rules.periods}
-            {isSets && rules.setTarget && !isFinal && <> · first to {rules.setTarget}</>}
+      <h1 className="sr-only">Game board: {board.home.name} against {board.away.name}</h1>
+
+      {/* Pinned under the app header on phones and tablets, so the score is always in view while recording. */}
+      <section aria-label="Scoreboard" className="sticky top-16 z-10 -mx-4 border-y border-line/70 bg-white/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-white/85 md:mx-0 md:rounded-2xl md:border md:px-6 md:py-5 md:shadow-card lg:static">
+        <div className="flex items-center justify-between gap-2">
+          <p className="eyebrow truncate text-mute">
+            {SPORT_CONFIG[board.sport].label} · {rules.periodLabel} {board.period}<span className="hidden sm:inline"> of {rules.periods}</span>
+            {isSets && rules.setTarget && !isFinal && <span className="hidden sm:inline"> · first to {rules.setTarget}</span>}
           </p>
-          <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-8">
-            <TeamScore name={board.home.name} score={board.homeScore} caption={isSets ? 'Sets' : undefined} />
-            <div className="text-center">
-              {isFinal && !isSets ? (
-                <>
-                  <div className="font-display text-3xl font-black uppercase sm:text-5xl">Full time</div>
-                  <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-white/45">Final score</div>
-                </>
-              ) : seconds !== null ? (
-                <>
-                  <div className="font-mono text-4xl font-black tabular-nums sm:text-6xl" aria-live="off">{clockLabel(seconds)}</div>
-                  <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-white/45">Match clock</div>
-                </>
-              ) : (
-                <>
-                  <div className="font-mono text-3xl font-black tabular-nums sm:text-5xl">{current.home}<span className="px-2 text-white/30">–</span>{current.away}</div>
-                  <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-white/45">{isFinal ? 'Last set' : `${rules.periodLabel} ${board.period} points`}</div>
-                </>
-              )}
-            </div>
-            <TeamScore name={board.away.name} score={board.awayScore} caption={isSets ? 'Sets' : undefined} align="right" />
+          <StatusPill label={statusLabel} />
+        </div>
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
+          <TeamScore side="home" name={board.home.name} score={board.homeScore} sets={isSets} />
+          <div className="text-center">
+            {isFinal && !isSets ? (
+              <>
+                <p className="font-display text-xl font-black uppercase sm:text-3xl">Full time</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-mute">Final score</p>
+              </>
+            ) : seconds !== null ? (
+              <>
+                <p className={cn('font-mono text-3xl font-black tabular-nums sm:text-5xl', board.status === 'RUNNING' ? 'text-ink' : 'text-mute')} aria-live="off">{clockLabel(seconds)}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-mute">{board.status === 'RUNNING' ? 'Clock running' : 'Clock paused'}</p>
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-2xl font-black tabular-nums sm:text-4xl">{current.home}<span className="px-1 text-line">–</span>{current.away}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-mute">{isFinal ? 'Last set' : `Set ${board.period} points`}</p>
+              </>
+            )}
           </div>
+          <TeamScore side="away" name={board.away.name} score={board.awayScore} sets={isSets} />
+        </div>
+      </section>
 
-          <PeriodStrip board={board} />
+      <section aria-label="Match controls" className="card space-y-4 p-4 sm:p-5">
+        <PeriodStrip board={board} />
 
-          {!isFinal && (
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {seconds !== null && board.status === 'RUNNING' && (
-                <button type="button" disabled={busy} onClick={() => void setClock({ period: board.period, secondsRemaining: seconds, status: 'PAUSED' })} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-amber-400 px-5 font-bold text-black disabled:opacity-50"><Pause className="size-4" aria-hidden="true" />Pause clock</button>
-              )}
-              {seconds !== null && board.status === 'PAUSED' && (
-                <>
-                  <button type="button" disabled={busy || seconds === 0} onClick={() => void setClock({ period: board.period, secondsRemaining: seconds, status: 'RUNNING' })} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-400 px-5 font-bold text-black disabled:opacity-50"><Play className="size-4" aria-hidden="true" />{seconds === rules.periodSeconds ? `Start ${rules.periodLabel.toLowerCase()} ${board.period}` : 'Resume clock'}</button>
-                  {seconds !== rules.periodSeconds && (
-                    <button type="button" disabled={busy} onClick={() => void setClock({ period: board.period, secondsRemaining: rules.periodSeconds, status: 'PAUSED' })} className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 px-4 text-sm font-semibold disabled:opacity-50"><RotateCcw className="size-4" aria-hidden="true" />Reset clock</button>
-                  )}
-                  {!isLastPeriod && (
-                    <button type="button" disabled={busy} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: rules.periodSeconds, status: 'PAUSED' })} className="min-h-[44px] rounded-xl border border-white/15 px-4 text-sm font-semibold disabled:opacity-50">End {rules.periodLabel.toLowerCase()} {board.period}</button>
-                  )}
-                </>
-              )}
-              {isSets && !isLastPeriod && !setDecidesMatch && (
-                <button type="button" disabled={busy || wonBy === null} title={wonBy === null ? setRuleHint : undefined} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: null, status: 'RUNNING' })}
-                  className={cn('min-h-[44px] rounded-xl bg-emerald-400 px-5 text-sm font-bold text-black disabled:opacity-40', wonBy && 'ring-4 ring-emerald-400/30')}>
-                  End set {board.period}
+        {!isFinal && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center">
+            {seconds !== null && board.status === 'RUNNING' && (
+              <button type="button" disabled={busy} onClick={() => void setClock({ period: board.period, secondsRemaining: seconds, status: 'PAUSED' })} className={buttonClass('sun', 'lg', 'col-span-2 sm:min-w-44')}>
+                <Pause className="size-5" aria-hidden="true" />Pause clock
+              </button>
+            )}
+            {seconds !== null && board.status === 'PAUSED' && (
+              <>
+                <button type="button" disabled={busy || seconds === 0} onClick={() => void setClock({ period: board.period, secondsRemaining: seconds, status: 'RUNNING' })} className={buttonClass('primary', 'lg', 'col-span-2 sm:min-w-44')}>
+                  <Play className="size-5" aria-hidden="true" />{seconds === rules.periodSeconds ? `Start ${periodName} ${board.period}` : 'Resume clock'}
                 </button>
-              )}
-              {(isSets || (isLastPeriod && board.status === 'PAUSED')) && (
-                <button type="button" disabled={busy || (isSets && !canEndSetsMatch)} title={isSets && !canEndSetsMatch ? 'Finish the set in play first; a match cannot end level on sets.' : undefined} onClick={() => setConfirmingEnd(true)}
-                  className={cn('inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-sm font-bold disabled:opacity-40', setDecidesMatch || !isSets ? 'bg-white text-black' : 'border border-white/15')}>
-                  <Flag className="size-4" aria-hidden="true" />End match
-                </button>
-              )}
-            </div>
-          )}
-          {!isFinal && isSets && (
-            <p className="mt-3 text-center text-xs text-white/55" aria-live="polite">
-              {wonBy
+                {seconds !== rules.periodSeconds && (
+                  <button type="button" disabled={busy} onClick={() => void setClock({ period: board.period, secondsRemaining: rules.periodSeconds, status: 'PAUSED' })} className={buttonClass('outline', 'md')}>
+                    <RotateCcw className="size-4" aria-hidden="true" />Reset clock
+                  </button>
+                )}
+                {!isLastPeriod && (
+                  <button type="button" disabled={busy} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: rules.periodSeconds, status: 'PAUSED' })} className={buttonClass('outline', 'md')}>
+                    End {periodName} {board.period}
+                  </button>
+                )}
+              </>
+            )}
+            {isSets && !isLastPeriod && !setDecidesMatch && (
+              <button type="button" disabled={busy || wonBy === null} title={wonBy === null ? setRuleHint : undefined} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: null, status: 'RUNNING' })}
+                className={buttonClass(wonBy ? 'primary' : 'outline', 'lg', cn('col-span-2 sm:col-span-1', wonBy && 'ring-4 ring-pitch/20'))}>
+                End set {board.period}
+              </button>
+            )}
+            {(isSets || (isLastPeriod && board.status === 'PAUSED')) && (
+              <button type="button" disabled={busy || (isSets && !canEndSetsMatch)} title={isSets && !canEndSetsMatch ? 'Finish the set in play first; a match cannot end level on sets.' : undefined} onClick={() => setConfirmingEnd(true)}
+                className={buttonClass(setDecidesMatch || !isSets ? 'primary' : 'outline', isSets ? 'lg' : 'md', 'col-span-2 sm:col-span-1')}>
+                <Flag className="size-4" aria-hidden="true" />End match
+              </button>
+            )}
+          </div>
+        )}
+        {!isFinal && (
+          <p className="text-center text-xs text-mute" aria-live="polite">
+            {isSets
+              ? wonBy
                 ? setDecidesMatch
                   ? `${board[wonBy].name} have won the match. End it to save the result.`
                   : `${board[wonBy].name} have won set ${board.period}. End the set to start set ${board.period + 1}.`
-                : setRuleHint}
-            </p>
-          )}
-          {!isFinal && seconds !== null && board.status === 'RUNNING' && isLastPeriod && (
-            <p className="mt-3 text-center text-xs text-white/45">Pause the clock to end the match.</p>
-          )}
-          {isFinal && <p className="mt-5 text-center text-sm text-white/60">Final score saved. Player statistics now count towards this season&apos;s rankings.</p>}
-        </header>
+                : setRuleHint
+              : board.status === 'RUNNING'
+                ? isLastPeriod ? 'Pause the clock to end the match.' : `Pause the clock to end the ${periodName}.`
+                : seconds === rules.periodSeconds ? `Start the clock when the ${periodName} kicks off. Plays can be recorded at any time.` : null}
+          </p>
+        )}
+        {isFinal && (
+          <p className="flex items-center justify-center gap-2 text-center text-sm font-semibold text-pitch-dark">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            Final score saved. Player statistics now count towards this season&apos;s rankings.
+          </p>
+        )}
+      </section>
 
-        {error && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-950/50 p-3 text-sm text-red-200">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-danger/30 bg-red-50 p-3 text-sm font-medium text-danger">{error}</p>}
 
-        <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
-          <section className="min-w-0 rounded-2xl border border-white/10 bg-[#13211c] p-4 sm:p-5">
-            <h1 className="mb-1 text-xl font-extrabold">Player match sheet</h1>
-            <p className="mb-4 text-sm text-white/50">{isFinal ? 'Final statistics for every player in the lineups.' : 'Tap a player, then record what they did.'}</p>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {(['home', 'away'] as const).map((side) => (
-                <TeamSheet key={side} board={board} side={side} selectedAthlete={selectedAthlete} onSelect={isFinal ? undefined : setSelectedAthlete} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+        {!isFinal ? (
+          <section aria-labelledby="record-title" className="card p-4 sm:p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="record-title" className="text-lg font-extrabold">Record a play</h2>
+              <p className="text-xs text-mute">Choose the team, tap the player, then what they did.</p>
+            </div>
+
+            <div role="group" aria-label="Team" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1">
+              {SIDES.map((side) => (
+                <button key={side} type="button" aria-pressed={team === side} onClick={() => selectTeam(side)}
+                  className={cn('flex min-h-[48px] min-w-0 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold transition-colors',
+                    team === side ? cn('bg-white shadow-sm', TONE[side].text) : 'text-mute hover:text-ink')}>
+                  <span className={cn('size-2 shrink-0 rounded-full', TONE[side].dot)} aria-hidden="true" />
+                  <span className="truncate">{board[side].name}</span>
+                </button>
               ))}
             </div>
 
-            {!isFinal && (
-              <div className="mt-5 border-t border-white/10 pt-5">
-                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="font-bold">Record a play</h2>
-                  <p className="text-sm text-white/60" aria-live="polite">{selected ? <>#{selected.jerseyNumber} {selected.name} · <span className="text-white/40">{selected.organizationName}</span></> : 'Select a player above'}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {playerActions.map((action) => (
-                    <button key={action.key} type="button" disabled={!selected || busy} onClick={() => selected && void record(action.key, selected.organizationSlug, selected.athleteId)}
-                      className={cn('min-h-[48px] rounded-xl border border-white/10 px-3 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-                        action.points > 0 ? 'bg-emerald-400 text-black hover:bg-emerald-300' : 'bg-white/5 text-white hover:bg-white/10')}>
-                      {action.label}
+            {teamPlayers.length === 0 ? (
+              <div className="mt-4 flex items-start gap-3 rounded-xl border border-dashed border-line p-4 text-sm text-mute">
+                <Users className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                <p>No players are in {board[team].name}&apos;s lineup, so plays cannot be credited to anyone on this team.{teamActions.length > 0 && ' Team points can still be recorded below.'}</p>
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
+                {teamPlayers.map((player) => {
+                  const active = player.athleteId === selectedAthlete;
+                  return (
+                    <button key={player.athleteId} type="button" aria-pressed={active} onClick={() => setSelectedAthlete(active ? '' : player.athleteId)}
+                      className={cn('flex min-h-[84px] min-w-0 flex-col items-center justify-center rounded-xl border bg-white px-1.5 py-2 text-center transition-colors',
+                        active ? cn('ring-4', TONE[player.side].ring, TONE[player.side].soft) : 'border-line hover:border-ink/20 active:bg-canvas')}>
+                      <span className={cn('font-display text-2xl font-black leading-none tabular-nums', TONE[player.side].text)}>{player.jerseyNumber}</span>
+                      <span className="mt-1 line-clamp-2 w-full break-words text-xs font-semibold leading-tight">{player.name}</span>
+                      {headline && <span className="mt-0.5 text-[11px] tabular-nums text-mute">{player.stats[headline.key] ?? 0} {headline.short}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Tablets and computers: the plays sit under the players. Phones get the bottom sheet instead. */}
+            <div className="mt-4 hidden border-t border-line/70 pt-4 lg:block">
+              {selected ? (
+                <>
+                  {selectedHeader(selected, () => setSelectedAthlete(''))}
+                  {actionButtons(selected)}
+                </>
+              ) : (
+                <p className="rounded-xl bg-canvas p-4 text-center text-sm text-mute">{teamPlayers.length ? 'Tap a player above to record a play.' : 'Pick the other team, or record a team point below.'}</p>
+              )}
+            </div>
+
+            {teamActions.length > 0 && (
+              <div className="mt-4 border-t border-line/70 pt-4">
+                <p className="eyebrow mb-2 text-mute">Team play, no player credited</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {teamActions.map((action) => (
+                    <button key={action.key} type="button" disabled={busy} onClick={() => void record(action.key, board[team].slug)}
+                      className='flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink shadow-sm hover:bg-canvas active:bg-pitch-soft disabled:opacity-50'>
+                      <span className="truncate">{action.label.replace(/\s*\(.*\)$/, '')}</span>
+                      {action.points > 0 && <span className={cn('rounded-md px-1.5 text-xs font-black tabular-nums', TONE[team].badge)}>+{action.points}</span>}
                     </button>
                   ))}
                 </div>
-                {teamActions.length > 0 && (
-                  <div className="mt-4">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/45">Points nobody is credited with</p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {teamButtons.map(({ action, side }) => (
-                        <button key={`${action.key}-${side}`} type="button" disabled={busy} onClick={() => void record(action.key, board[side].slug)}
-                          className="min-h-[48px] truncate rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40">
-                          {action.label.replace(/\s*\(.*\)$/, '')} · {board[side].name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {board.sport === 'SOCCER' && <p className="mt-3 text-xs text-white/40">Clean sheets are credited at full time to goalkeepers and defenders whose team conceded no goals.</p>}
               </div>
             )}
+            {board.sport === 'SOCCER' && <p className="mt-3 text-xs text-mute">Clean sheets are credited at full time to goalkeepers and defenders whose team conceded no goals.</p>}
           </section>
+        ) : (
+          <section className="card p-5 text-center">
+            <h2 className="text-lg font-extrabold">Match finished</h2>
+            <p className="mx-auto mt-1 max-w-md text-sm text-mute">The result is on the public match page and in everyone&apos;s feed. The board can no longer be changed.</p>
+            <Link href={`/matches/${eventId}`} className={buttonClass('primary', 'md', 'mt-4')}>Open the match centre<ExternalLink className="size-4" aria-hidden="true" /></Link>
+          </section>
+        )}
 
-          <aside className="rounded-2xl border border-white/10 bg-[#13211c] p-4 sm:p-5">
-            <h2 className="font-extrabold">Play-by-play</h2>
-            <p className="mt-1 text-xs text-white/45">{isFinal ? 'Every play recorded in this match.' : `Updates live on every open board. Undo a play recorded by mistake${isSets ? ' while its set is still in play' : ''}.`}</p>
-            <ol className="mt-4 max-h-[640px] space-y-2 overflow-auto pr-1">
-              {board.actions.map((play) => (
-                <li key={play.id} className="rounded-xl bg-black/20 p-3">
-                  <div className="flex items-center justify-between gap-2 text-xs text-white/45">
-                    <span className="font-mono">{periodTag(rules, play.period)}{play.secondsRemaining !== null && ` · ${clockLabel(play.secondsRemaining)}`}</span>
-                    {play.points > 0 && <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 font-bold text-emerald-200">+{play.points} {play.side ? board[play.side].name : ''}</span>}
-                  </div>
-                  <p className="mt-1 text-sm font-semibold">{play.athleteName ? <>{play.jerseyNumber !== null && <span className="text-emerald-300">#{play.jerseyNumber} </span>}{play.athleteName} · </> : null}{play.label}</p>
-                  <div className="mt-1 flex items-center justify-between gap-2">
-                    <p className="min-w-0 truncate text-xs text-white/45">{play.organizationName}{play.registrarName && ` · by ${play.registrarName}`}</p>
-                    {!isFinal && !(isSets && play.period < board.period) && (
-                      <button type="button" disabled={busy} onClick={() => void undo(play.id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-40" aria-label={`Undo ${play.label}${play.athleteName ? ` by ${play.athleteName}` : ''}`}>
-                        <Undo2 className="size-3.5" aria-hidden="true" />Undo
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-              {board.actions.length === 0 && <li className="rounded-xl border border-dashed border-white/15 p-4 text-sm text-white/45">No plays recorded yet.</li>}
-            </ol>
-          </aside>
-        </div>
-        <p className="text-center text-xs text-white/35">Every play is saved as you record it and syncs to other open boards.</p>
+        <aside aria-labelledby="plays-title" className="card p-4 sm:p-5 xl:sticky xl:top-20">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="plays-title" className="text-lg font-extrabold">Play-by-play</h2>
+            <span className="text-xs text-mute">{board.actions.length} {board.actions.length === 1 ? 'play' : 'plays'}</span>
+          </div>
+          <p className="mt-1 text-xs text-mute">
+            {isFinal ? 'Every play recorded in this match.' : `Updates live on every open board. Undo a play recorded by mistake${isSets ? ' while its set is still in play' : ''}.`}
+          </p>
+          <ol className="mt-3 space-y-2 xl:max-h-[min(60vh,560px)] xl:overflow-y-auto xl:pr-1">
+            {plays.map((play) => (
+              <li key={play.id} className="flex items-start gap-3 rounded-xl border border-line/60 bg-chalk p-3">
+                <span className="w-12 shrink-0 font-mono text-xs text-mute">
+                  {periodTag(rules, play.period)}{play.secondsRemaining !== null && <><br />{clockLabel(play.secondsRemaining)}</>}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">
+                    {play.athleteName && <>{play.jerseyNumber !== null && <span className={play.side ? TONE[play.side].text : undefined}>#{play.jerseyNumber} </span>}{play.athleteName} · </>}
+                    {play.label}
+                  </p>
+                  <p className="truncate text-xs text-mute">{play.organizationName}{play.registrarName && ` · by ${play.registrarName}`}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {play.points > 0 && play.side && <span className={cn('rounded-md px-1.5 py-0.5 text-xs font-black tabular-nums', TONE[play.side].badge)}>+{play.points}</span>}
+                  {canUndo(play) && (
+                    <button type="button" disabled={busy} onClick={() => void undo(play.id)} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-danger hover:bg-red-50 disabled:opacity-40"
+                      aria-label={`Undo ${play.label}${play.athleteName ? ` by ${play.athleteName}` : ''}`}>
+                      <Undo2 className="size-3.5" aria-hidden="true" />Undo
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+            {board.actions.length === 0 && <li className="rounded-xl border border-dashed border-line p-4 text-sm text-mute">No plays recorded yet.</li>}
+          </ol>
+          {board.actions.length > RECENT_PLAYS && (
+            <button type="button" onClick={() => setShowAllPlays((value) => !value)} className={buttonClass('ghost', 'sm', 'mt-2 w-full')}>
+              {showAllPlays ? 'Show recent plays only' : `Show all ${board.actions.length} plays`}
+            </button>
+          )}
+        </aside>
       </div>
+
+      <section aria-labelledby="box-title" className="card p-4 sm:p-5">
+        <h2 id="box-title" className="text-lg font-extrabold">Box score</h2>
+        <p className="mt-1 text-xs text-mute">{isFinal ? 'Final statistics for every player in the lineups.' : 'Every player\'s statistics so far. Scroll sideways on small screens.'}</p>
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
+          {SIDES.map((side) => <TeamSheet key={side} board={board} side={side} />)}
+        </div>
+      </section>
+
+      <p className="text-center text-xs text-mute">Every play is saved as you record it and syncs to other open boards.</p>
+
+      {/* Phones: the selected player's plays slide up from the bottom, within thumb reach. */}
+      {selected && !isFinal && (
+        <>
+          <button type="button" aria-label="Close without recording" tabIndex={-1} className="fixed inset-0 z-30 bg-ink/25 lg:hidden" onClick={() => setSelectedAthlete('')} />
+          <div role="dialog" aria-modal="false" aria-label={`Record a play for ${selected.name}`}
+            className="fixed inset-x-0 bottom-0 z-40 max-h-[80dvh] overflow-y-auto rounded-t-3xl border-t border-line bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lift md:inset-x-auto md:bottom-4 md:left-1/2 md:w-[min(40rem,calc(100%-2rem))] md:-translate-x-1/2 md:rounded-3xl md:border md:p-5 lg:hidden">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" aria-hidden="true" />
+            {selectedHeader(selected, () => setSelectedAthlete(''))}
+            {actionButtons(selected)}
+          </div>
+        </>
+      )}
+
+      {/* The last play, with a one-tap undo, floating at the bottom of the screen for a few seconds. */}
+      {recent && !(selected && !isFinal) && (
+        <div role="status" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-white shadow-lift">
+          <CheckCircle2 className="size-5 shrink-0 text-emerald-300" aria-hidden="true" />
+          <p className="min-w-0 flex-1 truncate text-sm">
+            <span className="font-semibold">{recent.label}</span>
+            {recent.athleteName && <> · {recent.jerseyNumber !== null && `#${recent.jerseyNumber} `}{recent.athleteName}</>}
+            {!recent.athleteName && recent.organizationName && <> · {recent.organizationName}</>}
+          </p>
+          <button type="button" disabled={busy} onClick={() => void undo(recent.id)} className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl bg-white/10 px-3 text-sm font-bold hover:bg-white/20 disabled:opacity-50">
+            <Undo2 className="size-4" aria-hidden="true" />Undo
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmingEnd}
@@ -310,12 +507,25 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   );
 }
 
-function TeamScore({ name, score, caption, align = 'left' }: { name: string; score: number; caption?: string; align?: 'left' | 'right' }) {
+function StatusPill({ label }: { label: 'Final' | 'Live' | 'Paused' }) {
   return (
-    <div className={cn('min-w-0', align === 'right' && 'text-right')}>
-      <p className="truncate text-sm font-bold text-white/70 sm:text-lg" title={name}>{name}</p>
-      <p className="mt-1 text-5xl font-black tabular-nums sm:text-7xl">{score}</p>
-      {caption && <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">{caption}</p>}
+    <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
+      label === 'Final' ? 'bg-ink text-white' : label === 'Live' ? 'bg-red-50 text-red-700' : 'bg-sun-soft text-ink')}>
+      {label === 'Live' && <span className="size-1.5 animate-pulse rounded-full bg-red-500" aria-hidden="true" />}{label}
+    </span>
+  );
+}
+
+function TeamScore({ side, name, score, sets }: { side: Side; name: string; score: number; sets: boolean }) {
+  return (
+    <div className={cn('min-w-0', side === 'away' && 'text-right')}>
+      <p className={cn('flex items-center gap-1.5 text-xs font-bold sm:text-base', side === 'away' && 'justify-end')}>
+        {side === 'home' && <span className={cn('size-2 shrink-0 rounded-full', TONE[side].dot)} aria-hidden="true" />}
+        <span className="line-clamp-2 leading-tight" title={name}>{name}</span>
+        {side === 'away' && <span className={cn('size-2 shrink-0 rounded-full', TONE[side].dot)} aria-hidden="true" />}
+      </p>
+      <p className="mt-0.5 font-display text-4xl font-black leading-none tabular-nums sm:text-6xl">{score}</p>
+      {sets && <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-mute">Sets</p>}
     </div>
   );
 }
@@ -323,18 +533,24 @@ function TeamScore({ name, score, caption, align = 'left' }: { name: string; sco
 /** Score per half, quarter or set, with the period in play highlighted. */
 function PeriodStrip({ board }: { board: GameBoard }) {
   const columns = Array.from({ length: Math.max(board.periodScores.length, board.period) }, (_, index) => index);
+  const inPlay = (index: number) => index + 1 === board.period && board.status !== 'FINAL';
   return (
-    <div className="mx-auto mt-5 max-w-xl overflow-x-auto">
-      <table className="w-full text-center text-xs tabular-nums sm:text-sm">
+    <div className="overflow-x-auto">
+      <table className="mx-auto w-full max-w-xl text-center text-sm tabular-nums">
         <caption className="sr-only">Score by {board.rules.periodLabel.toLowerCase()}</caption>
-        <thead className="text-[10px] uppercase tracking-wider text-white/40">
-          <tr><th scope="col" className="px-2 py-1 text-left font-semibold">Team</th>{columns.map((index) => <th key={index} scope="col" className={cn('px-2 py-1 font-semibold', index + 1 === board.period && board.status !== 'FINAL' && 'text-emerald-300')}>{periodTag(board.rules, index + 1)}</th>)}</tr>
+        <thead className="text-[11px] uppercase tracking-wider text-mute">
+          <tr>
+            <th scope="col" className="px-2 py-1 text-left font-semibold">Team</th>
+            {columns.map((index) => <th key={index} scope="col" className={cn('px-2 py-1 font-semibold', inPlay(index) && 'text-pitch')}>{periodTag(board.rules, index + 1)}</th>)}
+          </tr>
         </thead>
         <tbody>
-          {(['home', 'away'] as const).map((side) => (
-            <tr key={side} className="border-t border-white/5">
-              <th scope="row" className="max-w-[9rem] truncate px-2 py-1.5 text-left font-semibold text-white/70">{board[side].name}</th>
-              {columns.map((index) => <td key={index} className="px-2 py-1.5 font-bold">{board.periodScores[index]?.[side] ?? 0}</td>)}
+          {SIDES.map((side) => (
+            <tr key={side} className="border-t border-line/60">
+              <th scope="row" className="max-w-[10rem] truncate px-2 py-1.5 text-left font-semibold">
+                <span className={cn('mr-1.5 inline-block size-2 rounded-full align-middle', TONE[side].dot)} aria-hidden="true" />{board[side].name}
+              </th>
+              {columns.map((index) => <td key={index} className={cn('px-2 py-1.5 font-bold', inPlay(index) && 'bg-pitch-soft/60')}>{board.periodScores[index]?.[side] ?? 0}</td>)}
             </tr>
           ))}
         </tbody>
@@ -343,40 +559,36 @@ function PeriodStrip({ board }: { board: GameBoard }) {
   );
 }
 
-function TeamSheet({ board, side, selectedAthlete, onSelect }: { board: GameBoard; side: 'home' | 'away'; selectedAthlete: string; onSelect?: (athleteId: string) => void }) {
-  const team = board[side];
+function TeamSheet({ board, side }: { board: GameBoard; side: Side }) {
   const players = board.lineups.filter((player) => player.side === side);
 
   return (
-    <section className="min-w-0 rounded-xl border border-white/10 bg-black/10 p-3">
-      <h2 className="mb-2 truncate text-sm font-bold text-emerald-300 sm:text-base" title={team.name}>{team.name}</h2>
-      {players.length === 0 ? <p className="py-6 text-center text-sm text-white/50">No players in this lineup.</p> : (
+    <section className="min-w-0 rounded-xl border border-line/70">
+      <h3 className={cn('flex items-center gap-2 border-b border-line/70 px-3 py-2 text-sm font-bold', TONE[side].text)}>
+        <span className={cn('size-2 shrink-0 rounded-full', TONE[side].dot)} aria-hidden="true" /><span className="truncate">{board[side].name}</span>
+      </h3>
+      {players.length === 0 ? <p className="px-3 py-6 text-center text-sm text-mute">No players in this lineup.</p> : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="border-b border-white/10 text-[9px] uppercase tracking-wider text-white/45 sm:text-[10px]">
+          <table className="w-full text-left text-sm">
+            <thead className="text-[10px] uppercase tracking-wider text-mute">
               <tr>
-                <th scope="col" className="px-2 py-2">No.</th>
-                <th scope="col" className="px-2 py-2">Player</th>
+                <th scope="col" className="px-3 py-2">No.</th>
+                <th scope="col" className="sticky left-0 bg-white px-2 py-2">Player</th>
                 {board.rules.stats.map((stat) => <th key={stat.key} scope="col" className="px-2 py-2 text-center"><abbr title={stat.label} className="no-underline">{stat.short}</abbr></th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
-              {players.map((player) => <PlayerRow key={player.athleteId} board={board} player={player} selected={selectedAthlete === player.athleteId} onSelect={onSelect} />)}
+            <tbody className="divide-y divide-line/60">
+              {players.map((player) => (
+                <tr key={player.athleteId}>
+                  <td className={cn('px-3 py-2.5 font-mono font-bold', TONE[side].text)}>{player.jerseyNumber}</td>
+                  <td className="sticky left-0 whitespace-nowrap bg-white px-2 py-2.5 font-semibold">{player.name}</td>
+                  {board.rules.stats.map((stat, index) => <td key={stat.key} className={cn('px-2 py-2.5 text-center tabular-nums', index === 0 && 'font-bold')}>{player.stats[stat.key] ?? 0}</td>)}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       )}
     </section>
   );
-}
-
-function PlayerRow({ board, player, selected, onSelect }: { board: GameBoard; player: GameBoardPlayer; selected: boolean; onSelect?: (athleteId: string) => void }) {
-  const cells = (
-    <>
-      <td className="px-2 py-3 font-mono font-bold text-emerald-300">{player.jerseyNumber}</td>
-      <td className="whitespace-nowrap px-2 py-3 font-semibold">{onSelect ? <button type="button" onClick={() => onSelect(player.athleteId)} className="text-left after:absolute after:inset-0" aria-pressed={selected}>{player.name}</button> : player.name}</td>
-      {board.rules.stats.map((stat, index) => <td key={stat.key} className={cn('px-2 py-3 text-center tabular-nums', index === 0 && 'font-bold')}>{player.stats[stat.key] ?? 0}</td>)}
-    </>
-  );
-  return <tr className={cn('relative transition-colors', onSelect && 'cursor-pointer', selected ? 'bg-emerald-300/15' : onSelect && 'hover:bg-white/5')}>{cells}</tr>;
 }
