@@ -70,6 +70,18 @@ it('deletes the previous photo when it is replaced, so its link stops working', 
     $this->get($secondUrl)->assertOk();
 });
 
+it('lets every account type set a profile photo', function (Role $role) {
+    $user = User::factory()->withRole($role)->create();
+
+    $url = $this->withToken(bearerFor($user))
+        ->post('/api/v1/me/avatar', ['avatar' => avatarUpload()], ['Accept' => 'application/json'])
+        ->assertOk()
+        ->json('data.avatar_url');
+
+    expect($url)->toBeString()->and($user->fresh()->avatar_path)->not->toBeNull();
+    $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+})->with(Role::cases());
+
 it('removes the photo', function () {
     $user = User::factory()->withRole(Role::Coach)->create();
     $token = bearerFor($user);
