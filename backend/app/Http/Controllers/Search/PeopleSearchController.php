@@ -85,7 +85,7 @@ class PeopleSearchController extends Controller
     }
 
     /**
-     * @return array{kind: string, id: string, name: string, subtitle: string}
+     * @return array{kind: string, id: string, name: string, avatarUrl: string|null, subtitle: string}
      */
     private function person(User $user, string $kind, string $subtitle): array
     {
@@ -93,6 +93,7 @@ class PeopleSearchController extends Controller
             'kind' => $kind,
             'id' => (string) $user->id,
             'name' => trim("{$user->first_name} {$user->last_name}"),
+            'avatarUrl' => $user->avatarUrl(),
             'subtitle' => $subtitle,
         ];
     }

@@ -27,6 +27,7 @@ class CoachJoinRequestResource extends JsonResource
             'coach' => $this->whenLoaded('coach', fn (): array => [
                 'id' => (string) $this->coach->id,
                 'name' => trim("{$this->coach->first_name} {$this->coach->last_name}") ?: $this->coach->email,
+                'avatarUrl' => $this->coach->avatarUrl(),
                 'email' => $this->coach->email,
             ]),
             'organization' => $this->whenLoaded('organization', fn (): array => [

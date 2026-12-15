@@ -108,6 +108,8 @@ export interface ChatMessage {
 export interface Conversation {
   id: string;
   withName: string;
+  /** The other person's profile photo, when they have one. */
+  withAvatarUrl?: string | null;
   withRole: string;
   verified: boolean;
   aboutAthlete?: string;

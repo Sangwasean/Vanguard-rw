@@ -39,6 +39,7 @@ class AccountDataExporter
                 'lastName' => $user->last_name,
                 'phone' => $user->phone,
                 'gender' => $user->gender,
+                'profilePhotoUrl' => $user->avatarUrl(),
                 'role' => $user->account_type?->value,
                 'onboardingGoal' => $user->onboarding_goal,
                 'emailVerifiedAt' => $user->email_verified_at?->toIso8601String(),

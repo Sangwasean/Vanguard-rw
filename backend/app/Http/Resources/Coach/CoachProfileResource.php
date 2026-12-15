@@ -24,6 +24,7 @@ class CoachProfileResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'name' => trim("{$this->first_name} {$this->last_name}") ?: 'Vanguard coach',
+            'avatarUrl' => $this->avatarUrl(),
             'bio' => $profile?->bio ?? '',
             'sports' => $profile?->sports ?? [],
             'coachingTypes' => $profile?->coaching_types ?? [],

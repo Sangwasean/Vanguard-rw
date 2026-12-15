@@ -23,6 +23,7 @@ class ScoutProfileResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'name' => trim("{$this->first_name} {$this->last_name}") ?: 'Vanguard scout',
+            'avatarUrl' => $this->avatarUrl(),
             'title' => $application->scout_role,
             'organisation' => $application->organisation,
             'bio' => $application->bio ?? '',

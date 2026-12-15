@@ -50,6 +50,7 @@ class EventResource extends JsonResource
             'organizer' => $this->whenLoaded('organizer', fn (): ?array => $this->organizer?->hasRole(Role::EventOrganizer) ? [
                 'id' => (string) $this->organizer->id,
                 'name' => trim("{$this->organizer->first_name} {$this->organizer->last_name}") ?: 'Event organiser',
+                'avatarUrl' => $this->organizer->avatarUrl(),
             ] : null, null),
             'province' => $this->province,
             'district' => $this->district,
@@ -65,6 +66,7 @@ class EventResource extends JsonResource
                 ->map(fn ($registrar): array => [
                     'id' => (string) $registrar->id,
                     'name' => trim("{$registrar->first_name} {$registrar->last_name}") ?: $registrar->email,
+                    'avatarUrl' => $registrar->avatarUrl(),
                 ])->values()->all()),
             'lineups' => $this->when($canManage && $this->relationLoaded('lineupEntries'), fn (): array => $this->lineupEntries
                 ->map(fn ($entry): array => [

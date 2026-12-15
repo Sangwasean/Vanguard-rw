@@ -28,6 +28,22 @@ class RateLimitServiceProvider extends ServiceProvider
         $this->registerMessagingLimiters();
         $this->registerContactFormLimiter();
         $this->registerRegistrarEntryLimiter();
+        $this->registerAvatarLimiter();
+    }
+
+    /**
+     * Profile picture changes write files to disk, so allow a few retries but not a stream of uploads.
+     */
+    private function registerAvatarLimiter(): void
+    {
+        RateLimiter::for('avatar-uploads', function (Request $request) {
+            $key = (string) ($request->user()?->id ?: $request->ip());
+
+            return [
+                Limit::perMinute(10)->by('avatar-uploads-minute:'.$key),
+                Limit::perDay(50)->by('avatar-uploads-day:'.$key),
+            ];
+        });
     }
 
     /**

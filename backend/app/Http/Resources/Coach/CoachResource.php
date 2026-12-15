@@ -21,6 +21,7 @@ class CoachResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'name' => trim("{$this->first_name} {$this->last_name}") ?: $this->email,
+            'avatarUrl' => $this->avatarUrl(),
             'email' => $this->email,
             'title' => $this->pivot?->title,
             'appointedAt' => $this->pivot?->created_at?->toIso8601String(),

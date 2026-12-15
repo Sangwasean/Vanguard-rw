@@ -136,7 +136,7 @@ export function ChatShell({ initial: convs, live }: { initial: ShellConversation
           return (
             <li key={c.id}>
               <button type="button" onClick={() => setActiveId(c.id)} aria-current={c.id === active?.id} className={cn('flex w-full items-center gap-3 p-3 text-left hover:bg-pitch-soft', c.id === active?.id && 'md:bg-pitch-soft')}>
-                <Avatar name={c.withName} size="md" />
+                <Avatar name={c.withName} src={c.withAvatarUrl} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{c.withName}</span>
                   <span className="block truncate text-xs text-mute">About {c.aboutAthlete}</span>
@@ -160,6 +160,7 @@ export function ChatShell({ initial: convs, live }: { initial: ShellConversation
               <button type="button" onClick={() => setActiveId(null)} aria-label="Back to conversations" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-pitch-soft md:hidden">
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </button>
+              <Avatar name={active.withName} src={active.withAvatarUrl} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 font-semibold">{active.withName}{active.verified && <VerifiedBadge compact />}</p>
                 <p className="truncate text-xs text-mute">{active.withRole}</p>

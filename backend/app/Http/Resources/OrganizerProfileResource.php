@@ -23,6 +23,7 @@ class OrganizerProfileResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'name' => trim("{$this->first_name} {$this->last_name}") ?: 'Vanguard organiser',
+            'avatarUrl' => $this->avatarUrl(),
             'organisation' => $profile?->organisation ?? '',
             'bio' => $profile?->bio ?? '',
             'sports' => $profile?->sports ?? [],

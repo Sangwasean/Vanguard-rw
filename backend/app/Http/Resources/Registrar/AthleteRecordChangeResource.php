@@ -28,6 +28,7 @@ class AthleteRecordChangeResource extends JsonResource
             'changes' => $this->changes ?? [],
             'by' => $actor ? [
                 'name' => trim("{$actor->first_name} {$actor->last_name}") ?: 'A Vanguard user',
+                'avatarUrl' => $actor->avatarUrl(),
                 'role' => $actor->account_type?->value,
                 'organization' => $organization,
             ] : null,

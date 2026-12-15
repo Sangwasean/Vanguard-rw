@@ -101,6 +101,7 @@ export function publishMilestone(token: string, slug: string, payload: FormData)
 export interface MilestoneComment {
   id: string;
   author: string;
+  authorAvatarUrl: string | null;
   body: string;
   createdAt: string;
 }

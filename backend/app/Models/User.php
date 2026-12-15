@@ -16,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable([
@@ -31,11 +34,50 @@ use Laravel\Sanctum\HasApiTokens;
     'is_onboarded',
     'onboarding_step',
 ])]
-#[Hidden(['password', 'email_verification_token_hash', 'email_verification_token_expires_at'])]
+#[Hidden(['password', 'email_verification_token_hash', 'email_verification_token_expires_at', 'avatar_path'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    /**
+     * Profile pictures are private files, only ever served through signed links.
+     */
+    public const AVATAR_DISK = 'local';
+
+    /**
+     * A deleted account takes its profile picture with it, once the deletion is committed.
+     */
+    protected static function booted(): void
+    {
+        static::deleted(function (User $user): void {
+            $path = $user->avatar_path;
+            if ($path) {
+                DB::afterCommit(fn () => Storage::disk(self::AVATAR_DISK)->delete($path));
+            }
+        });
+    }
+
+    /**
+     * Identifies the current picture. Every upload gets a new random file name, so the version changes with the picture.
+     */
+    public function avatarVersion(): ?string
+    {
+        return $this->avatar_path ? pathinfo($this->avatar_path, PATHINFO_FILENAME) : null;
+    }
+
+    /**
+     * A signed, non-expiring link to the profile picture, or null when there is none. The link carries the picture's
+     * version, so it changes whenever the picture does and stops resolving once the picture is replaced or removed.
+     */
+    public function avatarUrl(): ?string
+    {
+        if (! $this->avatar_path) {
+            return null;
+        }
+
+        return URL::signedRoute('user.avatar', ['user' => $this->id, 'version' => $this->avatarVersion()]);
+    }
 
     /**
      * Get the attributes that should be cast.

@@ -7,6 +7,8 @@ export interface AuthUser {
   last_name?: string | null;
   phone?: string | null;
   gender?: string | null;
+  /** Signed link to the profile photo; null shows the initials instead. Changes whenever the photo does. */
+  avatar_url?: string | null;
   email_verified_at: string | null;
   account_type: string | null;
   /** Vetting state for scout accounts; scouts can only view athletes once approved. */

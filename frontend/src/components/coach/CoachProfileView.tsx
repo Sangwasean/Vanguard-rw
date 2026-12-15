@@ -67,7 +67,7 @@ export function CoachProfileView({ coachId }: { coachId: string }) {
       <section className="card relative overflow-hidden p-6 sm:p-8">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pitch via-pitch to-sun" aria-hidden="true" />
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-          <Avatar name={profile.name} size="lg" />
+          <Avatar name={profile.name} src={profile.avatarUrl} size="lg" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-extrabold sm:text-3xl">{profile.name}</h1>
