@@ -27,6 +27,30 @@ import { PageHeader } from '@/components/layout/PageHeader';
 /** Select value for hosting as the organiser rather than a club (Radix Select items cannot use an empty value). */
 const HOST_SELF = 'SELF';
 
+/** Who hosts a match: the registrar's team, the opponent, or a neutral venue or another host. */
+type MatchHost = 'HOME' | 'AWAY' | 'OTHER';
+
+function initialMatchHost(event?: ApiEvent): MatchHost {
+  if (!event || event.host === event.organization?.name) return 'HOME';
+  return event.host === event.opponentOrganization?.name ? 'AWAY' : 'OTHER';
+}
+
+/**
+ * The form fields that change when a club hosts: its name, and its province, district and sector as the venue's
+ * area. A pin dropped for a different area no longer fits, so it is cleared.
+ */
+function hostedBy(org: Org, current: Form): Partial<Form> {
+  const sector = org.sector ?? '';
+  const moved = current.district !== org.district || current.sector !== sector;
+  return {
+    host: org.name,
+    province: org.province || current.province,
+    district: org.district || current.district,
+    sector,
+    ...(moved ? { lat: null, lng: null } : {}),
+  };
+}
+
 /**
  * Creates an event, or edits one when `event` is given. Needs a signed-in host; the page gates who sees it.
  */
@@ -43,6 +67,8 @@ export function EventForm({ event }: { event?: ApiEvent }) {
   const [myOrgs, setMyOrgs] = useState<Org[]>([]);
   const [opponentOrgs, setOpponentOrgs] = useState<Org[]>([]);
   const [matchSetupResult, setMatchSetupResult] = useState<{ key: string; setup: MatchSetup | null } | null>(null);
+  const [matchHost, setMatchHost] = useState<MatchHost>(() => initialMatchHost(event));
+  const [myOrgsLoaded, setMyOrgsLoaded] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const role = apiRole(apiUser);
   const matchSetupKey = role === 'REGISTRAR' && f.type === 'MATCH' && f.sport && f.organizationSlug && f.opponentOrganizationSlug && f.organizationSlug !== f.opponentOrganizationSlug
@@ -56,15 +82,27 @@ export function EventForm({ event }: { event?: ApiEvent }) {
     let active = true;
     const managed = role === 'REGISTRAR' ? getRegistrarOrganizations(accessToken) : getMyOrganizations(accessToken);
     managed
-      .then((orgs) => { if (active) setMyOrgs(orgs); })
-      .catch(() => { /* hosting as a club is optional; the organiser can still publish */ });
+      .then((orgs) => {
+        if (!active) return;
+        setMyOrgs(orgs);
+        // Registrars only set up matches, so the form starts as one.
+        if (role === 'REGISTRAR' && !editing) setF((current) => (current.type ? current : { ...current, type: 'MATCH' }));
+        // A registrar for a single club plays every match as that club, so start the form with it.
+        if (role === 'REGISTRAR' && !editing && orgs.length === 1) {
+          const [team] = orgs;
+          setF((current) => (current.organizationSlug ? current : { ...current, organizationSlug: team.slug, ...hostedBy(team, current) }));
+          if (DISTRICT_CENTER[team.district]) setFocus(DISTRICT_CENTER[team.district]);
+        }
+      })
+      .catch(() => { /* hosting as a club is optional; the organiser can still publish */ })
+      .finally(() => { if (active) setMyOrgsLoaded(true); });
     if (role === 'REGISTRAR') {
       getOrgs()
         .then((orgs) => { if (active) setOpponentOrgs(orgs); })
         .catch(() => { if (active) setOpponentOrgs([]); });
     }
     return () => { active = false; };
-  }, [accessToken, role]);
+  }, [accessToken, role, editing]);
 
   useEffect(() => {
     if (!accessToken || role !== 'REGISTRAR' || f.type !== 'MATCH' || !f.sport || !f.organizationSlug || !f.opponentOrganizationSlug || f.organizationSlug === f.opponentOrganizationSlug) {
@@ -89,23 +127,60 @@ export function EventForm({ event }: { event?: ApiEvent }) {
     return () => { active = false; };
   }, [accessToken, role, f.type, f.sport, f.organizationSlug, f.opponentOrganizationSlug, event?.id]);
 
+  const findOrg = (slug: string) => [...myOrgs, ...opponentOrgs].find((org) => org.slug === slug);
+
+  /** Points the map at a hosting club's district, so the registrar only has to pin the exact pitch. */
+  function focusOn(org: Org | undefined) {
+    if (org && DISTRICT_CENTER[org.district]) setFocus(DISTRICT_CENTER[org.district]);
+  }
+
   function chooseOrganization(choice: string) {
-    const org = [...myOrgs, ...opponentOrgs].find((o) => o.slug === choice);
+    const org = findOrg(choice);
     const savedOrganization = event?.organization?.slug === choice ? event.organization : null;
+    if (f.type === 'MATCH') {
+      setF((p) => ({
+        ...p, organizationSlug: org?.slug ?? savedOrganization?.slug ?? '', lineups: [], registrarIds: [],
+        ...(matchHost === 'HOME' && org ? hostedBy(org, p) : {}),
+      }));
+      if (matchHost === 'HOME') focusOn(org);
+      return;
+    }
     setF((p) => ({ ...p, organizationSlug: org?.slug ?? savedOrganization?.slug ?? '', host: org?.name ?? savedOrganization?.name ?? p.host, lineups: [], registrarIds: [] }));
+  }
+
+  function chooseOpponent(choice: string) {
+    const org = findOrg(choice);
+    setF((p) => ({
+      ...p, opponentOrganizationSlug: choice, lineups: [], registrarIds: [],
+      ...(matchHost === 'AWAY' && org ? hostedBy(org, p) : {}),
+    }));
+    if (matchHost === 'AWAY') focusOn(org);
+  }
+
+  function chooseMatchHost(choice: MatchHost) {
+    setMatchHost(choice);
+    const org = choice === 'HOME' ? findOrg(f.organizationSlug) : choice === 'AWAY' ? findOrg(f.opponentOrganizationSlug) : undefined;
+    if (org) {
+      setF((p) => ({ ...p, ...hostedBy(org, p) }));
+      focusOn(org);
+      return;
+    }
+    // Another host: keep a name the registrar typed, but not a team name carried over from a team choice.
+    const teamNames = [findOrg(f.organizationSlug)?.name, findOrg(f.opponentOrganizationSlug)?.name];
+    if (choice === 'OTHER' && teamNames.includes(f.host)) set('host', '');
   }
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
   const today = localDateString();
-  // Registrars may choose either participant first. The backend verifies that
-  // they are appointed to at least one of the two selected organizations.
-  const hostChoices = [...opponentOrgs];
-  for (const organization of myOrgs) {
-    if (!hostChoices.some((candidate) => candidate.slug === organization.slug)) hostChoices.push(organization);
+  // A registrar's own team is one of the clubs they are appointed to (the API checks this too). A match saved earlier
+  // keeps its team listed even if the appointment has since changed.
+  const teamChoices = [...myOrgs];
+  if (event?.organization && !teamChoices.some((organization) => organization.slug === event.organization?.slug)) {
+    teamChoices.push({ slug: event.organization.slug, name: event.organization.name } as Org);
   }
-  if (event?.organization && !hostChoices.some((organization) => organization.slug === event.organization?.slug)) {
-    hostChoices.push({ slug: event.organization.slug, name: event.organization.name } as Org);
-  }
+  const homeName = findOrg(f.organizationSlug)?.name ?? (event?.organization?.slug === f.organizationSlug ? event.organization.name : '');
+  const awayName = findOrg(f.opponentOrganizationSlug)?.name ?? (event?.opponentOrganization?.slug === f.opponentOrganizationSlug ? event.opponentOrganization.name : '');
+  const orgLabel = (org: Org) => (org.type ? `${org.name} (${org.type.toLowerCase()})` : org.name);
   const opponentChoices = [...opponentOrgs];
   if (event?.opponentOrganization && !opponentChoices.some((organization) => organization.slug === event.opponentOrganization?.slug)) {
     opponentChoices.push({ slug: event.opponentOrganization.slug, name: event.opponentOrganization.name } as Org);
@@ -168,7 +243,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             <Link href={`/events/${saved.id}`} className={buttonClass('primary', 'md')}>{saved.type === 'MATCH' ? 'Preview match' : 'View event'}</Link>
             <Link href="/dashboard" className={buttonClass('outline', 'md')}>Back to dashboard</Link>
             {!editing && (
-              <button type="button" onClick={() => { setSaved(null); setF(emptyEventForm); setErrors({}); }} className={buttonClass('ghost', 'md')}>Create another event</button>
+              <button type="button" onClick={() => { setSaved(null); setF(role === 'REGISTRAR' ? { ...emptyEventForm, type: 'MATCH' } : emptyEventForm); setMatchHost('HOME'); setErrors({}); }} className={buttonClass('ghost', 'md')}>Create another event</button>
             )}
           </div>
         </div>
@@ -216,8 +291,40 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             </Field>
             {f.type === 'MATCH' ? (
               <>
-                <SelectField id={fid('organizationSlug')} label="First participant" placeholder="Choose a club, academy or organisation" value={f.organizationSlug} onValueChange={chooseOrganization} options={hostChoices.map((org) => ({ value: org.slug, label: org.type ? `${org.name} (${org.type.toLowerCase()})` : org.name }))} error={errors.organizationSlug} />
-                <SelectField id={fid('opponentOrganizationSlug')} label="Second participant" placeholder="Choose the other participant" value={f.opponentOrganizationSlug} onValueChange={(value) => setF((current) => ({ ...current, opponentOrganizationSlug: value, lineups: [], registrarIds: [] }))} options={opponentChoices.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: org.type ? `${org.name} (${org.type.toLowerCase()})` : org.name }))} error={errors.opponentOrganizationSlug} />
+                <div>
+                  <SelectField id={fid('organizationSlug')} label="Your team" placeholder={myOrgsLoaded ? 'Choose your club or academy' : 'Loading your clubs…'} value={f.organizationSlug} onValueChange={chooseOrganization} options={teamChoices.map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.organizationSlug} disabled={teamChoices.length === 0} />
+                  <p className="mt-1 text-xs text-mute">
+                    {myOrgsLoaded && teamChoices.length === 0
+                      ? 'You are not a registrar for any club or academy yet. Ask a club admin to appoint you, then come back to set up its matches.'
+                      : 'The clubs and academies you are a registrar for. Your team is the home side on the scoreboard.'}
+                  </p>
+                </div>
+                <SelectField id={fid('opponentOrganizationSlug')} label="Opponent" placeholder="Choose the club or academy you are playing" value={f.opponentOrganizationSlug} onValueChange={chooseOpponent} options={opponentChoices.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.opponentOrganizationSlug} />
+                <div className="space-y-2">
+                  <SelectField<MatchHost>
+                    id={fid('matchHost')}
+                    label="Hosted by"
+                    value={matchHost}
+                    onValueChange={chooseMatchHost}
+                    options={[
+                      { value: 'HOME', label: homeName ? `${homeName} (your team)` : 'Your team' },
+                      { value: 'AWAY', label: awayName ? `${awayName} (opponent)` : 'The opponent' },
+                      { value: 'OTHER', label: 'A neutral venue or another host' },
+                    ]}
+                  />
+                  {matchHost === 'OTHER' ? (
+                    <Field id={fid('host')} label="Host name" error={errors.host} hint="The federation, school, stadium or organiser running the match. Set the venue under Where below.">
+                      <input id={fid('host')} className="field" placeholder="e.g. Amahoro Stadium or FERWAFA" value={f.host} onChange={(e) => set('host', e.target.value)} {...ariaErr(fid('host'), errors.host)} />
+                    </Field>
+                  ) : (
+                    <p className="text-xs text-mute">
+                      {(matchHost === 'HOME' ? homeName : awayName)
+                        ? `Where is filled in from ${matchHost === 'HOME' ? homeName : awayName}'s address. Add the ground's name and pin the exact pitch on the map.`
+                        : `Choose ${matchHost === 'HOME' ? 'your team' : 'the opponent'} to fill in where the match is played.`}
+                    </p>
+                  )}
+                  {matchHost !== 'OTHER' && errors.host && <p role="alert" className="text-sm text-danger">{errors.host}</p>}
+                </div>
                 {f.organizationSlug && f.opponentOrganizationSlug && (
                   <div className="space-y-4 rounded-xl border border-line p-4 sm:col-span-2">
                     <h3 className="font-semibold">Registrars</h3>
@@ -264,9 +371,11 @@ export function EventForm({ event }: { event?: ApiEvent }) {
                 error={errors.organizationSlug}
               />
             )}
-            <Field id={fid('host')} label="Hosted by" error={errors.host}>
-              <input id={fid('host')} className="field" placeholder="Academy, club or organiser name" value={f.host} readOnly={f.type === 'MATCH'} onChange={(e) => set('host', e.target.value)} {...ariaErr(fid('host'), errors.host)} />
-            </Field>
+            {f.type !== 'MATCH' && (
+              <Field id={fid('host')} label="Hosted by" error={errors.host}>
+                <input id={fid('host')} className="field" placeholder="Academy, club or organiser name" value={f.host} onChange={(e) => set('host', e.target.value)} {...ariaErr(fid('host'), errors.host)} />
+              </Field>
+            )}
           </fieldset>
 
           <fieldset className="panel space-y-4 p-4">
