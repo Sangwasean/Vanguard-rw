@@ -37,6 +37,8 @@ export default function EventsMap({
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        // The site sends no Referer by default; OpenStreetMap refuses tiles without one, so tiles send the site origin.
+        referrerPolicy="strict-origin-when-cross-origin"
       />
       {events.map((e) => e.lat === null || e.lng === null ? null : (
         <Marker key={e.id} position={[e.lat, e.lng]} icon={pin(e.type)}>
