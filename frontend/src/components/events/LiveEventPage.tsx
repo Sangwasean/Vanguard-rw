@@ -30,7 +30,7 @@ export function LiveEventPage({ id }: { id: string }) {
     try {
       const started = await startMatch(accessToken, event.id);
       setEvent(started);
-      if (started.sport === 'BASKETBALL') router.push(`/events/${started.id}/game-board`);
+      router.push(`/events/${started.id}/game-board`);
     } catch (cause) {
       setStartFailure(cause instanceof Error ? cause.message : 'Could not start this match.');
     } finally {
@@ -97,7 +97,7 @@ export function LiveEventPage({ id }: { id: string }) {
                 {event.type === 'MATCH' && !event.cancelled && !event.startedAt && (
                   <button type="button" onClick={() => void start()} disabled={starting} className={buttonClass('primary', 'sm')}><Play className="h-4 w-4" aria-hidden="true" />{starting ? 'Starting…' : 'Start match'}</button>
                 )}
-                {event.type === 'MATCH' && event.sport === 'BASKETBALL' && event.startedAt && (
+                {event.type === 'MATCH' && ['BASKETBALL', 'SOCCER'].includes(event.sport) && event.startedAt && (
                   <Link href={`/events/${event.id}/game-board`} className={buttonClass('primary', 'sm')}>Open game board</Link>
                 )}
                 <CancelEventButton event={event} onCancelled={(updated) => setEvent({ ...updated, canViewHostRegistrations: event.canViewHostRegistrations })} />

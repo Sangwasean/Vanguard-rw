@@ -44,7 +44,13 @@ class AthleteGamesController extends Controller
                         'name' => trim("{$entry->athlete->first_name} {$entry->athlete->last_name}"),
                         'jerseyNumber' => (int) $entry->jersey_number,
                     ],
-                    'stats' => [
+                    'stats' => $event->sport === 'SOCCER' ? [
+                        'goals' => (int) ($stats['goals'] ?? 0),
+                        'assists' => (int) ($stats['assists'] ?? 0),
+                        'clean_sheets' => (int) ($stats['clean_sheets'] ?? 0),
+                        'yellow_cards' => (int) ($stats['yellow_cards'] ?? 0),
+                        'red_cards' => (int) ($stats['red_cards'] ?? 0),
+                    ] : [
                         'points' => (int) ($stats['points'] ?? 0),
                         'rebounds' => (int) ($stats['rebounds'] ?? 0),
                         'assists' => (int) ($stats['assists'] ?? 0),

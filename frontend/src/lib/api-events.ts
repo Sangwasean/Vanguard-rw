@@ -34,11 +34,26 @@ export interface BasketballGameAction {
   registrarName: string; createdAt: string;
 }
 export interface BasketballGameBoard {
-  eventId: string; home: { slug: string; name: string }; away: { slug: string; name: string };
+  eventId: string; sport: SportKey; home: { slug: string; name: string }; away: { slug: string; name: string };
   period: number; secondsRemaining: number; status: 'RUNNING' | 'PAUSED' | 'FINAL'; clockStartedAt: string | null;
   homeScore: number; awayScore: number;
   lineups: { athleteId: string; name: string; jerseyNumber: number; organizationSlug: string; organizationName: string }[];
   playerStats: Record<string, BasketballPlayerStats>; actions: BasketballGameAction[];
+}
+
+export type SoccerStat = 'GOAL' | 'ASSIST' | 'YELLOW_CARD' | 'RED_CARD';
+export interface SoccerPlayerStats { goals: number; assists: number; clean_sheets: number; yellow_cards: number; red_cards: number }
+export interface SoccerGameAction {
+  id: string; action: SoccerStat; points: number; period: number; secondsRemaining: number;
+  athleteId: string; athleteName: string; jerseyNumber: number; organizationSlug: string; organizationName: string;
+  registrarName: string; createdAt: string;
+}
+export interface SoccerGameBoard {
+  eventId: string; sport: 'SOCCER'; home: { slug: string; name: string }; away: { slug: string; name: string };
+  period: number; secondsRemaining: number; status: 'RUNNING' | 'PAUSED' | 'FINAL'; clockStartedAt: string | null;
+  homeScore: number; awayScore: number;
+  lineups: { athleteId: string; name: string; jerseyNumber: number; organizationSlug: string; organizationName: string }[];
+  playerStats: Record<string, SoccerPlayerStats>; actions: SoccerGameAction[];
 }
 
 export interface AthleteGame {
@@ -53,7 +68,7 @@ export interface AthleteGame {
   opponentScore: number;
   result: 'WIN' | 'LOSS' | 'DRAW';
   athlete: { id: string; name: string; jerseyNumber: number };
-  stats: BasketballPlayerStats;
+  stats: Record<string, number>;
 }
 
 export interface RegistrarGame {
@@ -155,6 +170,11 @@ export async function getBasketballGameBoard(token: string, eventId: string): Pr
   return data;
 }
 
+export async function getMatchGameBoardSport(token: string, eventId: string): Promise<SportKey> {
+  const { data } = await request<{ data: { sport: SportKey } }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board`, undefined, token);
+  return data.sport;
+}
+
 export async function recordBasketballAction(token: string, eventId: string, action: Pick<BasketballGameAction, 'action' | 'athleteId' | 'organizationSlug'>): Promise<BasketballGameBoard> {
   const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/actions`, action, token, 'POST');
   return data;
@@ -162,6 +182,21 @@ export async function recordBasketballAction(token: string, eventId: string, act
 
 export async function updateBasketballClock(token: string, eventId: string, update: { period: number; secondsRemaining: number; status: BasketballGameBoard['status'] }): Promise<BasketballGameBoard> {
   const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/clock`, update, token, 'PATCH');
+  return data;
+}
+
+export async function getSoccerGameBoard(token: string, eventId: string): Promise<SoccerGameBoard> {
+  const { data } = await request<{ data: SoccerGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board`, undefined, token);
+  return data;
+}
+
+export async function recordSoccerAction(token: string, eventId: string, action: Pick<SoccerGameAction, 'action' | 'athleteId' | 'organizationSlug'>): Promise<SoccerGameBoard> {
+  const { data } = await request<{ data: SoccerGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/actions`, action, token, 'POST');
+  return data;
+}
+
+export async function updateSoccerClock(token: string, eventId: string, update: { period: number; secondsRemaining: number; status: SoccerGameBoard['status'] }): Promise<SoccerGameBoard> {
+  const { data } = await request<{ data: SoccerGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/clock`, update, token, 'PATCH');
   return data;
 }
 

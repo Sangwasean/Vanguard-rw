@@ -181,7 +181,7 @@ export function RankingsPage() {
       <PageHeader
         icon={Trophy}
         title="Rankings"
-        description="Athletes are ranked only against others in the same sport, age group and category, using statistics recorded by club registrars."
+        description="Athletes are ranked only against others in the same sport, age group and category, using statistics from completed match boards for soccer and basketball."
       />
 
       {/* Filters */}
@@ -289,8 +289,8 @@ export function RankingsPage() {
             <Trophy className="mx-auto size-8 text-line" aria-hidden="true" />
             <p className="mt-2 font-semibold">No ranked {SPORT_CONFIG[state.sport].label.toLowerCase()} athletes{state.district ? ` in ${state.district}` : ''} for {season} yet.</p>
             <p className="mt-1 text-sm text-mute">
-              {state.sport === 'BASKETBALL'
-                ? `Basketball players qualify after appearing in ${definition?.minSample ?? 1} finalized ${definition?.minSample === 1 ? 'game' : 'games'} in this season. Their game-board stats are added when a registrar ends each game.`
+              {state.sport === 'BASKETBALL' || state.sport === 'SOCCER'
+                ? `${SPORT_CONFIG[state.sport].label} players qualify after appearing in ${definition?.minSample ?? 1} finalized ${definition?.minSample === 1 ? 'match' : 'matches'} in this season. Their game-board stats are added when a registrar ends each match.`
                 : 'Athletes appear once enough statistics have been recorded for this season.'}
             </p>
           </div>

@@ -10,7 +10,7 @@ use InvalidArgumentException;
  * Every formula is a simple, explainable "per match" style number so families, scouts and registrars can check it
  * by hand. Each sport has a minimum sample; basketball rankings include players after their first finalized game.
  *
- * - Soccer: (goals + 0.75 × assists + 0.6 × clean sheets) ÷ matches. Clean sheets count for goalkeepers and defenders.
+ * - Soccer: (goals + 0.75 × assists + 0.6 × clean sheets) ÷ matches. Game-board rankings start after one finalized match.
  * - Basketball: (points + 1.2 × rebounds + 1.5 × assists) ÷ games.
  * - Volleyball: (kills + 1.5 × blocks + 1.5 × aces) ÷ matches.
  * - Handball: (goals + 0.75 × assists + 0.5 × saves) ÷ matches.
@@ -41,8 +41,8 @@ class SportStatistics
                 'ratingLabel' => 'Goal contributions per match',
                 'higherIsBetter' => true,
                 'sampleKey' => 'matches',
-                'minSample' => 3,
-                'explanation' => 'Goals, plus 0.75 for each assist and 0.6 for each clean sheet, divided by matches played. At least 3 matches are needed to be ranked.',
+                'minSample' => 1,
+                'explanation' => 'Goals, plus 0.75 for each assist and 0.6 for each clean sheet, divided by matches played. Players are ranked after their first finalized match.',
             ],
             'BASKETBALL' => [
                 'metrics' => [

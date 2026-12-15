@@ -7,7 +7,7 @@ import { useSession } from '@/lib/session';
 import { NoticeCard } from '@/components/layout/PageHeader';
 import { buttonClass } from '@/lib/ui';
 
-const statItems: { key: keyof AthleteGame['stats']; label: string }[] = [
+const basketballStatItems: { key: string; label: string }[] = [
   { key: 'points', label: 'PTS' },
   { key: 'rebounds', label: 'REB' },
   { key: 'assists', label: 'AST' },
@@ -15,6 +15,13 @@ const statItems: { key: keyof AthleteGame['stats']; label: string }[] = [
   { key: 'blocks', label: 'BLK' },
   { key: 'turnovers', label: 'TO' },
   { key: 'fouls', label: 'FLS' },
+];
+const soccerStatItems: { key: string; label: string }[] = [
+  { key: 'goals', label: 'G' },
+  { key: 'assists', label: 'AST' },
+  { key: 'clean_sheets', label: 'CS' },
+  { key: 'yellow_cards', label: 'YC' },
+  { key: 'red_cards', label: 'RC' },
 ];
 
 export function MyGames() {
@@ -56,8 +63,8 @@ export function MyGames() {
           </div>
           <div className="p-5">
             <p className="mb-3 text-sm font-semibold">#{game.athlete.jerseyNumber} {game.athlete.name}</p>
-            <dl className="grid grid-cols-3 gap-2 sm:grid-cols-7">
-              {statItems.map(({ key, label }) => <div key={key} className="rounded-xl bg-canvas p-3 text-center"><dt className="text-[10px] font-bold tracking-wide text-mute">{label}</dt><dd className="mt-1 text-lg font-extrabold tabular-nums">{game.stats[key]}</dd></div>)}
+            <dl className={`grid grid-cols-3 gap-2 ${game.sport === 'SOCCER' ? 'sm:grid-cols-5' : 'sm:grid-cols-7'}`}>
+              {(game.sport === 'SOCCER' ? soccerStatItems : basketballStatItems).map(({ key, label }) => <div key={key} className="rounded-xl bg-canvas p-3 text-center"><dt className="text-[10px] font-bold tracking-wide text-mute">{label}</dt><dd className="mt-1 text-lg font-extrabold tabular-nums">{game.stats[key] ?? 0}</dd></div>)}
             </dl>
           </div>
         </article>
