@@ -199,6 +199,22 @@ final class GameBoardRules
     }
 
     /**
+     * The side that has won a volleyball set: first to the set's target with a two-point lead. Null while it is
+     * still being played.
+     *
+     * @param  array{home: int, away: int}  $score
+     * @return 'home'|'away'|null
+     */
+    public static function setWinner(string $sport, int $set, array $score): ?string
+    {
+        $target = self::setTarget($sport, $set);
+        $leader = $score['home'] >= $score['away'] ? 'home' : 'away';
+        $trailer = $leader === 'home' ? 'away' : 'home';
+
+        return $target !== null && $score[$leader] >= $target && $score[$leader] - $score[$trailer] >= 2 ? $leader : null;
+    }
+
+    /**
      * @return StatRule
      */
     private static function stat(string $key, string $label, string $short, bool $derived = false): array

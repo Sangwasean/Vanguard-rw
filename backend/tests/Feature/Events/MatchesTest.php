@@ -51,23 +51,44 @@ it('runs volleyball in sets, with errors scoring for the other side', function (
     $play = fn (Organization $team, ?AthleteProfile $athlete, string $action) => $this->postJson("/api/v1/events/{$event->id}/game-board/actions", [
         'organizationSlug' => $team->slug, 'athleteId' => $athlete?->id, 'action' => $action,
     ]);
-    $clock = fn (int $period, string $status) => $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", ['period' => $period, 'status' => $status]);
+    // The client sends the period and status it last saw, so a stale device is refused.
+    $clock = function (int $period, string $status, ?int $expectedPeriod = null) use ($event) {
+        $board = $event->gameBoard()->sole();
+
+        return $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", [
+            'period' => $period, 'status' => $status, 'expectedPeriod' => $expectedPeriod ?? $board->period, 'expectedStatus' => $board->status,
+        ]);
+    };
+    // Long rallies are skipped by writing the set score straight onto the board.
+    $setScore = function (int $home, int $away) use ($event): void {
+        $board = $event->gameBoard()->sole();
+        $scores = $board->periodScores();
+        $scores[$board->period - 1] = ['home' => $home, 'away' => $away];
+        $board->update(['period_scores' => $scores]);
+    };
 
     $play($home, $hitter, 'KILL')->assertOk();
-    $play($away, $setter, 'ERROR')->assertOk()->assertJsonPath('data.periodScores.0', ['home' => 2, 'away' => 0]);
+    $firstSetPlay = $play($away, $setter, 'ERROR')->assertOk()->assertJsonPath('data.periodScores.0', ['home' => 2, 'away' => 0])->json('data.actions.0.id');
     $play($away, null, 'KILL')->assertUnprocessable();
     $play($away, null, 'TEAM_POINT')->assertOk();
     $play($away, null, 'TEAM_POINT')->assertOk();
-    $clock(2, 'PAUSED')->assertUnprocessable();
+    $clock(2, 'PAUSED')->assertUnprocessable()->assertJsonPath('detail', 'Set 1 is not over yet: a team needs 25 points and a two-point lead.');
 
+    // A set needs 25 points and a two-point lead.
+    $setScore(24, 24);
+    $play($home, $hitter, 'KILL')->assertOk()->assertJsonPath('data.periodScores.0', ['home' => 25, 'away' => 24]);
+    $clock(2, 'PAUSED')->assertUnprocessable();
     $play($home, $hitter, 'KILL')->assertOk();
+    $clock(2, 'PAUSED', expectedPeriod: 2)->assertConflict()
+        ->assertJsonPath('detail', 'The board was updated on another device. Check the latest score and try again.');
     $clock(2, 'PAUSED')->assertOk()->assertJsonPath('data.homeScore', 1)->assertJsonPath('data.awayScore', 0);
     $clock(3, 'PAUSED')->assertUnprocessable();
+    $this->deleteJson("/api/v1/events/{$event->id}/game-board/actions/{$firstSetPlay}")->assertConflict();
 
     $play($away, null, 'TEAM_POINT')->assertOk();
-    // Ending the match closes the set in play: one set each would be level, so it is refused.
+    // Ending the match closes the set in play, which is not over yet.
     $clock(2, 'FINAL')->assertUnprocessable();
-    $play($home, $hitter, 'KILL')->assertOk();
+    $setScore(24, 1);
     $play($home, $hitter, 'KILL')->assertOk();
     $clock(2, 'FINAL')->assertOk()
         ->assertJsonPath('data.status', 'FINAL')

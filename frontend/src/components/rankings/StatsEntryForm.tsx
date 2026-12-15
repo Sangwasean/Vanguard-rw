@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CheckCircle2, ClipboardList, Trash2 } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
+import { GAME_BOARD_SPORTS } from '@/lib/api-events';
 import {
   deleteStatLine,
   formatRating,
@@ -21,7 +22,8 @@ import { RankBadge } from './RankBadge';
 
 /**
  * Lets a registrar record or update one season of statistics per sport for an athlete they manage.
- * Only registrar-recorded statistics count towards rankings, so the form validates against the sport's limits.
+ * For tennis and swimming these statistics are what rankings use, so the form validates against the sport's limits. Team
+ * sports rank from the game boards of finished matches instead; their lines here only show on the profile.
  */
 export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; athleteSlug: string; sports: SportKey[] }) {
   const [reference, setReference] = useState<StatMetricsReference | null>(null);
@@ -144,6 +146,11 @@ export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; 
         {definition && (
           <>
             <p className="rounded-xl bg-chalk p-3 text-xs text-mute">{definition.explanation}</p>
+            {GAME_BOARD_SPORTS.includes(sport as SportKey) && (
+              <p role="note" className="rounded-xl border border-sun/40 bg-sun/10 p-3 text-xs text-ink">
+                {SPORT_CONFIG[sport as SportKey].label} rankings come from the game boards of finished matches. Statistics saved here show on the athlete&apos;s profile but do not change their ranking.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               {definition.metrics.map((metric) => {
                 const fieldId = `stats-${athleteSlug}-${metric.key}`;

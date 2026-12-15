@@ -104,7 +104,7 @@ it('records, undoes and finalizes soccer plays without touching registrar-entere
         ->assertJsonCount(1, 'data.actions');
     expect($statsOf($undone, $striker)['goals'])->toBe(1);
 
-    $final = $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", ['period' => 2, 'secondsRemaining' => 0, 'status' => 'FINAL'])
+    $final = $this->patchJson("/api/v1/events/{$event->id}/game-board/clock", ['period' => 2, 'secondsRemaining' => 0, 'status' => 'FINAL', 'expectedPeriod' => 1, 'expectedStatus' => 'PAUSED'])
         ->assertOk();
     // Only goalkeepers and defenders get a clean sheet, and only when their team concedes nothing.
     expect($statsOf($final, $keeper)['clean_sheets'])->toBe(1)

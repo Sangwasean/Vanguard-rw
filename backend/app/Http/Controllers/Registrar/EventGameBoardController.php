@@ -115,6 +115,12 @@ class EventGameBoardController extends Controller
             abort_if($index === false, 404, 'This play is no longer on the board.');
             $entry = $log[$index];
             $rule = GameBoardRules::action($event->sport, $entry['action']);
+            $period = (int) ($entry['period'] ?? $board->period);
+            abort_if(
+                GameBoardRules::for($event->sport)['scoring'] === 'SETS' && $period < $board->period,
+                409,
+                "Set {$period} is finished, so its plays can no longer be undone.",
+            );
 
             $key = isset($entry['athleteId']) ? (string) $entry['athleteId'] : null;
             $stats = $board->player_stats ?? [];
@@ -129,7 +135,7 @@ class EventGameBoardController extends Controller
             if ($points > 0) {
                 // Plays recorded before sides were logged scored for the team that made them.
                 $side = $entry['side'] ?? (($entry['organizationSlug'] ?? null) === $event->organization?->slug ? 'home' : 'away');
-                $board->addPoints($event->sport, $side, -$points, (int) ($entry['period'] ?? $board->period));
+                $board->addPoints($event->sport, $side, -$points, $this->periodHolding($board, $side, $points, $period));
             }
 
             array_splice($log, $index, 1);
@@ -154,11 +160,19 @@ class EventGameBoardController extends Controller
             'period' => ['required', 'integer', "between:1,{$rules['periods']}"],
             'secondsRemaining' => $timed ? ['required', 'integer', "between:0,{$rules['periodSeconds']}"] : ['nullable', 'integer'],
             'status' => ['required', Rule::in([EventGameBoard::STATUS_RUNNING, EventGameBoard::STATUS_PAUSED, EventGameBoard::STATUS_FINAL])],
+            'expectedPeriod' => ['required', 'integer'],
+            'expectedStatus' => ['required', Rule::in([EventGameBoard::STATUS_RUNNING, EventGameBoard::STATUS_PAUSED])],
         ]);
 
         $board = DB::transaction(function () use ($event, $data, $rules, $timed, $request): EventGameBoard {
             $board = $this->lockedBoard($event);
             abort_if($board->isFinal(), 409, 'This match has already ended.');
+            // Another registrar's phone may have moved the board on since this one last refreshed.
+            abort_if(
+                (int) $data['expectedPeriod'] !== (int) $board->period || $data['expectedStatus'] !== $board->status,
+                409,
+                'The board was updated on another device. Check the latest score and try again.',
+            );
             abort_if($data['period'] < $board->period, 422, 'A finished period cannot be reopened.');
             abort_if($data['period'] > $board->period + 1, 422, 'Periods are played one at a time.');
 
@@ -185,7 +199,7 @@ class EventGameBoardController extends Controller
             $board->save();
 
             if ($board->isFinal()) {
-                app(GameBoardRankingSync::class)->sync([$event->sport], $request->user()->id);
+                app(GameBoardRankingSync::class)->syncPlayers($event, $request->user()->id);
             }
 
             return $board;
@@ -195,8 +209,9 @@ class EventGameBoardController extends Controller
     }
 
     /**
-     * Volleyball: moving to the next set closes the current one, which needs a winner. Ending the match drops a next
-     * set that was opened but never played.
+     * Volleyball: a set is over once a team reaches 25 points (15 in the fifth set) with a two-point lead. Moving to
+     * the next set needs the current one to be over and the match still undecided. Ending the match needs the set in
+     * play to be over, or not started yet (it is then dropped).
      *
      * @param  array{period: int, status: string}  $data
      */
@@ -205,7 +220,8 @@ class EventGameBoardController extends Controller
         $rules = GameBoardRules::for($event->sport);
         $scores = $board->periodScores();
         $current = $scores[$board->period - 1];
-        $isLevel = $current['home'] === $current['away'];
+        $target = GameBoardRules::setTarget($event->sport, (int) $board->period);
+        $unfinished = "Set {$board->period} is not over yet: a team needs {$target} points and a two-point lead.";
 
         if ($data['status'] === EventGameBoard::STATUS_FINAL) {
             if ($board->period > 1 && $current['home'] === 0 && $current['away'] === 0) {
@@ -214,14 +230,14 @@ class EventGameBoardController extends Controller
                 $board->period = $board->period - 1;
                 $data['period'] = $board->period;
             } else {
-                abort_if($isLevel, 422, 'The current set is level. Record the deciding point before ending the match.');
+                abort_if(GameBoardRules::setWinner($event->sport, (int) $board->period, $current) === null, 422, $unfinished);
             }
 
             return;
         }
 
         if ($data['period'] === $board->period + 1) {
-            abort_if($isLevel, 422, 'A set cannot end level. Record the deciding point first.');
+            abort_if(GameBoardRules::setWinner($event->sport, (int) $board->period, $current) === null, 422, $unfinished);
             $played = array_slice($scores, 0, $board->period);
             $homeSets = count(array_filter($played, fn (array $set): bool => $set['home'] > $set['away']));
             $awaySets = count(array_filter($played, fn (array $set): bool => $set['away'] > $set['home']));
@@ -241,6 +257,26 @@ class EventGameBoardController extends Controller
             $stats[$key]['clean_sheets'] = $conceded === 0 && in_array($position, SportStatistics::CLEAN_SHEET_POSITIONS, true) ? 1 : 0;
         }
         $board->player_stats = $stats;
+    }
+
+    /**
+     * The period to take an undone play's points from: the one it was recorded in, or for boards scored before
+     * periods were tracked, the first period that holds enough of that side's points.
+     */
+    private function periodHolding(EventGameBoard $board, string $side, int $points, int $period): int
+    {
+        $scores = $board->periodScores();
+        if (($scores[$period - 1][$side] ?? 0) >= $points) {
+            return $period;
+        }
+
+        foreach ($scores as $index => $score) {
+            if ($score[$side] >= $points) {
+                return $index + 1;
+            }
+        }
+
+        return $period;
     }
 
     private function lockedBoard(Event $event): EventGameBoard

@@ -100,7 +100,7 @@ export function LiveEventPage({ id }: { id: string }) {
                 {!event.cancelled && !event.startedAt && new Date(event.startsAt) > new Date() && (
                   <Link href={`/events/${event.id}/edit`} className={buttonClass('outline', 'sm')}>Edit</Link>
                 )}
-                {event.type === 'MATCH' && !event.cancelled && !event.startedAt && (
+                {event.type === 'MATCH' && GAME_BOARD_SPORTS.includes(event.sport) && !event.cancelled && !event.startedAt && (
                   <button type="button" onClick={() => void start()} disabled={starting} className={buttonClass('primary', 'sm')}><Play className="h-4 w-4" aria-hidden="true" />{starting ? 'Starting…' : 'Start match'}</button>
                 )}
                 {event.type === 'MATCH' && GAME_BOARD_SPORTS.includes(event.sport) && event.startedAt && (

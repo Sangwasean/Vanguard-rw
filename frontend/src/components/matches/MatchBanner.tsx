@@ -16,6 +16,7 @@ export function MatchBanner({ match, size = 'card', live }: { match: MatchSummar
   const hero = size === 'hero';
   const winner = matchWinner(match);
   const hasScore = match.homeScore !== null && match.awayScore !== null && match.status !== 'UPCOMING';
+  const setInPlay = liveSetScore(match);
 
   return (
     <div
@@ -45,6 +46,12 @@ export function MatchBanner({ match, size = 'card', live }: { match: MatchSummar
               <p className={cn('font-black uppercase text-white/80', hero ? 'text-3xl sm:text-4xl' : 'text-2xl')}>vs</p>
             )}
             {match.scoring === 'SETS' && hasScore && <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/50">Sets</p>}
+            {/* The match centre passes its own live line (period and clock), so the set score shows here on cards only. */}
+            {setInPlay && !live && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-black/30 px-2.5 py-1 text-xs font-bold tabular-nums">
+                <span className="text-white/55">{match.periodLabel ?? 'Set'} {match.period}</span>{setInPlay.home}–{setInPlay.away}
+              </p>
+            )}
             {live}
           </div>
           <Team name={match.away.name} dimmed={winner === 'home'} hero={hero} />
@@ -82,8 +89,19 @@ export function StatusPill({ match, className }: { match: Pick<MatchSummary, 'st
   return <span className={cn('rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white', className)}>{label}</span>;
 }
 
+/** Points in the set being played, for a live volleyball match. */
+function liveSetScore(match: MatchSummary): { home: number; away: number } | null {
+  if (match.status !== 'LIVE' || match.scoring !== 'SETS' || !match.period) return null;
+  return match.periodScores[match.period - 1] ?? { home: 0, away: 0 };
+}
+
 function bannerLabel(match: MatchSummary): string {
   const sport = SPORT_CONFIG[match.sport].label;
+  const setInPlay = liveSetScore(match);
+  if (setInPlay) {
+    const set = `${(match.periodLabel ?? 'Set').toLowerCase()} ${match.period}`;
+    return `${sport}, live: ${match.home.name} ${match.homeScore ?? 0} sets, ${match.away.name} ${match.awayScore ?? 0} sets; ${set} is ${setInPlay.home}–${setInPlay.away}.`;
+  }
   if (match.status === 'FINAL') return `${sport} result: ${match.home.name} ${match.homeScore}, ${match.away.name} ${match.awayScore}.`;
   if (match.status === 'LIVE') return `${sport}, live: ${match.home.name} ${match.homeScore ?? 0}, ${match.away.name} ${match.awayScore ?? 0}.`;
   return `${sport}: ${match.home.name} against ${match.away.name}, ${formatDate(match.startsAt, true)} at ${match.venue}.`;

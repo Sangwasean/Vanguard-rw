@@ -16,7 +16,7 @@ import { Field, ariaErr } from '@/components/wizard/Field';
 import { LocationMapPicker } from './LocationMapPicker';
 import { DatePicker, localDateString } from '@/components/ui/DatePicker';
 import { SelectField } from '@/components/ui/SelectField';
-import { createEvent, getMatchSetup, updateEvent, type ApiEvent, type MatchSetup } from '@/lib/api-events';
+import { createEvent, GAME_BOARD_SPORTS, getMatchSetup, updateEvent, type ApiEvent, type MatchSetup } from '@/lib/api-events';
 import { getMyOrganizations } from '@/lib/api-orgs';
 import { getRegistrarOrganizations } from '@/lib/api-registrars';
 import { getOrgs } from '@/lib/orgs';
@@ -209,7 +209,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField id={fid('type')} label="Event type" placeholder="Select event type" value={f.type} onValueChange={(v) => set('type', v as EventType)} options={(Object.keys(EVENT_TYPE_LABEL) as EventType[]).filter((key) => role === 'REGISTRAR' ? key === 'MATCH' : key !== 'MATCH').map((k) => ({ value: k, label: EVENT_TYPE_LABEL[k] }))} error={errors.type} />
-              <SelectField id={fid('sport')} label={role === 'REGISTRAR' ? 'Sport for this match' : 'Sport'} placeholder={role === 'REGISTRAR' ? 'Choose the match sport' : 'Select sport'} value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
+              <SelectField id={fid('sport')} label={role === 'REGISTRAR' ? 'Sport for this match' : 'Sport'} placeholder={role === 'REGISTRAR' ? 'Choose the match sport' : 'Select sport'} value={f.sport} onValueChange={(v) => set('sport', v as SportKey)} options={(f.type === 'MATCH' ? GAME_BOARD_SPORTS : SPORT_KEYS).map((k) => ({ value: k, label: SPORT_CONFIG[k].label }))} error={errors.sport} />
             </div>
             <Field id={fid('description')} label="Description" error={errors.description} hint={`${f.description.length}/600. What will happen, what to bring, who will be watching.`}>
               <textarea placeholder="What will happen, what to bring, and who will be watching." id={fid('description')} rows={4} className="field py-2" value={f.description} onChange={(e) => set('description', e.target.value)} {...ariaErr(fid('description'), errors.description)} />

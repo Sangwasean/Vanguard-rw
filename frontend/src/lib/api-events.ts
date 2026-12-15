@@ -231,7 +231,13 @@ export async function undoGameAction(token: string, eventId: string, actionId: s
 }
 
 /** Starts or pauses the clock, moves to the next period or set, or ends the match (FINAL). */
-export async function updateGameClock(token: string, eventId: string, update: { period: number; secondsRemaining: number | null; status: GameBoardStatus }): Promise<GameBoard> {
+/**
+ * Moves the clock or the period on. `expectedPeriod` and `expectedStatus` are what this screen last showed: the API
+ * refuses the change (409) when another registrar's device has moved the board on since.
+ */
+export async function updateGameClock(token: string, eventId: string, update: {
+  period: number; secondsRemaining: number | null; status: GameBoardStatus; expectedPeriod: number; expectedStatus: Exclude<GameBoardStatus, 'FINAL'>;
+}): Promise<GameBoard> {
   const { data } = await request<{ data: GameBoard }>(`${gameBoardUrl(eventId)}/clock`, update, token, 'PATCH');
   return data;
 }

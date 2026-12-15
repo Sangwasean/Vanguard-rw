@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ExternalLink, Flag, Pause, Play, RotateCcw, Undo2 } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
@@ -14,6 +14,14 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 const POLL_MS = 4000;
 
+/** The side that has won the volleyball set in play: the set's target reached with a two-point lead. */
+function setWinner(target: number | null, score: { home: number; away: number }): 'home' | 'away' | null {
+  if (target === null) return null;
+  const leader = score.home >= score.away ? 'home' : 'away';
+  const trailer = leader === 'home' ? 'away' : 'home';
+  return score[leader] >= target && score[leader] - score[trailer] >= 2 ? leader : null;
+}
+
 /**
  * The registrars' live score sheet for every game-board sport. The API sends the sport's rules (periods, clock,
  * plays and statistics), so soccer, basketball, volleyball, handball and netball all share this one screen.
@@ -25,17 +33,32 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const [busy, setBusy] = useState(false);
   const [selectedAthlete, setSelectedAthlete] = useState('');
   const [confirmingEnd, setConfirmingEnd] = useState(false);
+  // Set when the board can no longer be read (removed, or access taken away), which stops the background refresh.
+  const [lostAccess, setLostAccess] = useState(false);
+  // Counts plays and clock changes sent from this screen. A background refresh that started before one of them
+  // finished carries an older board, so it is dropped instead of briefly undoing what was just recorded.
+  const changes = useRef(0);
   const now = useNow();
 
   const setBoard = useCallback((fresh: GameBoard) => setBoardState(withLocalClock(fresh)), []);
 
   const load = useCallback(async (quiet = false) => {
     if (!accessToken) return;
+    const startedAt = changes.current;
     try {
-      setBoard(await getGameBoard(accessToken, eventId));
+      const fresh = await getGameBoard(accessToken, eventId);
+      // Odd while a change from this screen is still in flight.
+      if (quiet && (startedAt !== changes.current || changes.current % 2 === 1)) return;
+      setBoard(fresh);
       if (!quiet) setError('');
     } catch (cause) {
-      if (!quiet) setError(cause instanceof AuthApiError ? cause.message : 'Could not load this game board.');
+      const status = cause instanceof AuthApiError ? cause.status : 0;
+      if (status === 403 || status === 404 || status === 401) {
+        setLostAccess(true);
+        setError(cause instanceof AuthApiError ? cause.message : 'This game board is no longer available.');
+      } else if (!quiet) {
+        setError(cause instanceof AuthApiError ? cause.message : 'Could not load this game board.');
+      }
     }
   }, [accessToken, eventId, setBoard]);
 
@@ -50,23 +73,27 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
 
   // Other registrars may be recording on their own phones: keep this board in step while it is on screen.
   useEffect(() => {
-    if (board?.status === 'FINAL') return;
+    if (board?.status === 'FINAL' || lostAccess) return;
     const poll = window.setInterval(() => { if (!document.hidden) void load(true); }, POLL_MS);
     return () => window.clearInterval(poll);
-  }, [load, board?.status]);
+  }, [load, board?.status, lostAccess]);
 
-  async function run(task: () => Promise<GameBoard>, failure: string) {
+  const run = useCallback(async (task: () => Promise<GameBoard>, failure: string) => {
     if (!accessToken || busy) return;
     setBusy(true);
+    changes.current += 1;
     try {
       setBoard(await task());
       setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : failure);
+      // Someone else changed the board first: show them what it looks like now.
+      if (cause instanceof AuthApiError && cause.status === 409) void load(true);
     } finally {
+      changes.current += 1;
       setBusy(false);
     }
-  }
+  }, [accessToken, busy, load, setBoard]);
 
   if (!ready || !board) {
     return (
@@ -86,15 +113,22 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const selected = board.lineups.find((player) => player.athleteId === selectedAthlete) ?? null;
   const playerActions = rules.actions.filter((action) => !action.team);
   const teamActions = rules.actions.filter((action) => action.team);
+  const teamButtons = teamActions.flatMap((action) => (['home', 'away'] as const).map((side) => ({ action, side })));
   const current = board.periodScores[board.period - 1] ?? { home: 0, away: 0 };
   const isLastPeriod = board.period >= rules.periods;
-  const setLeader = current.home === current.away ? null : current.home > current.away ? 'home' : 'away';
-  const setDecidesMatch = isSets && setLeader !== null && rules.setsToWin !== null
-    && (setLeader === 'home' ? board.homeScore : board.awayScore) + 1 >= rules.setsToWin;
+  const wonBy = isSets ? setWinner(rules.setTarget, current) : null;
+  const setIsEmpty = current.home === 0 && current.away === 0;
+  // Sets each team would have if the match ended now; the set in play counts once it is won.
+  const projected = { home: board.homeScore + (wonBy === 'home' ? 1 : 0), away: board.awayScore + (wonBy === 'away' ? 1 : 0) };
+  const setDecidesMatch = wonBy !== null && rules.setsToWin !== null && projected[wonBy] >= rules.setsToWin;
+  const canEndSetsMatch = (wonBy !== null || setIsEmpty) && projected.home !== projected.away;
+  const setRuleHint = rules.setTarget !== null ? `A set ends when a team reaches ${rules.setTarget} points with a two-point lead.` : '';
   const statusLabel = isFinal ? 'Final' : isSets || board.status === 'RUNNING' ? 'Live' : 'Paused';
 
   const setClock = (next: { period: number; secondsRemaining: number | null; status: GameBoardStatus }) =>
-    run(() => updateGameClock(accessToken!, eventId, next), 'Could not update the match.');
+    run(() => updateGameClock(accessToken!, eventId, {
+      ...next, expectedPeriod: board.period, expectedStatus: board.status === 'RUNNING' ? 'RUNNING' : 'PAUSED',
+    }), 'Could not update the match.');
   const record = (action: string, organizationSlug: string, athleteId?: string) =>
     run(() => recordGameAction(accessToken!, eventId, { action, organizationSlug, athleteId }), 'Could not record this play.');
   const undo = (actionId: string) => run(() => undoGameAction(accessToken!, eventId, actionId), 'Could not undo this play.');
@@ -121,7 +155,12 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
           <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-8">
             <TeamScore name={board.home.name} score={board.homeScore} caption={isSets ? 'Sets' : undefined} />
             <div className="text-center">
-              {seconds !== null ? (
+              {isFinal && !isSets ? (
+                <>
+                  <div className="font-display text-3xl font-black uppercase sm:text-5xl">Full time</div>
+                  <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-white/45">Final score</div>
+                </>
+              ) : seconds !== null ? (
                 <>
                   <div className="font-mono text-4xl font-black tabular-nums sm:text-6xl" aria-live="off">{clockLabel(seconds)}</div>
                   <div className="mt-2 text-[10px] font-bold uppercase tracking-widest text-white/45">Match clock</div>
@@ -155,12 +194,27 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
                 </>
               )}
               {isSets && !isLastPeriod && !setDecidesMatch && (
-                <button type="button" disabled={busy || setLeader === null} title={setLeader === null ? 'A set cannot end level.' : undefined} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: null, status: 'RUNNING' })} className="min-h-[44px] rounded-xl bg-emerald-400 px-5 text-sm font-bold text-black disabled:opacity-40">End set {board.period}</button>
+                <button type="button" disabled={busy || wonBy === null} title={wonBy === null ? setRuleHint : undefined} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: null, status: 'RUNNING' })}
+                  className={cn('min-h-[44px] rounded-xl bg-emerald-400 px-5 text-sm font-bold text-black disabled:opacity-40', wonBy && 'ring-4 ring-emerald-400/30')}>
+                  End set {board.period}
+                </button>
               )}
               {(isSets || (isLastPeriod && board.status === 'PAUSED')) && (
-                <button type="button" disabled={busy} onClick={() => setConfirmingEnd(true)} className={cn('inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-sm font-bold disabled:opacity-50', setDecidesMatch || !isSets ? 'bg-white text-black' : 'border border-white/15')}><Flag className="size-4" aria-hidden="true" />End match</button>
+                <button type="button" disabled={busy || (isSets && !canEndSetsMatch)} title={isSets && !canEndSetsMatch ? 'Finish the set in play first; a match cannot end level on sets.' : undefined} onClick={() => setConfirmingEnd(true)}
+                  className={cn('inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-sm font-bold disabled:opacity-40', setDecidesMatch || !isSets ? 'bg-white text-black' : 'border border-white/15')}>
+                  <Flag className="size-4" aria-hidden="true" />End match
+                </button>
               )}
             </div>
+          )}
+          {!isFinal && isSets && (
+            <p className="mt-3 text-center text-xs text-white/55" aria-live="polite">
+              {wonBy
+                ? setDecidesMatch
+                  ? `${board[wonBy].name} have won the match. End it to save the result.`
+                  : `${board[wonBy].name} have won set ${board.period}. End the set to start set ${board.period + 1}.`
+                : setRuleHint}
+            </p>
           )}
           {!isFinal && seconds !== null && board.status === 'RUNNING' && isLastPeriod && (
             <p className="mt-3 text-center text-xs text-white/45">Pause the clock to end the match.</p>
@@ -199,12 +253,12 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
                   <div className="mt-4">
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/45">Points nobody is credited with</p>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      {teamActions.flatMap((action) => (['home', 'away'] as const).map((side) => (
+                      {teamButtons.map(({ action, side }) => (
                         <button key={`${action.key}-${side}`} type="button" disabled={busy} onClick={() => void record(action.key, board[side].slug)}
                           className="min-h-[48px] truncate rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40">
                           {action.label.replace(/\s*\(.*\)$/, '')} · {board[side].name}
                         </button>
-                      )))}
+                      ))}
                     </div>
                   </div>
                 )}
@@ -215,7 +269,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
 
           <aside className="rounded-2xl border border-white/10 bg-[#13211c] p-4 sm:p-5">
             <h2 className="font-extrabold">Play-by-play</h2>
-            <p className="mt-1 text-xs text-white/45">{isFinal ? 'Every play recorded in this match.' : 'Updates live on every open board. Undo a play recorded by mistake.'}</p>
+            <p className="mt-1 text-xs text-white/45">{isFinal ? 'Every play recorded in this match.' : `Updates live on every open board. Undo a play recorded by mistake${isSets ? ' while its set is still in play' : ''}.`}</p>
             <ol className="mt-4 max-h-[640px] space-y-2 overflow-auto pr-1">
               {board.actions.map((play) => (
                 <li key={play.id} className="rounded-xl bg-black/20 p-3">
@@ -226,7 +280,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
                   <p className="mt-1 text-sm font-semibold">{play.athleteName ? <>{play.jerseyNumber !== null && <span className="text-emerald-300">#{play.jerseyNumber} </span>}{play.athleteName} · </> : null}{play.label}</p>
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <p className="min-w-0 truncate text-xs text-white/45">{play.organizationName}{play.registrarName && ` · by ${play.registrarName}`}</p>
-                    {!isFinal && (
+                    {!isFinal && !(isSets && play.period < board.period) && (
                       <button type="button" disabled={busy} onClick={() => void undo(play.id)} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-40" aria-label={`Undo ${play.label}${play.athleteName ? ` by ${play.athleteName}` : ''}`}>
                         <Undo2 className="size-3.5" aria-hidden="true" />Undo
                       </button>
@@ -249,7 +303,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
         onClose={() => setConfirmingEnd(false)}
         onConfirm={() => void setClock({ period: board.period, secondsRemaining: seconds ?? null, status: 'FINAL' })}
       >
-        The final score is {board.home.name} {isSets ? `${board.homeScore + (setLeader === 'home' ? 1 : 0)}` : board.homeScore}–{isSets ? `${board.awayScore + (setLeader === 'away' ? 1 : 0)}` : board.awayScore} {board.away.name}.
+        The final score is {board.home.name} {isSets ? projected.home : board.homeScore}–{isSets ? projected.away : board.awayScore} {board.away.name}{isSets && ' in sets'}.
         Player statistics are added to this season&apos;s rankings, the result is posted to everyone&apos;s feed, and the board can no longer be changed.
       </ConfirmDialog>
     </main>

@@ -8,6 +8,7 @@ use App\Models\AthleteProfile;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\GameBoards\GameBoardRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -72,6 +73,10 @@ class SaveEventRequest extends FormRequest
                 }
 
                 if ($this->input('type') === 'MATCH') {
+                    // Matches are scored live on a game board, which exists for the team sports only.
+                    if (! GameBoardRules::supports((string) $this->input('sport'))) {
+                        $validator->errors()->add('sport', 'Matches can be set up for soccer, basketball, volleyball, handball and netball.');
+                    }
                     if (! $this->hostingOrganization()) {
                         $validator->errors()->add('organizationSlug', 'Choose the first match participant.');
                     }
