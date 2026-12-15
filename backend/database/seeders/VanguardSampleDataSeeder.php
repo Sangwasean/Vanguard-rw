@@ -21,7 +21,7 @@ use RuntimeException;
  */
 class VanguardSampleDataSeeder extends Seeder
 {
-    private const PASSWORD = 'Kdsean@12.';
+    private const PASSWORD = DemoDataSeeder::DEMO_PASSWORD;
 
     /** @var list<string> */
     private const SPORTS = ['SOCCER', 'BASKETBALL', 'VOLLEYBALL', 'HANDBALL', 'SWIMMING', 'NETBALL'];
