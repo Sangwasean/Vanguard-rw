@@ -8,6 +8,7 @@ const V1 = `${API_BASE_URL}/api/v1`;
 export interface OrganizerProfile {
   id: string;
   name: string;
+  avatarUrl: string | null;
   organisation: string;
   bio: string;
   sports: SportKey[];

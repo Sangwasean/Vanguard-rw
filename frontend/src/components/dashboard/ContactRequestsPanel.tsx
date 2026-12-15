@@ -6,6 +6,7 @@ import { CalendarDays, Check, Inbox, X } from 'lucide-react';
 import { decideContactRequest, getContactRequests, type ContactRequestItem } from '@/lib/api-messaging';
 import { buttonClass } from '@/lib/ui';
 import { formatDate, fullName } from '@/lib/utils';
+import { Avatar } from '@/components/ui/Avatar';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { MessageBody } from '@/components/chat/MessageBody';
 import { Empty, Section } from './parts';
@@ -67,6 +68,7 @@ export function ContactRequestsPanel({ token }: { token: string }) {
           {items.map((item) => (
             <li key={item.id} className="py-3 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-center gap-2">
+                <Avatar name={item.requester.name} src={item.requester.avatarUrl} size="xs" />
                 {item.requester.role === 'SCOUT' || item.requester.role === 'COACH' ? (
                   <Link
                     href={`/${item.requester.role === 'SCOUT' ? 'scouts' : 'coaches'}/${item.requester.id}`}

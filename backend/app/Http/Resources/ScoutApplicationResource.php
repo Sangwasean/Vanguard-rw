@@ -33,6 +33,7 @@ class ScoutApplicationResource extends JsonResource
                 'id' => $this->user->id,
                 'name' => trim("{$this->user->first_name} {$this->user->last_name}") ?: null,
                 'email' => $this->user->email,
+                'avatar_url' => $this->user->avatarUrl(),
             ]),
         ];
     }

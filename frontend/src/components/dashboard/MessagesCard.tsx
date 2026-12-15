@@ -41,7 +41,7 @@ export function MessagesCard({ token }: { token: string }) {
           {conversations.slice(0, 4).map((conversation) => (
             <li key={conversation.id}>
               <Link href="/inbox" className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-chalk">
-                <Avatar name={conversation.with.name} size="sm" />
+                <Avatar name={conversation.with.name} src={conversation.with.avatarUrl} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate text-sm font-semibold">{conversation.with.name}</span>

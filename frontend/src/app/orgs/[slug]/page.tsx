@@ -102,7 +102,7 @@ export default async function OrgPage({ params }: Props) {
               <ul className="grid gap-3 sm:grid-cols-2">
                 {org.coaches.map((coach) => (
                   <li key={coach.id} className="panel flex items-center gap-3 p-3">
-                    <Avatar name={coach.name} size="sm" />
+                    <Avatar name={coach.name} src={coach.avatarUrl} size="sm" />
                     <div className="min-w-0">
                       <Link href={`/coaches/${coach.id}`} className="block truncate font-semibold hover:underline">{coach.name}</Link>
                       <p className="truncate text-xs text-mute">{coach.title || 'Coach'}</p>

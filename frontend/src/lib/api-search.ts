@@ -9,6 +9,8 @@ export interface SearchHit {
   kind: SearchHitKind;
   id: string;
   name: string;
+  /** People only: their profile photo, when they have one. */
+  avatarUrl?: string | null;
   subtitle: string;
   verified?: boolean;
 }

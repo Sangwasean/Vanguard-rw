@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, Binoculars, Building2, CalendarDays, ClipboardPen, Search, type LucideIcon } from 'lucide-react';
 import { searchHitHref, searchPeople, type PeopleSearchResults, type SearchHit, type SearchHitKind } from '@/lib/api-search';
 import { canSearchAthletes, useSession } from '@/lib/session';
+import { Avatar } from '@/components/ui/Avatar';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { navigationFor } from './navigation';
 
@@ -150,7 +151,11 @@ function HitGroup({ title, hits, onPick }: { title: string; hits: SearchHit[]; o
           return (
             <li key={`${hit.kind}-${hit.id}`}>
               <Link href={searchHitHref(hit)} onClick={onPick} className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-1.5 text-sm hover:bg-chalk">
-                <Icon className="size-4 shrink-0 text-mute" aria-hidden="true" />
+                {hit.avatarUrl ? (
+                  <Avatar name={hit.name} src={hit.avatarUrl} size="xs" />
+                ) : (
+                  <span className="flex size-7 shrink-0 items-center justify-center" aria-hidden="true"><Icon className="size-4 text-mute" /></span>
+                )}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 font-semibold">
                     <span className="truncate">{hit.name}</span>

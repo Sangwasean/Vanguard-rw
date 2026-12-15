@@ -21,9 +21,9 @@ export interface ContactRequestItem {
   message: string;
   trial: TrialInvite | null;
   athlete: AthleteProfile;
-  requester: { id: string; name: string; role: string | null; verified: boolean };
+  requester: { id: string; name: string; avatarUrl: string | null; role: string | null; verified: boolean };
   /** Null when the viewer is the guardian. Requesters only ever get the guardian's first name. */
-  guardian: { id: string; name: string } | null;
+  guardian: { id: string; name: string; avatarUrl: string | null } | null;
   recipientIsAthlete: boolean;
   conversationId: string | null;
   sentAt: string;
@@ -33,7 +33,7 @@ export interface ContactRequestItem {
 export interface ConversationSummary {
   id: string;
   viewerRole: 'guardian' | 'requester';
-  with: { id: string; name: string; role: string | null; verified: boolean };
+  with: { id: string; name: string; avatarUrl: string | null; role: string | null; verified: boolean };
   guardianName: string;
   recipientIsAthlete: boolean;
   athlete: { slug: string; name: string };
@@ -139,6 +139,7 @@ export function toShellConversation(summary: ConversationSummary, messages: ApiM
   return {
     id: summary.id,
     withName: summary.with.name,
+    withAvatarUrl: summary.with.avatarUrl,
     withRole: viewerIsGuardian
       ? ROLE_NAMES[summary.with.role ?? ''] ?? 'Vanguard member'
       : summary.recipientIsAthlete ? 'Athlete' : `Guardian of ${summary.athlete.name}`,

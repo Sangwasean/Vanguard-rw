@@ -47,7 +47,7 @@ export function canSearchAthletes(apiUser: AuthUser | null): boolean {
 }
 
 /** The signed-in account in display form. `role` is null until onboarding gives the account one. */
-export interface SessionUser { id: string; name: string; role: RoleKey | null }
+export interface SessionUser { id: string; name: string; role: RoleKey | null; avatarUrl: string | null }
 
 interface SessionValue {
   /** Null when nobody is signed in. */
@@ -67,7 +67,7 @@ const Ctx = createContext<SessionValue | null>(null);
 function userFromApi(apiUser: AuthUser): SessionUser {
   const name = [apiUser.first_name, apiUser.last_name].filter(Boolean).join(' ')
     || apiUser.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-  return { id: String(apiUser.id), name: name || apiUser.email, role: apiRole(apiUser) };
+  return { id: String(apiUser.id), name: name || apiUser.email, role: apiRole(apiUser), avatarUrl: apiUser.avatar_url ?? null };
 }
 
 const subscribeToNothing = () => () => {};

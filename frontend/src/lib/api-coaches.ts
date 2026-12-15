@@ -12,6 +12,7 @@ const orgPath = (slug: string) => `${V1}/organizations/${encodeURIComponent(slug
 export interface Coach {
   id: string;
   name: string;
+  avatarUrl: string | null;
   email: string;
   title: string | null;
   appointedAt: string | null;
@@ -27,7 +28,7 @@ export interface CoachSquad {
 export interface CoachNote {
   id: string;
   body: string;
-  author: { id: string; name: string } | null;
+  author: { id: string; name: string; avatarUrl: string | null } | null;
   organization: { slug: string; name: string };
   mine: boolean;
   createdAt: string;
@@ -77,6 +78,7 @@ export const COACH_TYPE_OPTIONS: Record<SportKey, { value: CoachType; label: str
 export interface ScoutProfile {
   id: string;
   name: string;
+  avatarUrl: string | null;
   title: ScoutRole;
   organisation: string;
   bio: string;
@@ -132,6 +134,7 @@ export async function deleteCoachNote(token: string, noteId: string): Promise<vo
 export interface CoachProfile {
   id: string;
   name: string;
+  avatarUrl: string | null;
   bio: string;
   sports: SportKey[];
   coachingTypes: CoachTypeSelection[];
@@ -181,7 +184,7 @@ export interface CoachJoinRequest {
   message: string | null;
   createdAt: string | null;
   respondedAt: string | null;
-  coach?: { id: string; name: string; email: string };
+  coach?: { id: string; name: string; avatarUrl: string | null; email: string };
   organization?: { slug: string; name: string; type: OrgType; district: string };
 }
 
