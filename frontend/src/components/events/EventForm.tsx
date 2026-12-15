@@ -15,6 +15,7 @@ import { LocationPicker } from '@/components/geo/LocationPicker';
 import { Field, ariaErr } from '@/components/wizard/Field';
 import { LocationMapPicker } from './LocationMapPicker';
 import { DatePicker, localDateString } from '@/components/ui/DatePicker';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { SelectField } from '@/components/ui/SelectField';
 import { createEvent, GAME_BOARD_SPORTS, getMatchSetup, updateEvent, type ApiEvent, type MatchSetup } from '@/lib/api-events';
 import { getMyOrganizations } from '@/lib/api-orgs';
@@ -292,14 +293,14 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             {f.type === 'MATCH' ? (
               <>
                 <div>
-                  <SelectField id={fid('organizationSlug')} label="Your team" placeholder={myOrgsLoaded ? 'Choose your club or academy' : 'Loading your clubs…'} value={f.organizationSlug} onValueChange={chooseOrganization} options={teamChoices.map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.organizationSlug} disabled={teamChoices.length === 0} />
+                  <SearchableSelect id={fid('organizationSlug')} label="Your team" searchPlaceholder="Search your clubs" placeholder={myOrgsLoaded ? 'Choose your club or academy' : 'Loading your clubs…'} value={f.organizationSlug} onValueChange={chooseOrganization} options={teamChoices.map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.organizationSlug} disabled={teamChoices.length === 0} />
                   <p className="mt-1 text-xs text-mute">
                     {myOrgsLoaded && teamChoices.length === 0
                       ? 'You are not a registrar for any club or academy yet. Ask a club admin to appoint you, then come back to set up its matches.'
                       : 'The clubs and academies you are a registrar for. Your team is the home side on the scoreboard.'}
                   </p>
                 </div>
-                <SelectField id={fid('opponentOrganizationSlug')} label="Opponent" placeholder="Choose the club or academy you are playing" value={f.opponentOrganizationSlug} onValueChange={chooseOpponent} options={opponentChoices.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.opponentOrganizationSlug} />
+                <SearchableSelect id={fid('opponentOrganizationSlug')} label="Opponent" searchPlaceholder="Search clubs and academies" emptyMessage="No club or academy matches that name." placeholder="Choose the club or academy you are playing" value={f.opponentOrganizationSlug} onValueChange={chooseOpponent} options={opponentChoices.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.opponentOrganizationSlug} />
                 <div className="space-y-2">
                   <SelectField<MatchHost>
                     id={fid('matchHost')}
