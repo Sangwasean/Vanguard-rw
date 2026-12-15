@@ -8,6 +8,7 @@ use App\Models\EventGameBoard;
 use App\Models\EventLineupEntry;
 use App\Services\Rankings\BasketballGameRankingSync;
 use App\Services\Rankings\SoccerGameRankingSync;
+use App\Services\Rankings\SportStatistics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,10 +23,8 @@ class EventGameBoardController extends Controller
         Gate::authorize('manage', $event);
         $this->assertSupportedMatch($event);
 
-        $board = EventGameBoard::query()->firstOrCreate(
-            ['event_id' => $event->id],
-            ['seconds_remaining' => $this->periodSeconds($event), 'player_stats' => [], 'action_log' => []],
-        );
+        $board = $event->gameBoard;
+        abort_unless($board !== null, 404, 'This match does not have a game board yet.');
 
         return response()->json(['data' => $this->payload($event, $board)]);
     }
@@ -59,23 +58,12 @@ class EventGameBoardController extends Controller
             $key = (string) $lineup->athlete_profile_id;
             $stats[$key] ??= $this->emptyPlayerStats($event);
             $action = $data['action'];
-            $points = match ($action) {
-                'POINT_1' => 1, 'POINT_2' => 2, 'POINT_3' => 3, 'GOAL' => 1, default => 0
-            };
-            $stat = match ($action) {
-                'POINT_1', 'POINT_2', 'POINT_3' => 'points',
-                'GOAL' => 'goals',
-                'REBOUND' => 'rebounds', 'ASSIST' => 'assists', 'STEAL' => 'steals',
-                'BLOCK' => 'blocks', 'TURNOVER' => 'turnovers', 'FOUL' => 'fouls',
-                'YELLOW_CARD' => 'yellow_cards', 'RED_CARD' => 'red_cards',
-            };
-            // Basketball points use their actual value, while goals, assists and cards count as one action.
-            $stats[$key][$stat] += $stat === 'points' ? $points : 1;
+            $points = $this->pointsFor($action);
+            $stat = $this->statFor($action);
+            $stats[$key][$stat] += $this->statIncrement($action);
 
             if ($points > 0) {
-                $isHome = $lineup->organization_id === $event->organization_id;
-                $scoreColumn = $isHome ? 'home_score' : 'away_score';
-                $board->{$scoreColumn} += $points;
+                $board->{$this->scoreColumn($event, $lineup->organization?->slug)} += $points;
             }
 
             $name = trim("{$lineup->athlete?->first_name} {$lineup->athlete?->last_name}");
@@ -105,6 +93,45 @@ class EventGameBoardController extends Controller
         return response()->json(['data' => $this->payload($event, $board->fresh())]);
     }
 
+    /** Removes one recorded play and reverses its stat and score change, for plays recorded by mistake. */
+    public function undo(Event $event, string $actionId): JsonResponse
+    {
+        Gate::authorize('manage', $event);
+        $this->assertSupportedMatch($event);
+
+        $board = DB::transaction(function () use ($event, $actionId): EventGameBoard {
+            $board = EventGameBoard::query()->where('event_id', $event->id)->lockForUpdate()->firstOrFail();
+            abort_if($board->status === 'FINAL', 409, 'A final match cannot be changed.');
+
+            $log = $board->action_log ?? [];
+            $index = collect($log)->search(fn (array $entry): bool => ($entry['id'] ?? null) === $actionId);
+            abort_if($index === false, 404, 'This play is no longer on the board.');
+
+            $entry = $log[$index];
+            $stats = $board->player_stats ?? [];
+            $key = (string) $entry['athleteId'];
+            $stat = $this->statFor($entry['action']);
+            if (isset($stats[$key][$stat])) {
+                $stats[$key][$stat] = max(0, $stats[$key][$stat] - $this->statIncrement($entry['action']));
+            }
+
+            $points = (int) ($entry['points'] ?? 0);
+            if ($points > 0) {
+                $column = $this->scoreColumn($event, $entry['organizationSlug'] ?? null);
+                $board->{$column} = max(0, $board->{$column} - $points);
+            }
+
+            array_splice($log, $index, 1);
+            $board->player_stats = $stats;
+            $board->action_log = $log;
+            $board->save();
+
+            return $board;
+        });
+
+        return response()->json(['data' => $this->payload($event, $board)]);
+    }
+
     public function clock(Request $request, Event $event): JsonResponse
     {
         Gate::authorize('manage', $event);
@@ -129,11 +156,12 @@ class EventGameBoardController extends Controller
             $board->clock_started_at = $data['status'] === 'RUNNING' ? now() : null;
             if ($data['status'] === 'FINAL' && $event->sport === 'SOCCER') {
                 $stats = $board->player_stats ?? [];
-                foreach ($event->lineupEntries as $entry) {
+                foreach ($event->lineupEntries()->with('athlete.sports')->get() as $entry) {
                     $key = (string) $entry->athlete_profile_id;
                     $stats[$key] ??= $this->emptyPlayerStats($event);
                     $conceded = $entry->organization_id === $event->organization_id ? $board->away_score : $board->home_score;
-                    $stats[$key]['clean_sheets'] = $conceded === 0 ? 1 : 0;
+                    $position = $entry->athlete?->sports->firstWhere('sport', 'SOCCER')?->position;
+                    $stats[$key]['clean_sheets'] = $conceded === 0 && in_array($position, SportStatistics::CLEAN_SHEET_POSITIONS, true) ? 1 : 0;
                 }
                 $board->player_stats = $stats;
             }
@@ -197,6 +225,35 @@ class EventGameBoardController extends Controller
         abort_if($event->isCancelled(), 409, 'A cancelled match cannot be recorded.');
     }
 
+    private function pointsFor(string $action): int
+    {
+        return match ($action) {
+            'POINT_1', 'GOAL' => 1, 'POINT_2' => 2, 'POINT_3' => 3, default => 0,
+        };
+    }
+
+    private function statFor(string $action): string
+    {
+        return match ($action) {
+            'POINT_1', 'POINT_2', 'POINT_3' => 'points',
+            'GOAL' => 'goals',
+            'REBOUND' => 'rebounds', 'ASSIST' => 'assists', 'STEAL' => 'steals',
+            'BLOCK' => 'blocks', 'TURNOVER' => 'turnovers', 'FOUL' => 'fouls',
+            'YELLOW_CARD' => 'yellow_cards', 'RED_CARD' => 'red_cards',
+        };
+    }
+
+    /** Basketball points add their value; goals, assists, cards and other plays count once. */
+    private function statIncrement(string $action): int
+    {
+        return $this->statFor($action) === 'points' ? $this->pointsFor($action) : 1;
+    }
+
+    private function scoreColumn(Event $event, ?string $organizationSlug): string
+    {
+        return $organizationSlug !== null && $organizationSlug === $event->organization?->slug ? 'home_score' : 'away_score';
+    }
+
     private function periodCount(Event $event): int
     {
         return $event->sport === 'SOCCER' ? 2 : 4;
@@ -204,7 +261,7 @@ class EventGameBoardController extends Controller
 
     private function periodSeconds(Event $event): int
     {
-        return $event->sport === 'SOCCER' ? 2700 : 600;
+        return EventGameBoard::PERIOD_SECONDS[$event->sport];
     }
 
     /** @return array<string, int> */

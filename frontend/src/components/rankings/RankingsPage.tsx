@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Info, LogIn, RotateCcw, Search, Trophy, X } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Info, LogIn, RotateCcw, Search, ShieldCheck, Trophy, X } from 'lucide-react';
 import {
   AGE_GROUPS,
   categoryLabel,
@@ -15,7 +15,7 @@ import {
   type StatMetricsReference,
 } from '@/lib/api-rankings';
 import { GEO } from '@/lib/geo';
-import { canViewTalent, useSession } from '@/lib/session';
+import { apiRole, canViewTalent, useSession } from '@/lib/session';
 import { SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import type { SportKey } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
@@ -105,8 +105,10 @@ export function RankingsPage() {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
-  const allowed = Boolean(apiUser);
   const canOpenProfiles = canViewTalent(apiUser);
+  // Every signed-in account can see rankings, except scouts an admin has not approved yet.
+  const unapprovedScout = apiRole(apiUser) === 'SCOUT' && !canOpenProfiles;
+  const allowed = Boolean(apiUser) && !unapprovedScout;
   const season = state.season || reference?.currentSeason || '';
 
   const update = (patch: Partial<State>, keepPage = false) => setState((current) => ({ ...current, ...patch, page: keepPage ? (patch.page ?? current.page) : 1 }));
@@ -167,6 +169,16 @@ export function RankingsPage() {
       <div className="container-page py-10">
         <NoticeCard icon={LogIn} title="Sign in to see rankings" actions={<Link href="/login" className={buttonClass('primary', 'md')}>Sign in</Link>}>
           Sign in with any Vanguard account type to view athlete rankings.
+        </NoticeCard>
+      </div>
+    );
+  }
+
+  if (unapprovedScout) {
+    return (
+      <div className="container-page py-10">
+        <NoticeCard icon={ShieldCheck} title="Get verified to see rankings" actions={<Link href="/scout/apply" className={buttonClass('primary', 'md')}>Scout verification</Link>}>
+          Once a Vanguard admin approves your application you can see rankings and athlete portfolios.
         </NoticeCard>
       </div>
     );

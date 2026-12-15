@@ -119,6 +119,29 @@ class User extends Authenticatable
         return $this->belongsToMany(Organization::class, 'organization_registrars')->withPivot('appointed_by_id')->withTimestamps();
     }
 
+    /**
+     * A registrar sets up matches only for organisations they are appointed to (at least one of the two sides).
+     * An existing match keeps its saved participants for the registrars who manage it.
+     */
+    public function mayArrangeMatch(Organization $first, Organization $second, ?Event $event = null): bool
+    {
+        if ($this->hasRole(Role::SuperAdmin)) {
+            return true;
+        }
+
+        if (! $this->hasRole(Role::Registrar)) {
+            return false;
+        }
+
+        $participants = collect([$first->id, $second->id])->map(fn ($id): int => (int) $id)->sort()->values()->all();
+        if ($event && $this->can('manage', $event)
+            && $participants === collect([$event->organization_id, $event->opponent_organization_id])->map(fn ($id): int => (int) $id)->sort()->values()->all()) {
+            return true;
+        }
+
+        return $this->registrarOrganizations()->whereKey($participants)->exists();
+    }
+
     public function ownsAthleteProfiles(): bool
     {
         return $this->hasRole(...Role::profileOwners());

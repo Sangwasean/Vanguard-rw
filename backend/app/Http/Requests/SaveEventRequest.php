@@ -80,6 +80,9 @@ class SaveEventRequest extends FormRequest
                         $validator->errors()->add('opponentOrganizationSlug', 'Choose the opposing club or academy.');
                     } elseif ($opponent->is($this->hostingOrganization())) {
                         $validator->errors()->add('opponentOrganizationSlug', 'A match must be between two different organisations.');
+                    } elseif ($this->hostingOrganization()
+                        && ! $this->user()->mayArrangeMatch($this->hostingOrganization(), $opponent, $this->route('event') instanceof Event ? $this->route('event') : null)) {
+                        $validator->errors()->add('organizationSlug', 'You can only set up matches for an organisation you are a registrar for.');
                     }
 
                     $this->validateMatchAssignments($validator, $opponent);

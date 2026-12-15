@@ -35,8 +35,9 @@ describe('ratings', function () {
         'swimming' => ['SWIMMING', ['races' => 3, 'best_50m_seconds' => 31.42], 31.42],
     ]);
 
-    it('ranks soccer after one match while keeping other sport minimums', function () {
-        expect(SportStatistics::rating('SOCCER', ['matches' => 1, 'goals' => 1, 'assists' => 0]))->toBe(1.0)
+    it('does not rate an athlete below the minimum sample', function () {
+        expect(SportStatistics::rating('SOCCER', ['matches' => 2, 'goals' => 9, 'assists' => 0]))->toBeNull()
+            ->and(SportStatistics::rating('BASKETBALL', ['games' => 2, 'points' => 40]))->toBeNull()
             ->and(SportStatistics::rating('TENNIS', ['matches_played' => 4, 'matches_won' => 4]))->toBeNull();
     });
 });

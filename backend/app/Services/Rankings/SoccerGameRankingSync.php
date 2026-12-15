@@ -57,6 +57,7 @@ class SoccerGameRankingSync
                 'athlete_profile_id' => $total['athlete_profile_id'],
                 'sport' => 'SOCCER',
                 'season' => $total['season'],
+                'source' => AthleteStatLine::SOURCE_GAME,
             ]);
             $line->forceFill([
                 'athlete_profile_id' => $total['athlete_profile_id'],
@@ -65,8 +66,8 @@ class SoccerGameRankingSync
                 'metrics' => $metrics,
                 'rating' => SportStatistics::rating('SOCCER', $metrics),
                 'qualified' => SportStatistics::isQualified('SOCCER', $metrics),
-                'source' => 'GAME',
-                'recorded_by_id' => $recordedById,
+                'source' => AthleteStatLine::SOURCE_GAME,
+                'recorded_by_id' => $recordedById ?? $line->recorded_by_id,
                 'organization_id' => $total['organization_id'],
             ])->save();
         }

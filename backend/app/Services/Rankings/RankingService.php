@@ -60,9 +60,7 @@ class RankingService
 
         $lines = AthleteStatLine::query()
             ->where('sport', $sport)
-            // Soccer and basketball rankings use finalized game boards. Older seeded/manual
-            // lines remain available in athlete history but do not affect these ranking tables.
-            ->when(in_array($sport, ['SOCCER', 'BASKETBALL'], true), fn (Builder $query) => $query->where('source', 'GAME'))
+            ->countsForRankings()
             ->where('season', $season)
             ->where('qualified', true)
             ->whereNotNull('rating')
@@ -126,6 +124,7 @@ class RankingService
 
         $latestLines = AthleteStatLine::query()
             ->whereIn('athlete_profile_id', $published->pluck('id'))
+            ->countsForRankings()
             ->where('qualified', true)
             ->whereNotNull('rating')
             ->orderByDesc('season')

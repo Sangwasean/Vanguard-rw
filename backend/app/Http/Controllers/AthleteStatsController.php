@@ -49,8 +49,9 @@ class AthleteStatsController extends Controller
         $metrics = SportStatistics::normalize($sport, $validated['metrics']);
 
         $season = (string) $validated['season'];
-        $line = $athlete->statLines()->where('sport', $sport)->where('season', $season)->first()
-            ?? (new AthleteStatLine)->forceFill(['athlete_profile_id' => $athlete->id, 'sport' => $sport, 'season' => $season]);
+        // Registrars edit only their own line; the game-board line for the same season is rebuilt from match boards.
+        $line = $athlete->statLines()->where('sport', $sport)->where('season', $season)->where('source', AthleteStatLine::SOURCE_MANUAL)->first()
+            ?? (new AthleteStatLine)->forceFill(['athlete_profile_id' => $athlete->id, 'sport' => $sport, 'season' => $season, 'source' => AthleteStatLine::SOURCE_MANUAL]);
         $created = ! $line->exists;
         $line->metrics = $metrics;
         $line->rating = SportStatistics::rating($sport, $metrics);

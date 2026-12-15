@@ -154,8 +154,10 @@ export interface MatchSetup {
   registrars: { id: string; name: string }[];
 }
 
-export async function getMatchSetup(token: string, organizationSlugs: [string, string], sport: SportKey): Promise<MatchSetup> {
+/** Rosters and registrars for a match form. Pass the event id when editing, so assigned registrars can load its saved participants. */
+export async function getMatchSetup(token: string, organizationSlugs: [string, string], sport: SportKey, eventId?: string): Promise<MatchSetup> {
   const params = new URLSearchParams({ 'organizations[0]': organizationSlugs[0], 'organizations[1]': organizationSlugs[1], sport });
+  if (eventId) params.set('event', eventId);
   const { data } = await request<{ data: MatchSetup }>(`${V1}/registrar/match-setup?${params}`, undefined, token);
   return data;
 }
@@ -182,6 +184,12 @@ export async function recordBasketballAction(token: string, eventId: string, act
 
 export async function updateBasketballClock(token: string, eventId: string, update: { period: number; secondsRemaining: number; status: BasketballGameBoard['status'] }): Promise<BasketballGameBoard> {
   const { data } = await request<{ data: BasketballGameBoard }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/clock`, update, token, 'PATCH');
+  return data;
+}
+
+/** Removes one recorded play and reverses its score and stat change. Not allowed once the match is final. */
+export async function undoGameAction<Board extends BasketballGameBoard | SoccerGameBoard>(token: string, eventId: string, actionId: string): Promise<Board> {
+  const { data } = await request<{ data: Board }>(`${V1}/events/${encodeURIComponent(eventId)}/game-board/actions/${encodeURIComponent(actionId)}`, undefined, token, 'DELETE');
   return data;
 }
 

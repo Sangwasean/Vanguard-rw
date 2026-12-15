@@ -62,7 +62,8 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
       { href: '/coach/profile', label: 'My coach profile', icon: Contact },
     ] : []),
     ...(athleteSearch ? [{ href: '/scout', label: 'Discover athletes', icon: Search }] : []),
-    { href: '/rankings', label: 'Rankings', icon: Trophy },
+    // Scouts see rankings only once an admin approves them; every other signed-in account can.
+    ...(role === 'SCOUT' && !talent ? [] : [{ href: '/rankings', label: 'Rankings', icon: Trophy }]),
     ...(role === 'SCOUT' && !talent ? [{ href: '/scout/apply', label: 'Scout verification', icon: BadgeCheck }] : []),
     ...(role === 'SCOUT' && talent ? [{ href: '/scout/profile', label: 'My scout profile', icon: Contact }] : []),
     ...(messaging ? [{ href: '/inbox', label: 'Messages', icon: MessageSquare }] : []),

@@ -71,7 +71,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
       return;
     }
     let active = true;
-    getMatchSetup(accessToken, [f.organizationSlug, f.opponentOrganizationSlug], f.sport)
+    getMatchSetup(accessToken, [f.organizationSlug, f.opponentOrganizationSlug], f.sport, event?.id)
       .then((setup) => {
         if (!active) return;
         setMatchSetupResult({ key: `${f.organizationSlug}:${f.opponentOrganizationSlug}:${f.sport}`, setup });
@@ -87,7 +87,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
         setFailure(cause instanceof Error ? cause.message : 'Could not load team rosters and registrars.');
       });
     return () => { active = false; };
-  }, [accessToken, role, f.type, f.sport, f.organizationSlug, f.opponentOrganizationSlug]);
+  }, [accessToken, role, f.type, f.sport, f.organizationSlug, f.opponentOrganizationSlug, event?.id]);
 
   function chooseOrganization(choice: string) {
     const org = [...myOrgs, ...opponentOrgs].find((o) => o.slug === choice);

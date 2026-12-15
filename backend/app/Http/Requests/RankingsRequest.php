@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Role;
+use App\Exceptions\ScoutNotApprovedException;
 use App\Services\Rankings\RankingService;
 use App\Services\Rankings\SportStatistics;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,11 +12,18 @@ use Illuminate\Validation\Rule;
 class RankingsRequest extends FormRequest
 {
     /**
-     * Rankings are available to every signed-in account type.
+     * Rankings are available to every signed-in account type, except scouts an admin has not approved yet.
      */
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $user = $this->user();
+
+        return $user !== null && (! $user->hasRole(Role::Scout) || $user->canViewTalent());
+    }
+
+    protected function failedAuthorization(): void
+    {
+        throw new ScoutNotApprovedException;
     }
 
     /**

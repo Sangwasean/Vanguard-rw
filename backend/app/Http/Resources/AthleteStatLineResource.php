@@ -25,6 +25,7 @@ class AthleteStatLineResource extends JsonResource
             'id' => (string) $this->id,
             'sport' => $this->sport,
             'season' => $this->season,
+            'source' => $this->source ?? AthleteStatLine::SOURCE_MANUAL,
             'metrics' => (object) $this->metrics,
             'rating' => $this->rating,
             'ratingLabel' => $definition['ratingLabel'],

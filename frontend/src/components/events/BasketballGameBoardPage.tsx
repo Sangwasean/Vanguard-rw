@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import Link from 'next/link';
 import { ArrowLeft, Pause, Play, RotateCcw } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
-import { getBasketballGameBoard, recordBasketballAction, updateBasketballClock, type BasketballGameBoard, type BasketballStat } from '@/lib/api-events';
+import { getBasketballGameBoard, recordBasketballAction, undoGameAction, updateBasketballClock, type BasketballGameBoard, type BasketballStat } from '@/lib/api-events';
 import { useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 
@@ -99,6 +99,18 @@ export function BasketballGameBoardPage({ eventId }: { eventId: string }) {
     finally { setBusy(false); }
   }
 
+  async function undo(actionId: string) {
+    if (!accessToken || !board || busy || board.status === 'FINAL') return;
+    setBusy(true);
+    try {
+      setBoard(await undoGameAction<BasketballGameBoard>(accessToken, eventId, actionId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not undo this play.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function setClock(next: { period: number; secondsRemaining: number; status: BasketballGameBoard['status'] }) {
     if (!accessToken || !board || busy) return;
     setBusy(true);
@@ -133,7 +145,7 @@ export function BasketballGameBoardPage({ eventId }: { eventId: string }) {
             ) : board.status === 'PAUSED' && (
               <button disabled={busy || seconds === 0} onClick={() => void setClock({ period: board.period, secondsRemaining: seconds, status: 'RUNNING' })} className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 font-bold text-black"><Play className="size-4" />Start clock</button>
             )}
-            {board.status === 'PAUSED' && <button disabled={busy} onClick={() => void setClock({ period: Math.min(board.period + 1, 4), secondsRemaining: PERIOD_SECONDS, status: board.period === 4 ? 'FINAL' : 'PAUSED' })} className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold">{board.period === 4 ? 'End game' : 'Next period'}</button>}
+            {board.status === 'PAUSED' && <button disabled={busy} onClick={() => { if (board.period === 4 && !window.confirm('End this game? The final score and player stats are saved to rankings and cannot be changed afterwards.')) return; void setClock({ period: Math.min(board.period + 1, 4), secondsRemaining: PERIOD_SECONDS, status: board.period === 4 ? 'FINAL' : 'PAUSED' }); }} className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold">{board.period === 4 ? 'End game' : 'Next period'}</button>}
             {board.status === 'PAUSED' && seconds === 0 && board.period <= 4 && <button disabled={busy} onClick={() => void setClock({ period: board.period, secondsRemaining: PERIOD_SECONDS, status: 'PAUSED' })} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold"><RotateCcw className="size-4" />Reset period</button>}
           </div>
         </header>
@@ -179,7 +191,7 @@ export function BasketballGameBoardPage({ eventId }: { eventId: string }) {
             <h2 className="font-extrabold">Play-by-play</h2>
             <p className="mt-1 text-xs text-white/45">Updates live across open scoreboards.</p>
             <ol className="mt-4 max-h-[620px] space-y-2 overflow-auto">
-              {board.actions.map((action) => <li key={action.id} className="rounded-xl bg-black/20 p-3"><div className="flex items-center justify-between gap-2 text-xs text-white/45"><span>Q{action.period} · {clockLabel(action.secondsRemaining)}</span><span>#{action.jerseyNumber}</span></div><p className="mt-1 text-sm font-semibold">{action.athleteName} · {quickStats.find((item) => item.action === action.action)?.label}</p><p className="mt-1 text-xs text-white/45">{action.organizationName} · {action.registrarName}</p></li>)}
+              {board.actions.map((action) => <li key={action.id} className="rounded-xl bg-black/20 p-3"><div className="flex items-center justify-between gap-2 text-xs text-white/45"><span>Q{action.period} · {clockLabel(action.secondsRemaining)}</span><span>#{action.jerseyNumber}</span></div><p className="mt-1 text-sm font-semibold">{action.athleteName} · {quickStats.find((item) => item.action === action.action)?.label}</p><p className="mt-1 text-xs text-white/45">{action.organizationName} · {action.registrarName}</p>{board.status !== 'FINAL' && <button type="button" disabled={busy} onClick={() => void undo(action.id)} className="mt-2 text-xs font-semibold text-red-200 underline disabled:opacity-40">Undo</button>}</li>)}
               {board.actions.length === 0 && <li className="rounded-xl border border-dashed border-white/15 p-4 text-sm text-white/45">No plays recorded yet.</li>}
             </ol>
           </aside>
