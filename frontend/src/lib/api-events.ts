@@ -245,6 +245,12 @@ export async function updateGameClock(token: string, eventId: string, update: {
 /** Event ids are numeric; anything else cannot be an event. */
 export const isLiveEventId = (id: string) => /^\d+$/.test(id);
 
+/** Page metadata for an event route, or a "Page not found" title when the id cannot be an event (the page shows the 404). */
+export function eventPageMetadata(metadata: import('next').Metadata) {
+  return async ({ params }: { params: Promise<{ id: string }> }): Promise<import('next').Metadata> =>
+    isLiveEventId((await params).id) ? metadata : { title: 'Page not found', robots: { index: false } };
+}
+
 export async function getLiveEvents(): Promise<ApiEvent[]> {
   const { data } = await request<{ data: ApiEvent[] }>(`${V1}/events`);
   return data;

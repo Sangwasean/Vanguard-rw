@@ -1,9 +1,8 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { isLiveEventId } from '@/lib/api-events';
+import { eventPageMetadata, isLiveEventId } from '@/lib/api-events';
 import { EditEventClient } from '@/components/events/EditEventClient';
 
-export const metadata: Metadata = { title: 'Edit event', robots: { index: false } };
+export const generateMetadata = eventPageMetadata({ title: 'Edit event', robots: { index: false } });
 
 export default async function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
