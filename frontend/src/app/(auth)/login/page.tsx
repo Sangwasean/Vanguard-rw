@@ -2,15 +2,26 @@
 
 import { PasswordField } from '@/components/ui/PasswordField';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { buttonClass } from '@/lib/ui';
 import { AuthApiError, login, PENDING_EMAIL_KEY, VERIFICATION_LINK_REQUESTED_AT_KEY, resendVerificationLink } from '@/lib/auth';
-import { useSession } from '@/lib/session';
+import { safeNextPath, useSession } from '@/lib/session';
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const expired = searchParams.get('expired') === '1';
+  const next = safeNextPath(searchParams.get('next'));
   const { setAccessToken } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -24,7 +35,9 @@ export default function LoginPage() {
     try {
       const token = await login(email.trim(), password);
       const user = await setAccessToken(token);
-      const destination = user.account_type === 'SUPER_ADMIN' ? '/admin' : user.is_onboarded ? '/dashboard' : '/onboarding';
+      const home = user.account_type === 'SUPER_ADMIN' ? '/admin' : '/dashboard';
+      // Someone whose session ran out goes back to the page they were on, once their account is set up.
+      const destination = !user.is_onboarded ? '/onboarding' : next ?? home;
       router.replace(destination);
     } catch (cause) {
       if (cause instanceof AuthApiError && cause.code === 'EMAIL_NOT_VERIFIED') {
@@ -45,6 +58,11 @@ export default function LoginPage() {
   return (
     <div className="w-full">
       <h1 className="text-4xl font-extrabold sm:text-5xl">Sign in</h1>
+      {expired && (
+        <p role="status" className="mt-4 rounded-lg border border-sun/40 bg-sun/10 p-3 text-sm text-ink">
+          Your session has ended, so you have been signed out. Sign in again to carry on where you left off.
+        </p>
+      )}
 
       <form className="mt-8 space-y-5" onSubmit={submit}>
         <div>

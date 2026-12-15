@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
@@ -130,7 +131,7 @@ final class ApiExceptionHandler
             return ApiErrorResponse::make(
                 status: 401,
                 detail: $expired
-                    ? 'Your access token has expired. Please refresh your session.'
+                    ? 'Your session has expired. Please sign in again.'
                     : 'Authentication is required to access this resource.',
                 code: $expired ? 'TOKEN_EXPIRED' : 'AUTHENTICATION_REQUIRED'
             );
@@ -203,6 +204,12 @@ final class ApiExceptionHandler
             $status = $e->getStatusCode();
 
             [$code, $detail] = $this->httpErrorDetails($status);
+
+            // abort(4xx, '...') in the app explains what went wrong; keep that message. Framework exceptions (subclasses such
+            // as throttling or a wrong HTTP method) and server errors keep the generic text, so nothing internal leaks.
+            if ($e::class === HttpException::class && $status < 500 && $e->getMessage() !== '') {
+                $detail = $e->getMessage();
+            }
 
             $extensions = $status >= 500 && config('app.debug')
                 ? ['debug' => ErrorDebug::describe($e)]

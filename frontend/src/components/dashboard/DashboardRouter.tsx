@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ClipboardList, Gamepad2, UsersRound } from 'lucide-react';
-import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
+import { apiRole, canViewTalent, ROLE_LABEL, signInAgainPath, useSession } from '@/lib/session';
 import { navigationFor } from '@/components/layout/navigation';
 import { AddAthleteModal } from '@/components/wizard/ProfileWizard';
 import { MyAthletesPanel } from './MyAthletesPanel';
@@ -40,7 +40,7 @@ function greeting(): string {
 export function DashboardRouter() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, apiUser, accessToken, ready } = useSession();
+  const { user, apiUser, accessToken, ready, expired } = useSession();
   const [refreshKey, setRefreshKey] = useState(0);
   const [publishedInModal, setPublishedInModal] = useState(false);
   const addingAthlete = searchParams.get('add') === 'athlete';
@@ -55,8 +55,8 @@ export function DashboardRouter() {
   }, [router, publishedInModal]);
 
   useEffect(() => {
-    if (ready && !apiUser) router.replace('/login');
-  }, [ready, apiUser, router]);
+    if (ready && !apiUser) router.replace(expired ? signInAgainPath() : '/login');
+  }, [ready, apiUser, expired, router]);
 
   if (!ready || !apiUser || !user || !accessToken) {
     return (

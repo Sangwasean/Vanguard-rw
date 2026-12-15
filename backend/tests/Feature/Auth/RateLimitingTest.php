@@ -51,3 +51,11 @@ it('limits password changes per user', function () {
 
     $this->withToken($token)->putJson('/api/v1/auth/change-password', $payload)->assertStatus(429);
 });
+
+it('gives signed-in accounts room for background polling, counted per account', function () {
+    $token = bearerFor(User::factory()->create());
+
+    foreach (range(1, 80) as $attempt) {
+        $this->withToken($token)->getJson('/api/v1/me')->assertOk();
+    }
+});

@@ -129,7 +129,7 @@ class AuthController extends Controller
             throw new EmailNotVerifiedException;
         }
 
-        $accessToken = $user->createToken('access_token')->plainTextToken;
+        $accessToken = $user->createToken('access_token', ['*'], now()->addMinutes(config('sanctum.idle_expiration')))->plainTextToken;
 
         return response()->json([
             'message' => 'Login was successful',

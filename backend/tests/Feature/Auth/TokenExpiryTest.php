@@ -37,3 +37,44 @@ it('reports AUTHENTICATION_REQUIRED for a token that never existed', function ()
         ->assertUnauthorized()
         ->assertJsonPath('code', 'AUTHENTICATION_REQUIRED');
 });
+
+it('signs in with a token that lapses after the idle period', function () {
+    config(['sanctum.idle_expiration' => 60]);
+    $user = User::factory()->create(['password' => 'Secret#123']);
+
+    $token = $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'Secret#123'])->assertOk()->json('data.access_token');
+    $this->travel(61)->minutes();
+
+    $this->withToken($token)->getJson('/api/v1/me')
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'TOKEN_EXPIRED')
+        ->assertJsonPath('detail', 'Your session has expired. Please sign in again.');
+});
+
+it('keeps a token alive while it is being used', function () {
+    config(['sanctum.idle_expiration' => 60 * 24, 'sanctum.expiration' => 60 * 24 * 90]);
+    $token = User::factory()->create()->createToken('access_token', ['*'], now()->addDay())->plainTextToken;
+
+    foreach (range(1, 5) as $day) {
+        $this->travel(20)->hours();
+        $this->withToken($token)->getJson('/api/v1/me')->assertOk();
+        $this->app['auth']->forgetGuards();
+    }
+
+    $this->travel(25)->hours();
+    $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized()->assertJsonPath('code', 'TOKEN_EXPIRED');
+});
+
+it('stops renewing a token at its absolute lifetime', function () {
+    config(['sanctum.idle_expiration' => 60 * 24, 'sanctum.expiration' => 60 * 24 * 3]);
+    $token = bearerFor(User::factory()->create());
+
+    foreach (range(1, 3) as $day) {
+        $this->travel(20)->hours();
+        $this->withToken($token)->getJson('/api/v1/me')->assertOk();
+        $this->app['auth']->forgetGuards();
+    }
+
+    $this->travel(20)->hours();
+    $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized()->assertJsonPath('code', 'TOKEN_EXPIRED');
+});
