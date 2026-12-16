@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Pencil, Plus, UsersRound } from 'lucide-react';
+import { ArrowRight, Pencil, Plus, UsersRound } from 'lucide-react';
 import { getMyAthleteProfiles } from '@/lib/api';
 import { SPORT_CONFIG } from '@/lib/sports';
 import type { AthleteProfile } from '@/lib/types';
@@ -62,8 +62,9 @@ export function MyAthletesPanel({ token, single = false }: { token: string; sing
                 </div>
                 {a.verified && <VerifiedBadge compact />}
               </div>
-              <div className="mt-3 flex gap-2">
-                <Link href={`/athletes/${a.slug}`} className={buttonClass('outline', 'sm')}>View portfolio</Link>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={`/me/athletes/${a.slug}`} className={buttonClass('primary', 'sm')}>Clubs, schedule and results<ArrowRight className="size-4" aria-hidden="true" /></Link>
+                <Link href={`/athletes/${a.slug}`} className={buttonClass('outline', 'sm')}>Portfolio</Link>
                 <button type="button" onClick={() => setEditing(a)} className={buttonClass('ghost', 'sm')}>
                   <Pencil className="size-4" aria-hidden="true" />
                   Edit

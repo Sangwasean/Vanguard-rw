@@ -50,7 +50,20 @@ return [
     |
     */
 
-    'expiration' => (int) env('ACCESS_TOKEN_EXPIRES_IN', 60 * 24 * 14),
+    'expiration' => (int) env('ACCESS_TOKEN_MAX_LIFETIME', 60 * 24 * 90),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Idle Expiration Minutes
+    |--------------------------------------------------------------------------
+    |
+    | A token also lapses after this many minutes without use. Each sign-in
+    | sets its "expires_at" this far ahead, and using the token moves it
+    | forward again, up to the absolute lifetime above.
+    |
+    */
+
+    'idle_expiration' => (int) env('ACCESS_TOKEN_EXPIRES_IN', 60 * 24 * 14),
 
     /*
     |--------------------------------------------------------------------------

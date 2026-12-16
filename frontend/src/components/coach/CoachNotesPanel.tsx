@@ -8,6 +8,7 @@ import { AuthApiError } from '@/lib/auth';
 import { buttonClass } from '@/lib/ui';
 import { formatDate } from '@/lib/utils';
 import { Empty, Section } from '@/components/dashboard/parts';
+import { Avatar } from '@/components/ui/Avatar';
 
 const MAX_LENGTH = 1000;
 
@@ -100,7 +101,8 @@ export function CoachNotesPanel({ token, slug, firstName }: { token: string; slu
               {state.notes.map((note) => (
                 <li key={note.id} className="rounded-xl bg-chalk p-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm">
+                    <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+                      {note.author && <Avatar name={note.author.name} src={note.author.avatarUrl} size="xs" />}
                       {note.author ? (
                         <Link href={`/coaches/${note.author.id}`} className="font-semibold hover:underline">{note.author.name}</Link>
                       ) : (

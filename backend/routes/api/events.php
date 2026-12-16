@@ -5,6 +5,7 @@ use App\Http\Controllers\EventCheckInController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventInvitationController;
 use App\Http\Controllers\EventRegistrationController;
+use App\Http\Controllers\MatchController;
 use App\Http\Controllers\Registrar\EventGameBoardController;
 use App\Http\Controllers\Registrar\RegistrarGamesController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,9 @@ Route::get('/events/{event}', [EventController::class, 'show'])->whereNumber('ev
 Route::middleware('auth:sanctum')->get('/events/{event}/athletes', [EventCheckInController::class, 'registeredAthletes'])->whereNumber('event');
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/matches', [MatchController::class, 'index']);
+    Route::get('/matches/{event}', [MatchController::class, 'show'])->whereNumber('event');
+
     Route::get('/me/games', [AthleteGamesController::class, 'index'])->middleware('role:ATHLETE');
     Route::get('/registrar/games', [RegistrarGamesController::class, 'index'])->middleware('role:REGISTRAR');
 
@@ -32,7 +36,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/events/{event}/start', [EventController::class, 'start'])->whereNumber('event');
     Route::get('/events/{event}/game-board', [EventGameBoardController::class, 'show'])->whereNumber('event');
     Route::post('/events/{event}/game-board/actions', [EventGameBoardController::class, 'action'])->whereNumber('event');
+    Route::delete('/events/{event}/game-board/actions/{actionId}', [EventGameBoardController::class, 'undo'])->whereNumber('event')->whereUuid('actionId');
     Route::patch('/events/{event}/game-board/clock', [EventGameBoardController::class, 'clock'])->whereNumber('event');
+    Route::patch('/events/{event}/game-board/period-length', [EventGameBoardController::class, 'periodLength'])->whereNumber('event');
 
     // Guardians: registrations and passes
     Route::post('/events/{event}/registrations', [EventRegistrationController::class, 'store'])

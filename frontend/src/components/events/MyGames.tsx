@@ -5,24 +5,8 @@ import Link from 'next/link';
 import { getMyGames, type AthleteGame } from '@/lib/api-events';
 import { useSession } from '@/lib/session';
 import { NoticeCard } from '@/components/layout/PageHeader';
+import { SPORT_CONFIG } from '@/lib/sports';
 import { buttonClass } from '@/lib/ui';
-
-const basketballStatItems: { key: string; label: string }[] = [
-  { key: 'points', label: 'PTS' },
-  { key: 'rebounds', label: 'REB' },
-  { key: 'assists', label: 'AST' },
-  { key: 'steals', label: 'STL' },
-  { key: 'blocks', label: 'BLK' },
-  { key: 'turnovers', label: 'TO' },
-  { key: 'fouls', label: 'FLS' },
-];
-const soccerStatItems: { key: string; label: string }[] = [
-  { key: 'goals', label: 'G' },
-  { key: 'assists', label: 'AST' },
-  { key: 'clean_sheets', label: 'CS' },
-  { key: 'yellow_cards', label: 'YC' },
-  { key: 'red_cards', label: 'RC' },
-];
 
 export function MyGames() {
   const { accessToken, ready, user } = useSession();
@@ -52,20 +36,21 @@ export function MyGames() {
         <article key={`${game.eventId}-${game.athlete.id}`} className="panel overflow-hidden">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line p-5">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-pitch">{game.sport.replaceAll('_', ' ')}</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-pitch">{SPORT_CONFIG[game.sport].label}</p>
               <h2 className="mt-1 text-lg font-extrabold">{game.team} <span className="font-medium text-mute">vs</span> {game.opponent}</h2>
               <p className="mt-1 text-sm text-mute">{game.playedAt ? new Intl.DateTimeFormat('en-RW', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(game.playedAt)) : 'Date unavailable'}{game.venue ? ` · ${game.venue}` : ''}</p>
             </div>
             <div className="flex items-center gap-3">
               <span className={`rounded-full px-3 py-1 text-xs font-bold ${game.result === 'WIN' ? 'bg-pitch-soft text-pitch-dark' : game.result === 'LOSS' ? 'bg-red-50 text-danger' : 'bg-sun-soft text-ink'}`}>{game.result}</span>
-              <p className="text-2xl font-black tabular-nums">{game.teamScore}–{game.opponentScore}</p>
+              <p className="text-2xl font-black tabular-nums">{game.teamScore}–{game.opponentScore}{game.scoring === 'SETS' && <span className="ml-1 text-xs font-semibold text-mute">sets</span>}</p>
             </div>
           </div>
           <div className="p-5">
             <p className="mb-3 text-sm font-semibold">#{game.athlete.jerseyNumber} {game.athlete.name}</p>
-            <dl className={`grid grid-cols-3 gap-2 ${game.sport === 'SOCCER' ? 'sm:grid-cols-5' : 'sm:grid-cols-7'}`}>
-              {(game.sport === 'SOCCER' ? soccerStatItems : basketballStatItems).map(({ key, label }) => <div key={key} className="rounded-xl bg-canvas p-3 text-center"><dt className="text-[10px] font-bold tracking-wide text-mute">{label}</dt><dd className="mt-1 text-lg font-extrabold tabular-nums">{game.stats[key] ?? 0}</dd></div>)}
+            <dl className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
+              {game.statColumns.map(({ key, label, short }) => <div key={key} className="rounded-xl bg-canvas p-3 text-center"><dt className="text-[10px] font-bold tracking-wide text-mute"><abbr title={label} className="no-underline">{short}</abbr></dt><dd className="mt-1 text-lg font-extrabold tabular-nums">{game.stats[key] ?? 0}</dd></div>)}
             </dl>
+            {game.hasMatchCentre && <Link href={`/matches/${game.eventId}`} className="mt-4 inline-flex text-sm font-semibold text-pitch-dark hover:underline">Full box score</Link>}
           </div>
         </article>
       ))}

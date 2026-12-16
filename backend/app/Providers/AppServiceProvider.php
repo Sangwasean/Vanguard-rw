@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use App\Services\Auth\SlidingTokenExpiry;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Events\TokenAuthenticated;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(TokenAuthenticated::class, SlidingTokenExpiry::class);
+
         // Password default rules
         Password::defaults(function () {
             return Password::min(6)

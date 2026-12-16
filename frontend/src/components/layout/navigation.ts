@@ -10,12 +10,14 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Swords,
   Ticket,
   Trophy,
   ClipboardList,
   UserRoundPlus,
   UsersRound,
   Contact,
+  Settings2,
   type LucideIcon,
 } from 'lucide-react';
 import { apiRole, canSearchAthletes, canViewTalent } from '@/lib/session';
@@ -62,7 +64,8 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
       { href: '/coach/profile', label: 'My coach profile', icon: Contact },
     ] : []),
     ...(athleteSearch ? [{ href: '/scout', label: 'Discover athletes', icon: Search }] : []),
-    { href: '/rankings', label: 'Rankings', icon: Trophy },
+    // Scouts see rankings only once an admin approves them; every other signed-in account can.
+    ...(role === 'SCOUT' && !talent ? [] : [{ href: '/rankings', label: 'Rankings', icon: Trophy }]),
     ...(role === 'SCOUT' && !talent ? [{ href: '/scout/apply', label: 'Scout verification', icon: BadgeCheck }] : []),
     ...(role === 'SCOUT' && talent ? [{ href: '/scout/profile', label: 'My scout profile', icon: Contact }] : []),
     ...(messaging ? [{ href: '/inbox', label: 'Messages', icon: MessageSquare }] : []),
@@ -71,6 +74,7 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
   ];
 
   const explore: NavItem[] = [
+    { href: '/matches', label: 'Matches', icon: Swords },
     { href: '/events', label: 'Events & tryouts', icon: CalendarDays },
     { href: '/orgs', label: 'Clubs & academies', icon: Building2 },
     ...(owner ? [{ href: '/me/passes', label: 'My passes', icon: Ticket }] : []),
@@ -81,6 +85,10 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
     ...(role === 'ATHLETE' ? [
       { href: '/dashboard?add=athlete', label: 'My profile', icon: UserRoundPlus },
       { href: '/me/games', label: 'My games', icon: Trophy },
+    ] : []),
+    ...(role === 'ORG_ADMIN' ? [
+      { href: '/club/athletes', label: 'Athletes & roster', icon: UsersRound },
+      { href: '/club/manage', label: 'Club management', icon: Settings2 },
     ] : []),
     ...(role === 'REGISTRAR' ? [
       { href: '/registrar', label: 'Athletes', icon: ClipboardList },

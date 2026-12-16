@@ -1,4 +1,5 @@
 import { API_BASE_URL, request } from './auth';
+import type { MatchSummary } from './api-matches';
 import type { Org } from './orgs';
 import type { EventItem, EventType, Paginated, SportKey } from './types';
 
@@ -59,7 +60,11 @@ export interface FeedEvent {
 export type FeedItem =
   | { id: string; kind: 'EVENT'; occurredAt: string; event: FeedEvent }
   | MilestonePost
+  | MatchResultPost
   | { id: string; kind: 'ANNOUNCEMENT'; occurredAt: string; body: string; organization: { slug: string; name: string; verified: boolean } };
+
+/** A finished public match, posted when its registrars end the game board. */
+export interface MatchResultPost { id: string; kind: 'MATCH_RESULT'; occurredAt: string; match: MatchSummary }
 
 export function getFeed(token: string, page = 1): Promise<Paginated<FeedItem>> {
   return request(`${V1}/feed${page > 1 ? `?page=${page}` : ''}`, undefined, token);
@@ -101,6 +106,7 @@ export function publishMilestone(token: string, slug: string, payload: FormData)
 export interface MilestoneComment {
   id: string;
   author: string;
+  authorAvatarUrl: string | null;
   body: string;
   createdAt: string;
 }

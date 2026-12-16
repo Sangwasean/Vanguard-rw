@@ -25,7 +25,7 @@ export interface ScoutApplication extends ScoutApplicationInput {
   rejection_reason: string | null;
   reviewed_at: string | null;
   submitted_at: string;
-  applicant?: { id: number; name: string | null; email: string };
+  applicant?: { id: number; name: string | null; email: string; avatar_url: string | null };
 }
 
 const V1 = `${API_BASE_URL}/api/v1`;

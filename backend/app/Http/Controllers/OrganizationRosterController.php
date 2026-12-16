@@ -8,6 +8,7 @@ use App\Http\Resources\RosterEntryResource;
 use App\Models\AthleteProfile;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
+use App\Services\Rankings\RankingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -22,6 +23,8 @@ class OrganizationRosterController extends Controller
     /** Days before an organization may invite an athlete whose guardian declined. */
     private const REINVITE_AFTER_DECLINE_DAYS = 30;
 
+    public function __construct(private readonly RankingService $rankingService) {}
+
     public function index(Organization $organization): AnonymousResourceCollection
     {
         Gate::authorize('manage', $organization);
@@ -31,6 +34,11 @@ class OrganizationRosterController extends Controller
             ->with('athleteProfile.sports')
             ->latest('id')
             ->get();
+
+        // Confirmed athletes carry their best national rank, so the roster can be sorted by form.
+        $athletes = $entries->where('status', RosterStatus::Confirmed)->pluck('athleteProfile')->filter()->values();
+        $bestRanks = $this->rankingService->bestRanksFor($athletes);
+        $athletes->each(fn (AthleteProfile $athlete) => $athlete->setAttribute('best_rank', $bestRanks[$athlete->id] ?? null));
 
         return RosterEntryResource::collection($entries);
     }

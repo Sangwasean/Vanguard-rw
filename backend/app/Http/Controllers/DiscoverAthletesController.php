@@ -75,6 +75,7 @@ class DiscoverAthletesController extends Controller
             ->select('rating')
             ->whereColumn('athlete_stat_lines.athlete_profile_id', 'athlete_profiles.id')
             ->where('sport', $sport)
+            ->countsForRankings()
             ->where('qualified', true)
             ->orderByDesc('season')
             ->limit(1);

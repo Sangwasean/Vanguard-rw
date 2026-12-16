@@ -34,7 +34,7 @@ export interface Org {
   /** Guardian-confirmed athletes, on the API detail response only. */
   roster?: RosterAthlete[];
   /** The club's coaches, on the API detail response only. */
-  coaches?: { id: string; name: string; title: string | null }[];
+  coaches?: { id: string; name: string; avatarUrl: string | null; title: string | null }[];
 }
 
 /** An athlete card on a public roster. Minors carry only the initial of their last name. */
@@ -46,6 +46,8 @@ export interface RosterAthlete {
   age: number;
   verified: boolean;
   sports: SportKey[];
+  /** Best national rank, on the admin roster list for confirmed athletes only. */
+  bestRank?: import('./api-rankings').RankSummary | null;
 }
 
 export const orgSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

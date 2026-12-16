@@ -28,6 +28,22 @@ class RateLimitServiceProvider extends ServiceProvider
         $this->registerMessagingLimiters();
         $this->registerContactFormLimiter();
         $this->registerRegistrarEntryLimiter();
+        $this->registerAvatarLimiter();
+    }
+
+    /**
+     * Profile picture changes write files to disk, so allow a few retries but not a stream of uploads.
+     */
+    private function registerAvatarLimiter(): void
+    {
+        RateLimiter::for('avatar-uploads', function (Request $request) {
+            $key = (string) ($request->user()?->id ?: $request->ip());
+
+            return [
+                Limit::perMinute(10)->by('avatar-uploads-minute:'.$key),
+                Limit::perDay(50)->by('avatar-uploads-day:'.$key),
+            ];
+        });
     }
 
     /**
@@ -140,10 +156,20 @@ class RateLimitServiceProvider extends ServiceProvider
         });
     }
 
+    /**
+     * The general limit on every API call. Signed-in pages poll the API in the background (notifications, messages,
+     * live scores and game boards), so an account gets room for several open tabs. Guests are counted per IP address,
+     * which many people on one school or mobile network may share. Endpoints that write or send something have their
+     * own, tighter limits.
+     */
     private function registerApiLimiter(): void
     {
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+            $user = $request->user();
+
+            return $user
+                ? Limit::perMinute(300)->by('api-user:'.$user->id)
+                : Limit::perMinute(120)->by('api-ip:'.$request->ip());
         });
     }
 

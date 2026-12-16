@@ -46,6 +46,8 @@ export interface StatLine {
   id: string;
   sport: SportKey;
   season: string;
+  /** MANUAL lines are entered by registrars; GAME lines are rebuilt from finalized match boards. */
+  source: 'MANUAL' | 'GAME';
   metrics: Record<string, number>;
   rating: number | null;
   ratingLabel: string;

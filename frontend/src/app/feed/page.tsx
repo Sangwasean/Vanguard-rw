@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Feed' };
 export default function FeedPage() {
   return (
     <div className="container-page py-8">
-      <PageHeader icon={Newspaper} title="Feed" description="Athlete milestones, club announcements and new events across Rwanda." />
+      <PageHeader icon={Newspaper} title="Feed" description="Athlete milestones, match results, club announcements and new events across Rwanda." />
       <FeedClient />
     </div>
   );

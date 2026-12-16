@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\EventLineupEntry;
+use App\Services\GameBoards\GameBoardRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,7 +14,7 @@ class AthleteGamesController extends Controller
     {
         $entries = EventLineupEntry::query()
             ->whereHas('athlete', fn ($query) => $query->where('owner_id', $request->user()->id))
-            ->whereHas('event', fn ($query) => $query->whereHas('gameBoard', fn ($board) => $board->where('status', 'FINAL')))
+            ->whereHas('event', fn ($query) => $query->whereIn('sport', GameBoardRules::sports())->whereHas('gameBoard', fn ($board) => $board->final()))
             ->with(['athlete', 'organization', 'event.organization', 'event.opponentOrganization', 'event.gameBoard'])
             ->get()
             ->sortByDesc(fn (EventLineupEntry $entry): int => $entry->event->starts_at?->getTimestamp() ?? 0)
@@ -21,6 +22,7 @@ class AthleteGamesController extends Controller
             ->map(function (EventLineupEntry $entry): array {
                 $event = $entry->event;
                 $board = $event->gameBoard;
+                $rules = GameBoardRules::for($event->sport);
                 $isHome = $entry->organization_id === $event->organization_id;
                 $stats = $board->player_stats[(string) $entry->athlete_profile_id] ?? [];
                 $teamScore = (int) ($isHome ? $board->home_score : $board->away_score);
@@ -44,21 +46,10 @@ class AthleteGamesController extends Controller
                         'name' => trim("{$entry->athlete->first_name} {$entry->athlete->last_name}"),
                         'jerseyNumber' => (int) $entry->jersey_number,
                     ],
-                    'stats' => $event->sport === 'SOCCER' ? [
-                        'goals' => (int) ($stats['goals'] ?? 0),
-                        'assists' => (int) ($stats['assists'] ?? 0),
-                        'clean_sheets' => (int) ($stats['clean_sheets'] ?? 0),
-                        'yellow_cards' => (int) ($stats['yellow_cards'] ?? 0),
-                        'red_cards' => (int) ($stats['red_cards'] ?? 0),
-                    ] : [
-                        'points' => (int) ($stats['points'] ?? 0),
-                        'rebounds' => (int) ($stats['rebounds'] ?? 0),
-                        'assists' => (int) ($stats['assists'] ?? 0),
-                        'steals' => (int) ($stats['steals'] ?? 0),
-                        'blocks' => (int) ($stats['blocks'] ?? 0),
-                        'turnovers' => (int) ($stats['turnovers'] ?? 0),
-                        'fouls' => (int) ($stats['fouls'] ?? 0),
-                    ],
+                    'scoring' => $rules['scoring'],
+                    'hasMatchCentre' => $event->isPublicMatch(),
+                    'statColumns' => array_map(fn (array $stat): array => ['key' => $stat['key'], 'label' => $stat['label'], 'short' => $stat['short']], $rules['stats']),
+                    'stats' => array_map('intval', array_replace(GameBoardRules::emptyStats($event->sport), array_intersect_key($stats, GameBoardRules::emptyStats($event->sport)))),
                 ];
             });
 

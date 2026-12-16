@@ -4,12 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ClipboardList, Gamepad2, UsersRound } from 'lucide-react';
-import { apiRole, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
+import { apiRole, canViewTalent, ROLE_LABEL, signInAgainPath, useSession } from '@/lib/session';
 import { navigationFor } from '@/components/layout/navigation';
 import { AddAthleteModal } from '@/components/wizard/ProfileWizard';
 import { MyAthletesPanel } from './MyAthletesPanel';
 import { ContactRequestsPanel } from './ContactRequestsPanel';
-import { OrgAdminPanel } from './OrgAdminPanel';
 import { AdminPanel } from './AdminPanel';
 import { RosterInvitesPanel } from './RosterInvitesPanel';
 import { UpcomingPassesPanel } from './UpcomingPassesPanel';
@@ -24,6 +23,7 @@ import { RegistrarGamesList } from '@/components/registrar/RegistrarGamesList';
 import { AthleteClaimsPanel } from '@/components/registrar/AthleteClaimsPanel';
 import { CoachSquadList } from '@/components/coach/CoachSquadList';
 import { HeroSkeleton } from './HeroCard';
+import { ClubDashboard } from '@/components/club/ClubDashboard';
 
 /** Time-of-day greeting in Kigali, with the Kinyarwanda welcome. */
 function greeting(): string {
@@ -40,7 +40,7 @@ function greeting(): string {
 export function DashboardRouter() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, apiUser, accessToken, ready } = useSession();
+  const { user, apiUser, accessToken, ready, expired } = useSession();
   const [refreshKey, setRefreshKey] = useState(0);
   const [publishedInModal, setPublishedInModal] = useState(false);
   const addingAthlete = searchParams.get('add') === 'athlete';
@@ -55,8 +55,8 @@ export function DashboardRouter() {
   }, [router, publishedInModal]);
 
   useEffect(() => {
-    if (ready && !apiUser) router.replace('/login');
-  }, [ready, apiUser, router]);
+    if (ready && !apiUser) router.replace(expired ? signInAgainPath() : '/login');
+  }, [ready, apiUser, expired, router]);
 
   if (!ready || !apiUser || !user || !accessToken) {
     return (
@@ -101,13 +101,6 @@ export function DashboardRouter() {
     );
     if (talent) side.push(<MessagesCard key="messages" token={accessToken} />);
   }
-  if (role === 'ORG_ADMIN') {
-    main.push(
-      <div key="club" id="club-admin" className="scroll-mt-24"><OrgAdminPanel token={accessToken} /></div>,
-      <OrganizerPanel key="events" token={accessToken} />,
-    );
-    side.push(<ScoutOverviewPanel key="scout" token={accessToken} apiUser={apiUser} />, <MessagesCard key="messages" token={accessToken} />);
-  }
   if (role === 'REGISTRAR') {
     main.push(
       <Section key="registrar-games" id="registrar-games" icon={Gamepad2} title="Your recorded games" description="Completed matches you created or were assigned to. Open a preview to review the score and player stats.">
@@ -125,6 +118,8 @@ export function DashboardRouter() {
     main.push(<AdminPanel key="admin" token={accessToken} />);
   }
   side.push(<QuickActionsCard key="quick" actions={quickActions} />);
+  // Club admins get their own dashboard: the club at a glance, with its own quick actions.
+  const club = role === 'ORG_ADMIN';
 
   return (
     <div className="space-y-6">
@@ -150,6 +145,7 @@ export function DashboardRouter() {
         </div>
       )}
 
+      {club ? <ClubDashboard aside={<MessagesCard token={accessToken} />} /> : (
       <div key={refreshKey} className="space-y-6">
       <RoleHero apiUser={apiUser} token={accessToken} />
 
@@ -160,6 +156,7 @@ export function DashboardRouter() {
         <div className="min-w-0 space-y-6">{side}</div>
       </div>
       </div>
+      )}
 
       {addingAthlete && (role === 'GUARDIAN' || role === 'ATHLETE') && (
         <AddAthleteModal onClose={closeAddAthlete} onPublished={() => setPublishedInModal(true)} />

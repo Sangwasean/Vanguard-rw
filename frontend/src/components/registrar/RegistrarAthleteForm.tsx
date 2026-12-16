@@ -30,7 +30,7 @@ import { StepSports } from '@/components/wizard/StepSports';
 import { StepMedia } from '@/components/wizard/StepMedia';
 import { StepVerify } from '@/components/wizard/StepVerify';
 import { StepReview } from '@/components/wizard/StepReview';
-import { SelectField } from '@/components/ui/SelectField';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
 
 const LAST = REGISTRAR_STEP_KEYS.length - 1;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -227,9 +227,10 @@ export function RegistrarAthleteForm({ token, athlete }: { token: string; athlet
           <div className="space-y-5">
             {!editing && (
               orgs && orgs.length > 1 ? (
-                <SelectField
+                <SearchableSelect
                   id={fid('organizationSlug')}
                   label="Registering for"
+                  searchPlaceholder="Search your clubs"
                   placeholder="Choose an organisation"
                   value={organizationSlug}
                   onValueChange={setOrganizationSlug}

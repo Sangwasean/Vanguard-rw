@@ -24,6 +24,7 @@ class AthleteCoachNoteResource extends JsonResource
             'author' => $this->author ? [
                 'id' => (string) $this->author->id,
                 'name' => trim("{$this->author->first_name} {$this->author->last_name}") ?: 'Coach',
+                'avatarUrl' => $this->author->avatarUrl(),
             ] : null,
             'organization' => ['slug' => $this->organization->slug, 'name' => $this->organization->name],
             'mine' => $this->author_id === $request->user()?->id,

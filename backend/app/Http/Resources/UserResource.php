@@ -27,6 +27,7 @@ class UserResource extends JsonResource
             'last_name' => $this->last_name,
             'phone' => $this->phone,
             'gender' => $this->gender,
+            'avatar_url' => $this->avatarUrl(),
             'email_verified_at' => $this->email_verified_at,
             'account_type' => $this->account_type?->value,
             'scout_status' => $this->hasRole(Role::Scout) ? $this->scoutApplication?->status->value : null,

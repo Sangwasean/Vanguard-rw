@@ -48,7 +48,7 @@ export function AthleteStatsSection({ slug }: { slug: string }) {
           return (
             <li key={line.id} className="panel p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-bold">{SPORT_CONFIG[line.sport].label} · {line.season} season</h3>
+                <h3 className="font-bold">{SPORT_CONFIG[line.sport].label} · {line.season} season{line.source === 'GAME' ? ' · match boards' : ''}</h3>
                 {line.rank && <RankBadge rank={line.rank} />}
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">

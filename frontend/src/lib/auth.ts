@@ -7,6 +7,8 @@ export interface AuthUser {
   last_name?: string | null;
   phone?: string | null;
   gender?: string | null;
+  /** Signed link to the profile photo; null shows the initials instead. Changes whenever the photo does. */
+  avatar_url?: string | null;
   email_verified_at: string | null;
   account_type: string | null;
   /** Vetting state for scout accounts; scouts can only view athletes once approved. */
@@ -64,21 +66,50 @@ function apiErrorCode(payload: ApiResponse): string | undefined {
   return payload.code ?? (typeof payload.error === 'object' ? payload.error.code : undefined);
 }
 
+/** Fired on window when the API rejects the signed-in token (expired or revoked). The session provider signs out. */
+export const SESSION_EXPIRED_EVENT = 'vanguard:session-expired';
+export interface SessionExpiredDetail { token: string; code?: string }
+
+/** A rate-limited request is retried this many times when the API asks for a short wait. */
+const RATE_LIMIT_RETRIES = 2;
+/** Longer waits are not retried automatically: the caller shows the error instead of hanging. */
+const RATE_LIMIT_MAX_WAIT_SECONDS = 10;
+
+function retryAfterSeconds(response: Response): number | null {
+  const header = response.headers.get('Retry-After');
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds);
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? null : Math.max(0, Math.ceil((date - Date.now()) / 1000));
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function request<T>(url: string, body?: Record<string, unknown> | FormData, token?: string, method = body ? 'POST' : 'GET'): Promise<T> {
   const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+  const init: RequestInit = {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    ...(body ? { body: multipart ? body : JSON.stringify(body) } : {}),
+  };
   let response: Response;
-  try {
-    response = await fetch(url, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      ...(body ? { body: multipart ? body : JSON.stringify(body) } : {}),
-    });
-  } catch {
-    throw new AuthApiError('Could not reach the Vanguard API. Check your connection and try again.', 0);
+  let retryIn: number | null = null;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      response = await fetch(url, init);
+    } catch {
+      throw new AuthApiError('Could not reach the Vanguard API. Check your connection and try again.', 0);
+    }
+    if (response.status !== 429) break;
+    // The API did not process a rate-limited request, so sending it again is safe, even for writes.
+    retryIn = retryAfterSeconds(response) ?? 2 ** attempt;
+    if (attempt >= RATE_LIMIT_RETRIES || retryIn > RATE_LIMIT_MAX_WAIT_SECONDS) break;
+    await wait(retryIn * 1000 + Math.random() * 400);
   }
 
   const responseText = await response.text();
@@ -94,6 +125,14 @@ export async function request<T>(url: string, body?: Record<string, unknown> | F
   }
 
   if (!response.ok) {
+    const code = apiErrorCode(payload);
+    if (response.status === 401 && token && (code === 'TOKEN_EXPIRED' || code === 'AUTHENTICATION_REQUIRED') && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent<SessionExpiredDetail>(SESSION_EXPIRED_EVENT, { detail: { token, code } }));
+    }
+    if (response.status === 429) {
+      const seconds = Math.max(1, Math.ceil(retryIn ?? 30));
+      throw new AuthApiError(`Vanguard is getting a lot of requests from you right now. Please wait ${seconds} second${seconds === 1 ? '' : 's'} and try again.`, 429, apiErrorCode(payload));
+    }
     throw new AuthApiError(
       apiErrorMessage(payload, payload.errors),
       response.status,

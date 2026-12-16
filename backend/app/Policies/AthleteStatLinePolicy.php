@@ -28,8 +28,9 @@ class AthleteStatLinePolicy
         return $user->isRegistrarFor($athlete);
     }
 
+    /** Game-board lines are rebuilt from finalized matches, so only registrar-entered lines can be deleted. */
     public function delete(User $user, AthleteStatLine $line): bool
     {
-        return $user->isRegistrarFor($line->athleteProfile);
+        return $line->source !== AthleteStatLine::SOURCE_GAME && $user->isRegistrarFor($line->athleteProfile);
     }
 }

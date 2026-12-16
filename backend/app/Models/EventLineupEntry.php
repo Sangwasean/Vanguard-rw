@@ -26,4 +26,13 @@ class EventLineupEntry extends Model
     {
         return $this->belongsTo(AthleteProfile::class, 'athlete_profile_id');
     }
+
+    /**
+     * The player's name on public match pages: minors with their last initial only, and players without a published
+     * profile by shirt number.
+     */
+    public function publicPlayerName(): string
+    {
+        return $this->athlete?->isPublished() ? $this->athlete->publicName() : "Player #{$this->jersey_number}";
+    }
 }

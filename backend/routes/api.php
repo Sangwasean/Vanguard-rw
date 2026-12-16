@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AthleteDraftController;
+use App\Http\Controllers\AthleteHubController;
 use App\Http\Controllers\AthleteProfileController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\DiscoverAthletesController;
@@ -32,6 +33,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/athletes/{athlete}', [AthleteProfileController::class, 'show']);
         Route::put('/athletes/{athlete}', [AthleteProfileController::class, 'update']);
         Route::delete('/athletes/{athlete}', [AthleteProfileController::class, 'destroy']);
+        Route::get('/athletes/{athlete}/hub', AthleteHubController::class);
         Route::post('/athletes/{athlete}/milestones', [MilestoneController::class, 'store'])->middleware('throttle:contact-requests');
         Route::get('/milestone-mentions', [MilestoneController::class, 'mentions'])->middleware('throttle:people-search');
         Route::get('/feed/milestones/{milestone}', [MilestoneController::class, 'show'])->whereNumber('milestone');

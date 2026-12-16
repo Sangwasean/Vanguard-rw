@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CheckCircle2, ClipboardList, Trash2 } from 'lucide-react';
 import { AuthApiError } from '@/lib/auth';
+import { GAME_BOARD_SPORTS } from '@/lib/api-events';
 import {
   deleteStatLine,
   formatRating,
@@ -21,7 +22,8 @@ import { RankBadge } from './RankBadge';
 
 /**
  * Lets a registrar record or update one season of statistics per sport for an athlete they manage.
- * Only registrar-recorded statistics count towards rankings, so the form validates against the sport's limits.
+ * For tennis and swimming these statistics are what rankings use, so the form validates against the sport's limits. Team
+ * sports rank from the game boards of finished matches instead; their lines here only show on the profile.
  */
 export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; athleteSlug: string; sports: SportKey[] }) {
   const [reference, setReference] = useState<StatMetricsReference | null>(null);
@@ -51,7 +53,7 @@ export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; 
   }, [token, athleteSlug]);
 
   const definition = sport && reference ? reference.sports[sport] : null;
-  const existing = useMemo(() => lines?.find((line) => line.sport === sport && line.season === season) ?? null, [lines, sport, season]);
+  const existing = useMemo(() => lines?.find((line) => line.source !== 'GAME' && line.sport === sport && line.season === season) ?? null, [lines, sport, season]);
 
   // Picking another sport or season (or the saved line changing) reloads the form with that line's values.
   const [shownLine, setShownLine] = useState({ existing, sport, season });
@@ -144,6 +146,11 @@ export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; 
         {definition && (
           <>
             <p className="rounded-xl bg-chalk p-3 text-xs text-mute">{definition.explanation}</p>
+            {GAME_BOARD_SPORTS.includes(sport as SportKey) && (
+              <p role="note" className="rounded-xl border border-sun/40 bg-sun/10 p-3 text-xs text-ink">
+                {SPORT_CONFIG[sport as SportKey].label} rankings come from the game boards of finished matches. Statistics saved here show on the athlete&apos;s profile but do not change their ranking.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               {definition.metrics.map((metric) => {
                 const fieldId = `stats-${athleteSlug}-${metric.key}`;
@@ -195,9 +202,9 @@ export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; 
           <ul className="divide-y divide-line/70 rounded-xl border border-line/70">
             {[...lines].sort((a, b) => b.season.localeCompare(a.season) || a.sport.localeCompare(b.sport)).map((line) => (
               <li key={line.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
-                <span className="font-semibold">{SPORT_CONFIG[line.sport].label} · {line.season}</span>
+                <span className="font-semibold">{SPORT_CONFIG[line.sport].label} · {line.season}{line.source === 'GAME' ? ' · match boards' : ''}</span>
                 {line.rank ? <RankBadge rank={line.rank} /> : <span className="text-xs text-mute">{line.qualified ? 'Not ranked yet' : 'Below the minimum to be ranked'}</span>}
-                <button
+                {line.source !== 'GAME' && <button
                   type="button"
                   onClick={() => void remove(line)}
                   disabled={busy}
@@ -205,7 +212,7 @@ export function StatsEntryForm({ token, athleteSlug, sports }: { token: string; 
                   className="ml-auto flex size-9 items-center justify-center rounded-lg text-mute hover:bg-red-50 hover:text-danger"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
-                </button>
+                </button>}
               </li>
             ))}
           </ul>

@@ -171,6 +171,7 @@ class MilestoneController extends Controller
         return [
             'id' => (string) $comment->id,
             'author' => $this->person($comment->user)['name'] ?: 'Vanguard member',
+            'authorAvatarUrl' => $comment->user->avatarUrl(),
             'body' => $comment->body,
             'createdAt' => $comment->created_at->toIso8601String(),
         ];

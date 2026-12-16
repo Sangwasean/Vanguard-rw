@@ -59,7 +59,7 @@ describe('sending', function () {
     it('never shows the requester the guardian’s surname or contact details', function () {
         $response = requestContact($this->club, $this->athlete)->assertCreated();
 
-        expect($response->json('data.guardian'))->toBe(['id' => (string) $this->guardian->id, 'name' => 'Marie'])
+        expect($response->json('data.guardian'))->toBe(['id' => (string) $this->guardian->id, 'name' => 'Marie', 'avatarUrl' => null])
             ->and($response->getContent())->not->toContain('+250788000000')
             ->and($response->getContent())->not->toContain($this->guardian->email)
             ->and($response->json('data.athlete'))->not->toHaveKeys(['dateOfBirth', 'village', 'cell']);

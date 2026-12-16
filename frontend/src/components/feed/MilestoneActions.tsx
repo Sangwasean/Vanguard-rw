@@ -6,6 +6,7 @@ import { getConversations, sendMessage, type ConversationSummary } from '@/lib/a
 import { addMilestoneComment, getMilestoneComments, likeMilestone, type MilestoneComment, type MilestonePost } from '@/lib/api-public';
 import { buttonClass } from '@/lib/ui';
 import { formatDate } from '@/lib/utils';
+import { Avatar } from '@/components/ui/Avatar';
 
 export function MilestoneActions({ milestone, token }: { milestone: MilestonePost['milestone']; token: string }) {
   const [reaction, setReaction] = useState({ liked: milestone.liked, likes: milestone.likes });
@@ -123,9 +124,12 @@ export function MilestoneActions({ milestone, token }: { milestone: MilestonePos
           {comments.length > 0 && (
             <ul className="divide-y divide-line">
               {comments.map((comment) => (
-                <li key={comment.id} className="py-2 text-sm">
-                  <p className="font-semibold">{comment.author} <span className="font-normal text-mute">· {formatDate(comment.createdAt, true)}</span></p>
-                  <p className="whitespace-pre-wrap break-words">{comment.body}</p>
+                <li key={comment.id} className="flex gap-2.5 py-2 text-sm">
+                  <Avatar name={comment.author} src={comment.authorAvatarUrl} size="xs" className="mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{comment.author} <span className="font-normal text-mute">· {formatDate(comment.createdAt, true)}</span></p>
+                    <p className="whitespace-pre-wrap break-words">{comment.body}</p>
+                  </div>
                 </li>
               ))}
             </ul>

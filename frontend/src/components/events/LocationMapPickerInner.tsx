@@ -37,6 +37,8 @@ export default function LocationMapPickerInner({
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        // The site sends no Referer by default; OpenStreetMap refuses tiles without one, so tiles send the site origin.
+        referrerPolicy="strict-origin-when-cross-origin"
       />
       <Clicker onPick={onChange} />
       <Focus target={focus} />

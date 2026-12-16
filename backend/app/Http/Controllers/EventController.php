@@ -6,7 +6,9 @@ use App\Enums\Role;
 use App\Http\Requests\SaveEventRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
+use App\Models\EventGameBoard;
 use App\Models\Organization;
+use App\Services\GameBoards\GameBoardRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -136,8 +138,12 @@ class EventController extends Controller
         abort_unless($event->type === 'MATCH', 422, 'Only match events can be started.');
         abort_if($event->isCancelled(), 409, 'A cancelled match cannot be started.');
         abort_if($event->started_at !== null, 409, 'This match has already started.');
+        abort_unless(GameBoardRules::supports($event->sport), 422, 'Live scoring is not available for this sport.');
 
-        $event->forceFill(['started_at' => now()])->save();
+        DB::transaction(function () use ($event): void {
+            $event->forceFill(['started_at' => now()])->save();
+            EventGameBoard::openFor($event);
+        });
 
         return new EventResource($event->load(['organization', 'opponentOrganization', 'organizer', 'assignedRegistrars', 'lineupEntries.organization', 'lineupEntries.athlete'])->loadCount('registrations'));
     }

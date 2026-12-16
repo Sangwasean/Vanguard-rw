@@ -7,6 +7,7 @@ import { apiRole, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 import { PreferencesPanel } from '@/components/notifications/PreferencesPanel';
 import { AccountSection } from './AccountSection';
+import { ProfilePhotoSection } from './ProfilePhotoSection';
 import { DataSection } from './DataSection';
 import { PageHeader } from '@/components/layout/PageHeader';
 
@@ -32,6 +33,7 @@ export function SettingsView({ kids }: { kids: ChildOption[] }) {
   const isGuardian = apiRole(apiUser) === 'GUARDIAN' || apiRole(apiUser) === 'ATHLETE';
   const links = [
     ['account', 'Account'],
+    ['photo', 'Profile photo'],
     ...(isGuardian ? [['privacy', 'Privacy']] : []),
     ['notifications', 'Notifications'],
     ['data', 'Your data'],
@@ -53,6 +55,7 @@ export function SettingsView({ kids }: { kids: ChildOption[] }) {
         </nav>
 
         <div className="min-w-0 space-y-6">
+          <ProfilePhotoSection />
           <AccountSection />
           {isGuardian && <PrivacySummary />}
           <div id="notifications" className="scroll-mt-20"><PreferencesPanel /></div>

@@ -27,7 +27,8 @@ return [
 
     'allowed_headers' => ['*'],
 
-    'exposed_headers' => [],
+    // Lets the app wait the right time before retrying a request that hit a rate limit.
+    'exposed_headers' => ['Retry-After'],
 
     'max_age' => 0,
 

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { fontVariables } from "./fonts";
 import { HomeChrome } from "@/components/layout/HomeChrome";
 import { SwRegister } from "@/components/layout/SwRegister";
 import { SessionProvider } from "@/lib/session";
@@ -32,7 +33,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" className={fontVariables}>
       <body>
         <SessionProvider>
           <NotificationsProvider>

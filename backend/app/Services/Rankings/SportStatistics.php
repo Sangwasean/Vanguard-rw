@@ -8,9 +8,9 @@ use InvalidArgumentException;
  * The statistics recorded for each sport and the formula that turns them into a ranking rating.
  *
  * Every formula is a simple, explainable "per match" style number so families, scouts and registrars can check it
- * by hand. Each sport has a minimum sample; basketball rankings include players after their first finalized game.
+ * by hand. Athletes are only ranked once they reach the sport's minimum sample, so one good match cannot top a table.
  *
- * - Soccer: (goals + 0.75 × assists + 0.6 × clean sheets) ÷ matches. Game-board rankings start after one finalized match.
+ * - Soccer: (goals + 0.75 × assists + 0.6 × clean sheets) ÷ matches. Clean sheets count for goalkeepers and defenders.
  * - Basketball: (points + 1.2 × rebounds + 1.5 × assists) ÷ games.
  * - Volleyball: (kills + 1.5 × blocks + 1.5 × aces) ÷ matches.
  * - Handball: (goals + 0.75 × assists + 0.5 × saves) ÷ matches.
@@ -23,6 +23,13 @@ use InvalidArgumentException;
  */
 class SportStatistics
 {
+    /**
+     * Soccer positions credited with a clean sheet when their team concedes no goals: goalkeepers and defenders.
+     *
+     * @var list<string>
+     */
+    public const CLEAN_SHEET_POSITIONS = ['GK', 'CB', 'LB', 'RB'];
+
     /**
      * @return array<string, SportDefinition>
      */
@@ -41,8 +48,8 @@ class SportStatistics
                 'ratingLabel' => 'Goal contributions per match',
                 'higherIsBetter' => true,
                 'sampleKey' => 'matches',
-                'minSample' => 1,
-                'explanation' => 'Goals, plus 0.75 for each assist and 0.6 for each clean sheet, divided by matches played. Players are ranked after their first finalized match.',
+                'minSample' => 3,
+                'explanation' => 'Goals, plus 0.75 for each assist and 0.6 for each clean sheet, divided by matches played. At least 3 matches are needed to be ranked.',
             ],
             'BASKETBALL' => [
                 'metrics' => [
@@ -54,8 +61,8 @@ class SportStatistics
                 'ratingLabel' => 'Contribution per game',
                 'higherIsBetter' => true,
                 'sampleKey' => 'games',
-                'minSample' => 1,
-                'explanation' => 'Points, plus 1.2 for each rebound and 1.5 for each assist, divided by games played. Players are ranked after their first finalized game.',
+                'minSample' => 3,
+                'explanation' => 'Points, plus 1.2 for each rebound and 1.5 for each assist, divided by games played. At least 3 games are needed to be ranked.',
             ],
             'VOLLEYBALL' => [
                 'metrics' => [

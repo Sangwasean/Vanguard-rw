@@ -6,11 +6,9 @@ import type { AuthUser } from '@/lib/auth';
 import { getMyAthleteProfiles } from '@/lib/api';
 import { getMyEvents, getMyPasses, type ApiEvent, type EventPass } from '@/lib/api-events';
 import { getContactRequests, type ContactRequestItem } from '@/lib/api-messaging';
-import { getMyOrganizations, getOrganizationRoster, type RosterEntry } from '@/lib/api-orgs';
 import { getAdminOverview, type AdminOverview } from '@/lib/api-admin';
 import { getRegistrarAthletes } from '@/lib/api-registrars';
 import { getCoachSquad } from '@/lib/api-coaches';
-import type { Org } from '@/lib/orgs';
 import type { AthleteProfile } from '@/lib/types';
 import { apiRole, canViewTalent } from '@/lib/session';
 import { SPORT_CONFIG } from '@/lib/sports';
@@ -47,7 +45,6 @@ export function RoleHero({ apiUser, token }: { apiUser: AuthUser; token: string 
   if (role === 'REGISTRAR') return <RegistrarHero token={token} />;
   if (role === 'SCOUT') return canViewTalent(apiUser) ? <ScoutHero token={token} /> : <ScoutVettingHero apiUser={apiUser} />;
   if (role === 'COACH') return <CoachHero token={token} />;
-  if (role === 'ORG_ADMIN') return <ClubHero token={token} />;
   if (role === 'EVENT_ORGANIZER') return <OrganizerHero token={token} />;
   if (role === 'SUPER_ADMIN') return <AdminHero token={token} />;
   return (
@@ -241,50 +238,6 @@ function CoachHero({ token }: { token: string }) {
       primary={{ href: '/coach', label: 'My squad' }}
       secondary={{ href: '/rankings', label: 'Rankings' }}
       ring={{ value: athletes.length ? ((athletes.length - withoutNotes.length) / athletes.length) * 100 : 0, caption: 'with notes', label: 'Share of your athletes with at least one coach note' }}
-    />
-  );
-}
-
-/* ---------- Clubs and academies ---------- */
-
-function ClubHero({ token }: { token: string }) {
-  const { data, failed } = useLoad(async () => {
-    const orgs = await getMyOrganizations(token);
-    const org: Org | undefined = orgs[0];
-    const roster: RosterEntry[] = org ? await getOrganizationRoster(token, org.slug) : [];
-    return { org, roster };
-  }, [token]);
-  if (failed) return <HeroError />;
-  if (!data) return <HeroSkeleton />;
-  const { org, roster } = data;
-
-  if (!org) {
-    return (
-      <HeroCard
-        eyebrow="Your club"
-        title="No club is linked to your account yet"
-        subtitle="A Vanguard admin links clubs to their administrators. Contact us with your club’s details to get set up."
-        primary={{ href: '/contact', label: 'Contact Vanguard' }}
-        secondary={{ href: '/orgs', label: 'Browse clubs' }}
-      />
-    );
-  }
-
-  const confirmed = roster.filter((entry) => entry.status === 'CONFIRMED').length;
-  const waiting = roster.filter((entry) => entry.status === 'PENDING').length;
-  const total = confirmed + waiting;
-
-  return (
-    <HeroCard
-      eyebrow="Your club"
-      badge={org.verified ? 'Verified' : undefined}
-      title={org.name}
-      subtitle={waiting ? `${waiting} roster ${waiting === 1 ? 'invite or request is' : 'invites or requests are'} waiting for an answer.` : 'Grow your roster by inviting athletes or accepting join requests.'}
-      facts={[`${confirmed} on roster`, `${org.followers} followers`, org.district]}
-      upNext={{ icon: Users, label: 'Manage', title: 'Roster and announcements', href: '#club-admin' }}
-      primary={{ href: `/orgs/${org.slug}`, label: 'View club page' }}
-      secondary={{ href: '/events/new', label: 'Host an event' }}
-      ring={{ value: total ? (confirmed / total) * 100 : 0, caption: 'roster confirmed', label: 'Share of confirmed roster entries' }}
     />
   );
 }

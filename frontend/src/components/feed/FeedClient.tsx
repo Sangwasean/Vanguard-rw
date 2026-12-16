@@ -11,6 +11,7 @@ import { buttonClass } from '@/lib/ui';
 import { formatDate, formatRwf } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { MilestoneComposer } from './MilestoneComposer';
+import { MatchResultPostCard } from './MatchResultPostCard';
 import { MilestonePostCard } from './MilestonePostCard';
 
 interface FeedState {
@@ -63,7 +64,7 @@ export function FeedClient() {
       <div className="panel max-w-3xl p-6">
         <h2 className="text-xl font-extrabold">Sign in to see your feed</h2>
         <p className="mt-2 text-sm text-mute">
-          The feed shows athlete milestones, club announcements and new events.
+          The feed shows athlete milestones, match results, club announcements and new events.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/login" className={buttonClass('primary', 'md')}>Sign in</Link>
@@ -97,7 +98,7 @@ export function FeedClient() {
       {feed && feed.items.length === 0 && (
         <div className="panel p-6 text-center">
           <p className="font-semibold">Nothing here yet</p>
-          <p className="mt-1 text-sm text-mute">Milestones, club announcements and new events will appear here as they are published.</p>
+          <p className="mt-1 text-sm text-mute">Milestones, match results, club announcements and new events will appear here as they are published.</p>
           <Link href="/orgs" className={buttonClass('outline', 'md', 'mt-4')}>Explore clubs</Link>
         </div>
       )}
@@ -117,6 +118,7 @@ export function FeedClient() {
 
 function FeedCard({ item, token }: { item: FeedItem; token: string }) {
   if (item.kind === 'MILESTONE') return <MilestonePostCard item={item} token={token} />;
+  if (item.kind === 'MATCH_RESULT') return <MatchResultPostCard item={item} token={token} />;
   if (item.kind === 'EVENT') {
     const { event } = item;
     return (

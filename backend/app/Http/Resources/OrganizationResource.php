@@ -53,6 +53,7 @@ class OrganizationResource extends JsonResource
                 ->map(fn (User $coach): array => [
                     'id' => (string) $coach->id,
                     'name' => trim("{$coach->first_name} {$coach->last_name}") ?: 'Coach',
+                    'avatarUrl' => $coach->avatarUrl(),
                     'title' => $coach->pivot->title,
                 ])->all(), []),
             'roster' => $this->whenLoaded('confirmedRosterEntries', fn () => RosterAthleteResource::collection(

@@ -145,7 +145,7 @@ it('filters by district, ranking within it', function () {
 
 it('leaves out unpublished athletes, small samples and other seasons', function () {
     soccerLine(AthleteProfile::factory()->unpublished()->create(), 9);
-    soccerLine(AthleteProfile::factory()->create(), 9, matches: 0);
+    soccerLine(AthleteProfile::factory()->create(), 9, matches: 2);
     soccerLine(AthleteProfile::factory()->create(), 9, season: '2020');
 
     $this->withToken($this->scoutToken)
@@ -178,11 +178,13 @@ it('applies the child-safety rules to ranked athletes', function () {
     expect($response->json('data.0.athlete'))->not->toHaveKeys(['dateOfBirth', 'village', 'cell']);
 });
 
-it('allows every signed-in account type to view rankings', function () {
+it('allows every signed-in account type except scouts awaiting approval', function () {
     foreach (Role::cases() as $role) {
-        $this->withToken(bearerFor(User::factory()->withRole($role)->create()))
-            ->getJson('/api/v1/rankings?sport=SOCCER')
-            ->assertOk();
+        $response = $this->withToken(bearerFor(User::factory()->withRole($role)->create()))
+            ->getJson('/api/v1/rankings?sport=SOCCER');
+        $role === Role::Scout
+            ? $response->assertForbidden()->assertJsonPath('code', 'SCOUT_NOT_APPROVED')
+            : $response->assertOk();
         resetAuth();
     }
 
