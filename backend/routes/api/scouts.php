@@ -2,7 +2,13 @@
 
 use App\Http\Controllers\Admin\ScoutApplicationReviewController;
 use App\Http\Controllers\ScoutApplicationController;
+use App\Http\Controllers\ShortlistController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth:sanctum', 'throttle:discover'])->group(function (): void {
+    Route::get('/me/shortlist', [ShortlistController::class, 'index']);
+    Route::match(['put', 'patch', 'delete'], '/me/shortlist/{id}', [ShortlistController::class, 'update'])->whereNumber('id');
+});
 
 /*
  * scouts routes. Loaded inside the /api/v1 prefix group in routes/api.php.

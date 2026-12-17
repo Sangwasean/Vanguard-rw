@@ -33,47 +33,34 @@ function matchPayload(Organization $first, Organization $second, User $registrar
     ], $overrides);
 }
 
-function matchRegistrarFor(Organization ...$organizations): User
-{
+it('lets independent registrars load rosters and create matches between any two organisations', function () {
+    [$home, $away] = Organization::factory()->count(2)->create();
     $registrar = User::factory()->withRole(Role::Registrar)->create();
-    $registrar->registrarOrganizations()->attach(collect($organizations)->pluck('id'));
-
-    return $registrar;
-}
-
-it('only lets registrars set up matches for an organisation they are a registrar for', function () {
-    [$own, $rival, $other] = Organization::factory()->count(3)->create();
-    $registrar = matchRegistrarFor($own);
     $this->withToken(bearerFor($registrar));
 
-    $this->postJson('/api/v1/events', matchPayload($rival, $other, $registrar))
-        ->assertUnprocessable()->assertJsonValidationErrors('organizationSlug');
-    $this->getJson("/api/v1/registrar/match-setup?organizations[0]={$rival->slug}&organizations[1]={$other->slug}&sport=SOCCER")
-        ->assertForbidden();
-
-    $this->getJson("/api/v1/registrar/match-setup?organizations[0]={$rival->slug}&organizations[1]={$own->slug}&sport=SOCCER")
-        ->assertOk();
-    $this->postJson('/api/v1/events', matchPayload($rival, $own, $registrar))->assertCreated();
+    $this->getJson("/api/v1/registrar/match-setup?organizations[0]={$home->slug}&organizations[1]={$away->slug}&sport=SOCCER")
+        ->assertOk()->assertJsonCount(2, 'data.organizations');
+    $this->postJson('/api/v1/events', matchPayload($home, $away, $registrar))->assertCreated();
 });
 
-it('lets an assigned registrar edit a match but not move it to other organisations', function () {
+it('lets a match official change participants without a club appointment', function () {
     [$home, $away, $other] = Organization::factory()->count(3)->create();
-    $creator = matchRegistrarFor($home);
-    $assigned = matchRegistrarFor();
+    $creator = User::factory()->withRole(Role::Registrar)->create();
+    $assigned = User::factory()->withRole(Role::Registrar)->create();
     $event = Event::factory()->for($creator, 'organizer')->for($home, 'organization')
         ->create(['type' => 'MATCH', 'opponent_organization_id' => $away->id]);
     $event->assignedRegistrars()->attach($assigned);
     $this->withToken(bearerFor($assigned));
 
     $this->putJson("/api/v1/events/{$event->id}", matchPayload($home, $other, $assigned))
-        ->assertUnprocessable()->assertJsonValidationErrors('organizationSlug');
+        ->assertOk();
     $this->putJson("/api/v1/events/{$event->id}", matchPayload($home, $away, $assigned, ['title' => 'Remera derby, rescheduled']))
         ->assertOk()->assertJsonPath('data.title', 'Remera derby, rescheduled');
 });
 
 it('records, undoes and finalizes soccer plays without touching registrar-entered statistics', function () {
     [$home, $away] = Organization::factory()->count(2)->create();
-    $registrar = matchRegistrarFor($home);
+    $registrar = User::factory()->withRole(Role::Registrar)->create();
     $event = Event::factory()->for($registrar, 'organizer')->for($home, 'organization')
         ->create(['type' => 'MATCH', 'sport' => 'SOCCER', 'opponent_organization_id' => $away->id, 'starts_at' => now(), 'ends_at' => now()->addHours(2)]);
     $keeper = AthleteProfile::factory()->playing('SOCCER', 'GK')->create();
@@ -123,7 +110,7 @@ it('records, undoes and finalizes soccer plays without touching registrar-entere
 
 it('lets a registrar set the quarter length before the first quarter starts', function () {
     [$home, $away] = Organization::factory()->count(2)->create();
-    $registrar = matchRegistrarFor($home);
+    $registrar = User::factory()->withRole(Role::Registrar)->create();
     $event = Event::factory()->for($registrar, 'organizer')->for($home, 'organization')
         ->create(['type' => 'MATCH', 'sport' => 'BASKETBALL', 'opponent_organization_id' => $away->id, 'starts_at' => now(), 'ends_at' => now()->addHours(2)]);
     $this->withToken(bearerFor($registrar));

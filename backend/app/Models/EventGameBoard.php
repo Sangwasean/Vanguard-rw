@@ -52,6 +52,7 @@ class EventGameBoard extends Model
         return [
             'clock_started_at' => 'datetime',
             'finalized_at' => 'datetime',
+            'rotation' => 'array',
             'period_scores' => 'array',
             'player_stats' => 'array',
             'action_log' => 'array',

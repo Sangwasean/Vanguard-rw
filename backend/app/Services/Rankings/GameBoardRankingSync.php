@@ -7,6 +7,7 @@ use App\Models\AthleteStatLine;
 use App\Models\Event;
 use App\Models\EventGameBoard;
 use App\Services\GameBoards\GameBoardRules;
+use App\Services\GameBoards\Rotation;
 use Illuminate\Support\Carbon;
 
 /**
@@ -50,6 +51,9 @@ class GameBoardRankingSync
                 $gameStats = $board->player_stats ?? [];
 
                 foreach ($event->lineupEntries as $entry) {
+                    if (! Rotation::played($board, (int) $entry->athlete_profile_id)) {
+                        continue;
+                    }
                     if ($athleteIds !== null && ! in_array((int) $entry->athlete_profile_id, $athleteIds, true)) {
                         continue;
                     }

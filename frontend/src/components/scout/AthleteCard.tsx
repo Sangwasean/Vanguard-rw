@@ -10,12 +10,13 @@ import { RankBadge } from '@/components/rankings/RankBadge';
 import type { RankSummary } from '@/lib/api-rankings';
 
 export function AthleteCard({
-  athlete, sport, shortlisted, onToggleShortlist,
+  athlete, sport, shortlisted, busy, onToggleShortlist,
 }: {
   athlete: Athlete;
   sport?: SportKey | '';
   shortlisted: boolean;
-  onToggleShortlist: (id: string) => void;
+  busy: boolean;
+  onToggleShortlist: () => void;
 }) {
   const name = fullName(athlete);
   const bestRank = (athlete as { bestRank?: RankSummary | null }).bestRank ?? null;
@@ -35,7 +36,8 @@ export function AthleteCard({
         </div>
         <button
           type="button"
-          onClick={() => onToggleShortlist(athlete.id)}
+          disabled={busy}
+          onClick={onToggleShortlist}
           aria-pressed={shortlisted}
           aria-label={shortlisted ? `Remove ${name} from shortlist` : `Add ${name} to shortlist`}
           className="-mr-2 -mt-1 flex h-11 w-11 items-center justify-center rounded-lg text-pitch-dark hover:bg-pitch-soft"

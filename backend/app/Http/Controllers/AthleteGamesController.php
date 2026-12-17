@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\EventLineupEntry;
 use App\Services\GameBoards\GameBoardRules;
+use App\Services\GameBoards\Performance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,7 +25,6 @@ class AthleteGamesController extends Controller
                 $board = $event->gameBoard;
                 $rules = GameBoardRules::for($event->sport);
                 $isHome = $entry->organization_id === $event->organization_id;
-                $stats = $board->player_stats[(string) $entry->athlete_profile_id] ?? [];
                 $teamScore = (int) ($isHome ? $board->home_score : $board->away_score);
                 $opponentScore = (int) ($isHome ? $board->away_score : $board->home_score);
 
@@ -49,7 +49,7 @@ class AthleteGamesController extends Controller
                     'scoring' => $rules['scoring'],
                     'hasMatchCentre' => $event->isPublicMatch(),
                     'statColumns' => array_map(fn (array $stat): array => ['key' => $stat['key'], 'label' => $stat['label'], 'short' => $stat['short']], $rules['stats']),
-                    'stats' => array_map('intval', array_replace(GameBoardRules::emptyStats($event->sport), array_intersect_key($stats, GameBoardRules::emptyStats($event->sport)))),
+                    ...Performance::calculate($event->sport, $board, (int) $entry->athlete_profile_id),
                 ];
             });
 

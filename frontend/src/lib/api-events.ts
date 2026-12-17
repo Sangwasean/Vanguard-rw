@@ -52,6 +52,8 @@ export interface GameBoardRules {
 }
 
 export interface GameBoardPlayer {
+  active: boolean;
+  starter: boolean;
   athleteId: string;
   name: string;
   /** Set when the athlete has a published portfolio. */
@@ -60,7 +62,9 @@ export interface GameBoardPlayer {
   organizationSlug: string;
   organizationName: string;
   side: 'home' | 'away';
-  stats: Record<string, number>;
+  played: boolean;
+  ratingParts: Record<string, number>;
+  stats: Record<string, number | null>;
 }
 
 export interface GameBoardPlay {
@@ -84,6 +88,10 @@ export interface GameBoardPlay {
 }
 
 export interface GameBoard {
+  lineupEditable: boolean;
+  starterLimit: number;
+  lineupVersion: number;
+  substitutions: { out: string; in: string; period: number; seconds: number }[];
   eventId: string;
   sport: SportKey;
   rules: GameBoardRules;
@@ -119,7 +127,9 @@ export interface AthleteGame {
   /** Public matches have a match centre page with the full box score. */
   hasMatchCentre: boolean;
   statColumns: Omit<GameStatRule, 'derived'>[];
-  stats: Record<string, number>;
+  played: boolean;
+  ratingParts: Record<string, number>;
+  stats: Record<string, number | null>;
 }
 
 export interface RegistrarGame {
@@ -221,6 +231,11 @@ export async function startMatch(token: string, eventId: string): Promise<ApiEve
 const gameBoardUrl = (eventId: string) => `${V1}/events/${encodeURIComponent(eventId)}/game-board`;
 
 /** The registrars' live score sheet. Only the match's registrars can open it. */
+export async function changeLineup(token: string, eventId: string, version: number, change: { starters: string[] } | { out: string; in: string }) {
+  const { data } = await request<{ data: GameBoard }>(gameBoardUrl(eventId) + '/lineup', { ...change, version }, token, 'PATCH');
+  return data;
+}
+
 export async function getGameBoard(token: string, eventId: string): Promise<GameBoard> {
   const { data } = await request<{ data: GameBoard }>(gameBoardUrl(eventId), undefined, token);
   return data;

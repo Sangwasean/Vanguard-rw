@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { Bookmark, BookmarkCheck, CalendarPlus, MessageSquarePlus, Share2, UserPlus, X } from 'lucide-react';
 import { requestContact } from '@/lib/api-messaging';
 import { apiRole, canViewTalent, useSession } from '@/lib/session';
+import type { Athlete } from '@/lib/types';
+import { fullName } from '@/lib/utils';
+import { useShortlist } from '@/lib/use-shortlist';
 import { buttonClass } from '@/lib/ui';
 import { OrganizationAthleteInvite } from './OrganizationAthleteInvite';
 
@@ -15,10 +18,11 @@ const MAX_MESSAGE = 500;
  * Scout, coach and club actions on a portfolio. Contact requests and trial invites go to the athlete's guardian,
  * who must approve them before any conversation opens.
  */
-export function ActionBar({ name, slug, selfManaged }: { name: string; slug: string; selfManaged?: boolean | null }) {
+export function ActionBar({ athlete }: { athlete: Athlete }) {
+  const { slug, selfManaged } = athlete;
+  const name = fullName(athlete);
   const { accessToken, apiUser } = useSession();
   const organizationAdmin = apiRole(apiUser) === 'ORG_ADMIN' && canViewTalent(apiUser);
-  const [saved, setSaved] = useState(false);
   const [requested, setRequested] = useState(false);
   const [invited, setInvited] = useState(false);
   const [composer, setComposer] = useState<'contact' | 'trial' | 'event' | 'roster' | null>(null);
@@ -56,10 +60,7 @@ export function ActionBar({ name, slug, selfManaged }: { name: string; slug: str
         />
       )}
       <div className="container-page flex flex-wrap items-center gap-2 py-2">
-        <button type="button" onClick={() => setSaved((s) => !s)} aria-pressed={saved} className={buttonClass(saved ? 'sun' : 'outline', 'sm')}>
-          {saved ? <BookmarkCheck className="h-4 w-4" aria-hidden="true" /> : <Bookmark className="h-4 w-4" aria-hidden="true" />}
-          <span className="hidden sm:inline">{saved ? 'Shortlisted' : 'Shortlist'}</span>
-        </button>
+        <ShortlistButton athlete={athlete} />
         <button
           type="button"
           onClick={() => setComposer('contact')}
@@ -97,6 +98,26 @@ export function ActionBar({ name, slug, selfManaged }: { name: string; slug: str
         </button>
       </div>
     </div>
+  );
+}
+
+export function ShortlistButton({ athlete }: { athlete: Athlete }) {
+  const { accessToken, apiUser } = useSession();
+  const allowed = canViewTalent(apiUser);
+  const { entries, busy, saving, change, error } = useShortlist(allowed ? accessToken : null);
+  if (!allowed) return null;
+  const saved = entries.some(row => row.athlete.id === athlete.id);
+  const label = saving ? 'Saving…' : busy && !error ? 'Loading…' : saved ? 'Shortlisted' : 'Shortlist';
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={() => void change(athlete)}
+        aria-label={saved ? 'Remove from shortlist' : 'Add to shortlist'} aria-pressed={saved}
+        className={buttonClass(saved ? 'sun' : 'outline', 'sm')}>
+        {saved ? <BookmarkCheck className="h-4 w-4" aria-hidden="true" /> : <Bookmark className="h-4 w-4" aria-hidden="true" />}
+        <span className="hidden sm:inline">{label}</span>
+      </button>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </>
   );
 }
 

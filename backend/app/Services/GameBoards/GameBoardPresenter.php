@@ -22,7 +22,7 @@ class GameBoardPresenter
     {
         $rules = GameBoardRules::for($event->sport);
         $event->loadMissing(['organization', 'opponentOrganization', 'lineupEntries.athlete', 'lineupEntries.organization']);
-        $stats = $board->player_stats ?? [];
+        $rotation = $board->rotation;
 
         $players = $event->lineupEntries
             ->sortBy([['organization_id', 'asc'], ['jersey_number', 'asc']])
@@ -34,7 +34,9 @@ class GameBoardPresenter
                 'organizationSlug' => $entry->organization?->slug,
                 'organizationName' => $entry->organization?->name,
                 'side' => $entry->organization_id === $event->organization_id ? 'home' : 'away',
-                'stats' => array_replace(GameBoardRules::emptyStats($event->sport), $stats[(string) $entry->athlete_profile_id] ?? []),
+                'starter' => $rotation === null || isset($rotation['starters'][$entry->athlete_profile_id]),
+                'active' => $rotation === null || isset($rotation['active'][$entry->athlete_profile_id]),
+                ...Performance::calculate($event->sport, $board, (int) $entry->athlete_profile_id),
             ])
             ->values();
 
@@ -61,6 +63,10 @@ class GameBoardPresenter
         })->values();
 
         return [
+            'starterLimit' => Rotation::LIMITS[$event->sport],
+            'lineupEditable' => $forOfficials && Rotation::editable($board),
+            'lineupVersion' => $rotation['version'] ?? 0,
+            'substitutions' => $rotation['changes'] ?? [],
             'eventId' => (string) $event->id,
             'sport' => $event->sport,
             'rules' => [
