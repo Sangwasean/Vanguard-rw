@@ -37,6 +37,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/events/{event}/game-board', [EventGameBoardController::class, 'show'])->whereNumber('event');
     Route::post('/events/{event}/game-board/actions', [EventGameBoardController::class, 'action'])->whereNumber('event');
     Route::delete('/events/{event}/game-board/actions/{actionId}', [EventGameBoardController::class, 'undo'])->whereNumber('event')->whereUuid('actionId');
+    Route::patch('/events/{event}/game-board/lineup', [EventGameBoardController::class, 'lineup'])->whereNumber('event');
     Route::patch('/events/{event}/game-board/clock', [EventGameBoardController::class, 'clock'])->whereNumber('event');
     Route::patch('/events/{event}/game-board/period-length', [EventGameBoardController::class, 'periodLength'])->whereNumber('event');
 

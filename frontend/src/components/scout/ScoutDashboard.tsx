@@ -7,6 +7,7 @@ import { Bookmark, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-re
 import type { Athlete, SportKey } from '@/lib/types';
 import { SPORT_KEYS } from '@/lib/sports';
 import { activeFilterCount, emptyFilters, type Filters } from '@/lib/discover';
+import { useShortlist } from '@/lib/use-shortlist';
 import { discoverAthletes } from '@/lib/api';
 import { apiRole, canSearchAthletes, ROLE_LABEL, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
@@ -53,11 +54,10 @@ export function ScoutDashboard() {
   });
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [drawer, setDrawer] = useState(false);
-  const [shortlist, setShortlist] = useState<string[]>([]);
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [seen, setSeen] = useState<Record<string, Athlete>>({});
-
+  const [drawer, setDrawer] = useState(params.get('shortlist') === '1');
+  const { entries, change, error: listError, busy } = useShortlist(mode === 'live' ? accessToken : null);
+  const shortlist = new Set(entries.map(row => row.athlete.id));
+  const notes = Object.fromEntries(entries.map(row => [row.athlete.id, row.note]));
   const [live, setLive] = useState<LiveResults | null>(null);
   const [page, setPage] = useState(1);
   const [searching, setSearching] = useState(false);
@@ -105,10 +105,6 @@ export function ScoutDashboard() {
             page: response.meta.current_page,
             lastPage: response.meta.last_page,
           }));
-          setSeen((previous) => ({
-            ...previous,
-            ...Object.fromEntries(response.data.map((athlete) => [athlete.id, athlete])),
-          }));
         })
         .catch((cause) => {
           if (active) setSearchError(cause instanceof Error ? cause.message : 'Search failed. Try again.');
@@ -125,11 +121,7 @@ export function ScoutDashboard() {
 
   const results = live?.athletes ?? [];
   const total = live?.total ?? 0;
-  const saved = shortlist.map((id) => seen[id]).filter((a): a is Athlete => Boolean(a));
   const count = activeFilterCount(filters);
-
-  const toggle = (id: string) =>
-    setShortlist((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   if (mode === 'loading') {
     return <div className="container-page py-10 text-mute" role="status">Loading your account…</div>;
@@ -208,7 +200,7 @@ export function ScoutDashboard() {
         actions={
           <button type="button" onClick={() => setDrawer(true)} className={buttonClass('outline', 'md')}>
             <Bookmark className="h-4 w-4" aria-hidden="true" />
-            Shortlist ({shortlist.length})
+            Shortlist ({shortlist.size})
           </button>
         }
       />
@@ -263,7 +255,7 @@ export function ScoutDashboard() {
             <>
               <div className={cn('grid gap-4', view === 'grid' ? 'sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1')}>
                 {results.map((a) => (
-                  <AthleteCard key={a.id} athlete={a} sport={filters.sport} shortlisted={shortlist.includes(a.id)} onToggleShortlist={toggle} />
+                  <AthleteCard key={a.id} athlete={a} sport={filters.sport} shortlisted={shortlist.has(a.id)} busy={busy} onToggleShortlist={() => void change(a)} />
                 ))}
               </div>
               {mode === 'live' && live && live.page < live.lastPage && (
@@ -278,13 +270,16 @@ export function ScoutDashboard() {
         </section>
       </div>
 
+      {!drawer && listError && <p role="alert" className="fixed bottom-4 right-4 z-50 rounded-xl bg-white p-4 text-danger shadow">{listError}</p>}
       <ShortlistDrawer
         open={drawer}
         onClose={() => setDrawer(false)}
-        athletes={saved}
+        athletes={entries.map(row => row.athlete)}
+        error={listError}
+        busy={busy}
         notes={notes}
-        onNote={(id, text) => setNotes((n) => ({ ...n, [id]: text }))}
-        onRemove={toggle}
+        onNote={change}
+        onRemove={athlete => void change(athlete)}
       />
     </div>
   );

@@ -19,7 +19,6 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { SelectField } from '@/components/ui/SelectField';
 import { createEvent, GAME_BOARD_SPORTS, getMatchSetup, updateEvent, type ApiEvent, type MatchSetup } from '@/lib/api-events';
 import { getMyOrganizations } from '@/lib/api-orgs';
-import { getRegistrarOrganizations } from '@/lib/api-registrars';
 import { getOrgs } from '@/lib/orgs';
 import type { Org } from '@/lib/orgs';
 import { apiRole, useSession } from '@/lib/session';
@@ -28,7 +27,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 /** Select value for hosting as the organiser rather than a club (Radix Select items cannot use an empty value). */
 const HOST_SELF = 'SELF';
 
-/** Who hosts a match: the registrar's team, the opponent, or a neutral venue or another host. */
+/** Who hosts a match: the home team, the opponent, or a neutral venue or another host. */
 type MatchHost = 'HOME' | 'AWAY' | 'OTHER';
 
 function initialMatchHost(event?: ApiEvent): MatchHost {
@@ -65,11 +64,10 @@ export function EventForm({ event }: { event?: ApiEvent }) {
   const [errors, setErrors] = useState<FormErrors>({});
   const [focus, setFocus] = useState<[number, number] | null>(event?.lat !== null && event?.lat !== undefined && event.lng !== null ? [event.lat, event.lng] : null);
   const [geoMsg, setGeoMsg] = useState('');
-  const [myOrgs, setMyOrgs] = useState<Org[]>([]);
-  const [opponentOrgs, setOpponentOrgs] = useState<Org[]>([]);
+  const [organizations, setOrganizations] = useState<Org[]>([]);
   const [matchSetupResult, setMatchSetupResult] = useState<{ key: string; setup: MatchSetup | null } | null>(null);
   const [matchHost, setMatchHost] = useState<MatchHost>(() => initialMatchHost(event));
-  const [myOrgsLoaded, setMyOrgsLoaded] = useState(false);
+  const [orgsLoaded, setOrgsLoaded] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const role = apiRole(apiUser);
   const matchSetupKey = role === 'REGISTRAR' && f.type === 'MATCH' && f.sport && f.organizationSlug && f.opponentOrganizationSlug && f.organizationSlug !== f.opponentOrganizationSlug
@@ -81,27 +79,16 @@ export function EventForm({ event }: { event?: ApiEvent }) {
   useEffect(() => {
     if (!accessToken || (role !== 'ORG_ADMIN' && role !== 'SUPER_ADMIN' && role !== 'REGISTRAR')) return;
     let active = true;
-    const managed = role === 'REGISTRAR' ? getRegistrarOrganizations(accessToken) : getMyOrganizations(accessToken);
-    managed
+    const directory = role === 'REGISTRAR' ? getOrgs() : getMyOrganizations(accessToken);
+    directory
       .then((orgs) => {
         if (!active) return;
-        setMyOrgs(orgs);
+        setOrganizations(orgs);
         // Registrars only set up matches, so the form starts as one.
         if (role === 'REGISTRAR' && !editing) setF((current) => (current.type ? current : { ...current, type: 'MATCH' }));
-        // A registrar for a single club plays every match as that club, so start the form with it.
-        if (role === 'REGISTRAR' && !editing && orgs.length === 1) {
-          const [team] = orgs;
-          setF((current) => (current.organizationSlug ? current : { ...current, organizationSlug: team.slug, ...hostedBy(team, current) }));
-          if (DISTRICT_CENTER[team.district]) setFocus(DISTRICT_CENTER[team.district]);
-        }
       })
-      .catch(() => { /* hosting as a club is optional; the organiser can still publish */ })
-      .finally(() => { if (active) setMyOrgsLoaded(true); });
-    if (role === 'REGISTRAR') {
-      getOrgs()
-        .then((orgs) => { if (active) setOpponentOrgs(orgs); })
-        .catch(() => { if (active) setOpponentOrgs([]); });
-    }
+      .catch(() => { if (active && role === 'REGISTRAR') setFailure('Could not load match participants. Refresh to try again.'); })
+      .finally(() => { if (active) setOrgsLoaded(true); });
     return () => { active = false; };
   }, [accessToken, role, editing]);
 
@@ -128,7 +115,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
     return () => { active = false; };
   }, [accessToken, role, f.type, f.sport, f.organizationSlug, f.opponentOrganizationSlug, event?.id]);
 
-  const findOrg = (slug: string) => [...myOrgs, ...opponentOrgs].find((org) => org.slug === slug);
+  const findOrg = (slug: string) => organizations.find((org) => org.slug === slug);
 
   /** Points the map at a hosting club's district, so the registrar only has to pin the exact pitch. */
   function focusOn(org: Org | undefined) {
@@ -173,16 +160,14 @@ export function EventForm({ event }: { event?: ApiEvent }) {
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
   const today = localDateString();
-  // A registrar's own team is one of the clubs they are appointed to (the API checks this too). A match saved earlier
-  // keeps its team listed even if the appointment has since changed.
-  const teamChoices = [...myOrgs];
+  const teamChoices = [...organizations];
   if (event?.organization && !teamChoices.some((organization) => organization.slug === event.organization?.slug)) {
     teamChoices.push({ slug: event.organization.slug, name: event.organization.name } as Org);
   }
   const homeName = findOrg(f.organizationSlug)?.name ?? (event?.organization?.slug === f.organizationSlug ? event.organization.name : '');
   const awayName = findOrg(f.opponentOrganizationSlug)?.name ?? (event?.opponentOrganization?.slug === f.opponentOrganizationSlug ? event.opponentOrganization.name : '');
   const orgLabel = (org: Org) => (org.type ? `${org.name} (${org.type.toLowerCase()})` : org.name);
-  const opponentChoices = [...opponentOrgs];
+  const opponentChoices = [...organizations];
   if (event?.opponentOrganization && !opponentChoices.some((organization) => organization.slug === event.opponentOrganization?.slug)) {
     opponentChoices.push({ slug: event.opponentOrganization.slug, name: event.opponentOrganization.name } as Org);
   }
@@ -293,14 +278,14 @@ export function EventForm({ event }: { event?: ApiEvent }) {
             {f.type === 'MATCH' ? (
               <>
                 <div>
-                  <SearchableSelect id={fid('organizationSlug')} label="Your team" searchPlaceholder="Search your clubs" placeholder={myOrgsLoaded ? 'Choose your club or academy' : 'Loading your clubs…'} value={f.organizationSlug} onValueChange={chooseOrganization} options={teamChoices.map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.organizationSlug} disabled={teamChoices.length === 0} />
+                  <SearchableSelect id={fid('organizationSlug')} label="First participant (home)" searchPlaceholder="Search organisations" placeholder={orgsLoaded ? 'Choose a club, academy or organisation' : 'Loading participants…'} value={f.organizationSlug} onValueChange={chooseOrganization} options={teamChoices.filter((org) => org.slug !== f.opponentOrganizationSlug).map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.organizationSlug} disabled={teamChoices.length === 0} />
                   <p className="mt-1 text-xs text-mute">
-                    {myOrgsLoaded && teamChoices.length === 0
-                      ? 'You are not a registrar for any club or academy yet. Ask a club admin to appoint you, then come back to set up its matches.'
-                      : 'The clubs and academies you are a registrar for. Your team is the home side on the scoreboard.'}
+                    {orgsLoaded && teamChoices.length === 0
+                      ? 'No participants available. Refresh to reload the directory.'
+                      : 'The first participant is the home side on the scoreboard.'}
                   </p>
                 </div>
-                <SearchableSelect id={fid('opponentOrganizationSlug')} label="Opponent" searchPlaceholder="Search clubs and academies" emptyMessage="No club or academy matches that name." placeholder="Choose the club or academy you are playing" value={f.opponentOrganizationSlug} onValueChange={chooseOpponent} options={opponentChoices.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.opponentOrganizationSlug} />
+                <SearchableSelect id={fid('opponentOrganizationSlug')} label="Second participant (away)" searchPlaceholder="Search organisations" emptyMessage="No matching organisation." placeholder="Choose another club, academy or organisation" value={f.opponentOrganizationSlug} onValueChange={chooseOpponent} options={opponentChoices.filter((org) => org.slug !== f.organizationSlug).map((org) => ({ value: org.slug, label: orgLabel(org) }))} error={errors.opponentOrganizationSlug} />
                 <div className="space-y-2">
                   <SelectField<MatchHost>
                     id={fid('matchHost')}
@@ -308,7 +293,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
                     value={matchHost}
                     onValueChange={chooseMatchHost}
                     options={[
-                      { value: 'HOME', label: homeName ? `${homeName} (your team)` : 'Your team' },
+                      { value: 'HOME', label: homeName ? `${homeName} (home team)` : 'Home team' },
                       { value: 'AWAY', label: awayName ? `${awayName} (opponent)` : 'The opponent' },
                       { value: 'OTHER', label: 'A neutral venue or another host' },
                     ]}
@@ -321,7 +306,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
                     <p className="text-xs text-mute">
                       {(matchHost === 'HOME' ? homeName : awayName)
                         ? `Where is filled in from ${matchHost === 'HOME' ? homeName : awayName}'s address. Add the ground's name and pin the exact pitch on the map.`
-                        : `Choose ${matchHost === 'HOME' ? 'your team' : 'the opponent'} to fill in where the match is played.`}
+                        : `Choose ${matchHost === 'HOME' ? 'home team' : 'the opponent'} to fill in where the match is played.`}
                     </p>
                   )}
                   {matchHost !== 'OTHER' && errors.host && <p role="alert" className="text-sm text-danger">{errors.host}</p>}
@@ -329,7 +314,7 @@ export function EventForm({ event }: { event?: ApiEvent }) {
                 {f.organizationSlug && f.opponentOrganizationSlug && (
                   <div className="space-y-4 rounded-xl border border-line p-4 sm:col-span-2">
                     <h3 className="font-semibold">Registrars</h3>
-                    {matchSetupLoading ? <p className="text-sm text-mute">Loading team registrars…</p> : matchSetup?.registrars.length ? (
+                    {matchSetupLoading ? <p className="text-sm text-mute">Loading registrars…</p> : matchSetup?.registrars.length ? (
                       <div className="grid gap-2 sm:grid-cols-2">
                         {matchSetup.registrars.map((registrar) => (
                           <label key={registrar.id} className="flex items-center gap-2 rounded-lg bg-pitch-soft p-3 text-sm">
@@ -362,13 +347,13 @@ export function EventForm({ event }: { event?: ApiEvent }) {
                   </div>
                 )}
               </>
-            ) : myOrgs.length > 0 && (
+            ) : role !== 'REGISTRAR' && organizations.length > 0 && (
               <SelectField
                 id={fid('organizationSlug')}
                 label="Host as"
                 value={f.organizationSlug || HOST_SELF}
                 onValueChange={chooseOrganization}
-                options={[{ value: HOST_SELF, label: 'Myself (organiser)' }, ...myOrgs.map((o) => ({ value: o.slug, label: o.name }))]}
+                options={[{ value: HOST_SELF, label: 'Myself (organiser)' }, ...organizations.map((o) => ({ value: o.slug, label: o.name }))]}
                 error={errors.organizationSlug}
               />
             )}

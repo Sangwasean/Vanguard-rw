@@ -10,6 +10,8 @@ use App\Models\EventLineupEntry;
 use App\Models\OrganizationAnnouncement;
 use App\Models\OrganizationRosterEntry;
 use App\Services\GameBoards\GameBoardRules;
+use App\Services\GameBoards\Performance;
+use App\Services\GameBoards\Rotation;
 use App\Services\Rankings\RankingService;
 use App\Services\Rankings\SportStatistics;
 use Illuminate\Database\Eloquent\Builder;
@@ -166,6 +168,7 @@ class AthleteHubController extends Controller
             ->whereHas('event', fn (Builder $query) => $query->whereIn('sport', GameBoardRules::sports())->whereHas('gameBoard', fn (Builder $board) => $board->final()))
             ->with(['organization', 'event.organization', 'event.opponentOrganization', 'event.gameBoard'])
             ->get()
+            ->filter(fn (EventLineupEntry $entry): bool => Rotation::played($entry->event->gameBoard, (int) $entry->athlete_profile_id))
             ->sortByDesc(fn (EventLineupEntry $entry): int => $entry->event->starts_at?->getTimestamp() ?? 0)
             ->take(self::GAMES_LIMIT)
             ->map(function (EventLineupEntry $entry): array {
@@ -174,7 +177,7 @@ class AthleteHubController extends Controller
                 $isHome = $entry->organization_id === $event->organization_id;
                 $teamScore = (int) ($isHome ? $board->home_score : $board->away_score);
                 $opponentScore = (int) ($isHome ? $board->away_score : $board->home_score);
-                $stats = $board->player_stats[(string) $entry->athlete_profile_id] ?? [];
+                $stats = Performance::calculate($event->sport, $board, (int) $entry->athlete_profile_id)['stats'];
 
                 return [
                     'eventId' => (string) $event->id,
@@ -189,7 +192,7 @@ class AthleteHubController extends Controller
                     'scoring' => GameBoardRules::for($event->sport)['scoring'],
                     'hasMatchCentre' => $event->isPublicMatch(),
                     'stats' => collect(GameBoardRules::for($event->sport)['stats'])
-                        ->map(fn (array $stat): array => ['label' => $stat['label'], 'short' => $stat['short'], 'value' => (int) ($stats[$stat['key']] ?? 0)])
+                        ->map(fn (array $stat): array => ['label' => $stat['label'], 'short' => $stat['short'], 'value' => $stats[$stat['key']] ?? 0])
                         ->filter(fn (array $stat): bool => $stat['value'] > 0)
                         ->take(4)
                         ->values(),

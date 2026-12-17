@@ -8,6 +8,7 @@ import {
   getGameBoard, recordGameAction, setGamePeriodLength, undoGameAction, updateGameClock,
   type GameBoard, type GameBoardPlay, type GameBoardPlayer, type GameBoardStatus,
 } from '@/lib/api-events';
+import { changeLineup } from '@/lib/api-events';
 import { clockLabel, liveSeconds, periodTag, useNow, withLocalClock } from '@/lib/game-clock';
 import { useSession } from '@/lib/session';
 import { SPORT_CONFIG } from '@/lib/sports';
@@ -72,6 +73,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const [board, setBoardState] = useState<GameBoard | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editingVersion, setEditingVersion] = useState(0);
   const [team, setTeam] = useState<Side>('home');
   const [selectedAthlete, setSelectedAthlete] = useState('');
   const [lastPlay, setLastPlay] = useState<GameBoardPlay | null>(null);
@@ -172,13 +174,21 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   }
 
   const { rules } = board;
+  const editingStarters = board.lineupEditable && editingVersion === board.lineupVersion;
+  function requireStarters() {
+    if (editingStarters) {
+      setError('Save the starting lineups before starting the clock or recording a play.');
+      document.getElementById('lineups')?.scrollIntoView({block: 'center'});
+    }
+    return editingStarters;
+  }
   const isFinal = board.status === 'FINAL';
   const isSets = rules.scoring === 'SETS';
   const seconds = liveSeconds(board, now);
-  const selected = board.lineups.find((player) => player.athleteId === selectedAthlete) ?? null;
+  const selected = board.lineups.find((player) => player.active && player.athleteId === selectedAthlete) ?? null;
   const playerActions = rules.actions.filter((action) => !action.team);
   const teamActions = rules.actions.filter((action) => action.team);
-  const teamPlayers = board.lineups.filter((player) => player.side === team);
+  const teamPlayers = board.lineups.filter((player) => player.side === team && player.active);
   const headline = rules.stats[0];
   const current = board.periodScores[board.period - 1] ?? { home: 0, away: 0 };
   const isLastPeriod = board.period >= rules.periods;
@@ -189,7 +199,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const setDecidesMatch = wonBy !== null && rules.setsToWin !== null && projected[wonBy] >= rules.setsToWin;
   const canEndSetsMatch = (wonBy !== null || setIsEmpty) && projected.home !== projected.away;
   const setRuleHint = rules.setTarget !== null ? `A set ends when a team reaches ${rules.setTarget} points with a two-point lead.` : '';
-  const statusLabel = isFinal ? 'Final' : isSets || board.status === 'RUNNING' ? 'Live' : 'Paused';
+  const statusLabel = isFinal ? 'Final' : board.status === 'RUNNING' ? 'Live' : 'Paused';
   const periodName = rules.periodLabel.toLowerCase();
   const canUndo = (play: GameBoardPlay) => !isFinal && !(isSets && play.period < board.period);
   // The undo bar only offers a play that is still on the board and can still be undone.
@@ -197,11 +207,12 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   const plays = showAllPlays ? board.actions : board.actions.slice(0, RECENT_PLAYS);
 
   const setClock = (next: { period: number; secondsRemaining: number | null; status: GameBoardStatus }) =>
-    run(() => updateGameClock(accessToken!, eventId, {
+    requireStarters() ? null : run(() => updateGameClock(accessToken!, eventId, {
       ...next, expectedPeriod: board.period, expectedStatus: board.status === 'RUNNING' ? 'RUNNING' : 'PAUSED',
     }), 'Could not update the match.');
 
   async function record(action: string, organizationSlug: string, athleteId?: string) {
+    if (requireStarters()) return;
     const fresh = await run(() => recordGameAction(accessToken!, eventId, { action, organizationSlug, athleteId }), 'Could not record this play.');
     if (!fresh) return;
     buzz();
@@ -353,6 +364,9 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
 
         {!isFinal && (
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center">
+            {isSets && <button className={buttonClass('primary', 'md')} disabled={busy} onClick={() => void setClock({ period: board.period, secondsRemaining: null, status: board.status === 'RUNNING' ? 'PAUSED' : 'RUNNING' })}>
+              {board.status === 'RUNNING' ? 'Pause playing time' : 'Start playing time'}
+            </button>}
             {seconds !== null && board.status === 'RUNNING' && (
               <button type="button" disabled={busy} onClick={() => void setClock({ period: board.period, secondsRemaining: seconds, status: 'PAUSED' })} className={buttonClass('sun', 'lg', 'col-span-2 sm:min-w-44')}>
                 <Pause className="size-5" aria-hidden="true" />Pause clock
@@ -376,7 +390,7 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
               </>
             )}
             {isSets && !isLastPeriod && !setDecidesMatch && (
-              <button type="button" disabled={busy || wonBy === null} title={wonBy === null ? setRuleHint : undefined} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: null, status: 'RUNNING' })}
+              <button type="button" disabled={busy || wonBy === null} title={wonBy === null ? setRuleHint : undefined} onClick={() => void setClock({ period: board.period + 1, secondsRemaining: null, status: 'PAUSED' })}
                 className={buttonClass(wonBy ? 'primary' : 'outline', 'lg', cn('col-span-2 sm:col-span-1', wonBy && 'ring-4 ring-pitch/20'))}>
                 End set {board.period}
               </button>
@@ -410,6 +424,8 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
         )}
       </section>
 
+      <LineupPanel setup={editingStarters} edit={() => setEditingVersion(board.lineupVersion)} key={board.lineupVersion + String(board.lineupEditable)} board={board} busy={busy}
+        save={change => void run(() => changeLineup(accessToken!, eventId, board.lineupVersion, change), 'Could not update lineup.')} />
       {error && <p role="alert" className="rounded-xl border border-danger/30 bg-red-50 p-3 text-sm font-medium text-danger">{error}</p>}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
@@ -586,6 +602,71 @@ export function GameBoardPage({ eventId }: { eventId: string }) {
   );
 }
 
+function LineupPanel({board, busy, save, setup, edit}: {
+  setup: boolean;
+  edit: () => void;
+  board: GameBoard;
+  busy: boolean;
+  save: (change: { starters: string[] } | { out: string; in: string }) => void;
+}) {
+  const [picked, setPicked] = useState(() => SIDES.flatMap(side => {
+    const starters = board.lineups.filter(p => p.side === side && p.starter);
+    return starters.length > board.starterLimit ? [] : starters.map(p => p.athleteId);
+  }));
+  const counts = { home: 0, away: 0 };
+  for (const player of board.lineups) {
+    if (picked.includes(player.athleteId)) counts[player.side]++;
+  }
+  const valid = SIDES.every(side => counts[side] >= 1 && counts[side] <= board.starterLimit);
+  const name = (id: string) => board.lineups.find(p => p.athleteId === id)?.name;
+  return (
+    <section id="lineups" className="card space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-bold">{setup ? 'Choose starting lineups' : 'Lineups & substitutions'}</h2>
+        {board.lineupEditable && !setup && <button className="text-sm font-semibold text-pitch" onClick={edit}>Edit starters</button>}
+      </div>
+      {setup && <p className="text-sm text-mute">Select 1 to {board.starterLimit} starters per team. Unchecked players start on the bench. Save before starting the clock or recording a play.</p>}
+      <div className="grid gap-4 md:grid-cols-2">
+        {SIDES.map(side => {
+          const team = board.lineups.filter(p => p.side === side);
+          const active = team.filter(p => p.active);
+          const bench = team.filter(p => !p.active);
+          return <div key={side} className="min-w-0 rounded-xl bg-canvas p-3">
+            <h3 className="mb-2 font-semibold">{board[side].name}</h3>
+            {setup && <p className="mb-2 text-sm font-medium text-pitch" aria-live="polite">
+              {counts[side]} / {board.starterLimit} starters selected
+              {counts[side] === board.starterLimit && ' · Uncheck a starter to swap players.'}
+              {!team.length && ' · No players in this match lineup.'}
+            </p>}
+            {setup ? team.map(p => <label key={p.athleteId} className="flex items-center gap-2 py-2 text-sm">
+              <input type="checkbox" checked={picked.includes(p.athleteId)} disabled={busy || (counts[side] >= board.starterLimit && !picked.includes(p.athleteId))}
+                onChange={() => setPicked(ids => ids.includes(p.athleteId) ? ids.filter(id => id !== p.athleteId) : [...ids, p.athleteId])} />
+              #{p.jerseyNumber} {p.name}
+            </label>) : <>
+              <p className="text-sm"><b>Started</b> · {team.filter(p => p.starter).map(p => p.name).join(', ')}</p>
+              <p className="mt-1 text-sm"><b>{board.status === 'FINAL' ? 'Unused' : 'Bench'}</b> · {bench.filter(p => board.status !== 'FINAL' || !p.played).map(p => p.name).join(', ') || 'None'}</p>
+              {board.status !== 'FINAL' && bench.length > 0 && <form className="mt-3 space-y-2" onSubmit={e => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                save({out: String(data.get('out')), in: String(data.get('in'))});
+              }}>
+                {(['out','in'] as const).map(direction => <select key={direction} required name={direction} className="field" aria-label={'Player ' + direction} defaultValue="">
+                  <option value="">Player {direction}</option>
+                  {(direction === 'out' ? active : bench).map(p => <option key={p.athleteId} value={p.athleteId}>#{p.jerseyNumber} {p.name}</option>)}
+                </select>)}
+                <button disabled={busy} className={buttonClass('primary','sm')}>Substitute</button>
+              </form>}
+            </>}
+          </div>;
+        })}
+      </div>
+      {setup && <button disabled={busy || !valid} className={buttonClass('primary','md')} onClick={() => save({starters:picked})}>Save starters</button>}
+      {!setup && board.lineupEditable && <p role="status" className="text-sm font-semibold text-pitch">Starting lineups saved. You can start the clock.</p>}
+      {board.substitutions.map((sub,i) => <p className="text-sm" key={i}>{periodTag(board.rules,sub.period)} · {clockLabel(sub.seconds)} played · {name(sub.out)} off → {name(sub.in)} on</p>)}
+    </section>
+  );
+}
+
 function StatusPill({ label }: { label: 'Final' | 'Live' | 'Paused' }) {
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
@@ -661,7 +742,7 @@ function TeamSheet({ board, side }: { board: GameBoard; side: Side }) {
                 <tr key={player.athleteId}>
                   <td className={cn('px-3 py-2.5 font-mono font-bold', TONE[side].text)}>{player.jerseyNumber}</td>
                   <td className="sticky left-0 whitespace-nowrap bg-white px-2 py-2.5 font-semibold">{player.name}</td>
-                  {board.rules.stats.map((stat, index) => <td key={stat.key} className={cn('px-2 py-2.5 text-center tabular-nums', index === 0 && 'font-bold')}>{player.stats[stat.key] ?? 0}</td>)}
+                  {board.rules.stats.map((stat, index) => <td key={stat.key} className={cn('px-2 py-2.5 text-center tabular-nums', index === 0 && 'font-bold')}>{player.stats[stat.key] ?? '–'}</td>)}
                 </tr>
               ))}
             </tbody>

@@ -8,14 +8,16 @@ import { fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 
 export function ShortlistDrawer({
-  open, onClose, athletes, notes, onNote, onRemove,
+  open, onClose, athletes, notes, onNote, onRemove, busy, error,
 }: {
+  busy: boolean;
+  error: string;
   open: boolean;
   onClose: () => void;
   athletes: Athlete[];
   notes: Record<string, string>;
-  onNote: (id: string, text: string) => void;
-  onRemove: (id: string) => void;
+  onNote: (athlete: Athlete, text: string) => void;
+  onRemove: (athlete: Athlete) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -40,7 +42,9 @@ export function ShortlistDrawer({
           </button>
         </header>
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          {athletes.length === 0 && (
+          {error && <p role="alert" className="text-danger">{error}</p>}
+          {busy && !error && <p role="status">Syncing shortlist…</p>}
+          {!busy && !error && athletes.length === 0 && (
             <p className="text-sm text-mute">Nothing here yet. Use the bookmark on an athlete card to save them for later.</p>
           )}
           {athletes.map((a) => (
@@ -48,17 +52,22 @@ export function ShortlistDrawer({
               <div className="flex items-center gap-3">
                 <Avatar name={fullName(a)} size="sm" />
                 <Link href={`/athletes/${a.slug}`} className="flex-1 font-semibold hover:underline">{fullName(a)}</Link>
-                <button type="button" onClick={() => onRemove(a.id)} className="min-h-[44px] px-2 text-sm font-medium text-danger hover:underline">Remove</button>
+                <button type="button" disabled={busy} onClick={() => onRemove(a)} className="min-h-[44px] px-2 text-sm font-medium text-danger hover:underline">Remove</button>
               </div>
               <label htmlFor={`note-${a.id}`} className="mb-1 mt-2 block text-xs font-medium text-mute">Private note (only you can see this)</label>
+              <form onSubmit={event => {
+                event.preventDefault();
+                onNote(a, String(new FormData(event.currentTarget).get('note') ?? ''));
+              }}>
               <textarea
                 id={`note-${a.id}`}
                 rows={2}
                 className="field py-2"
                 placeholder="Strengths, concerns, follow-up"
-                value={notes[a.id] ?? ''}
-                onChange={(e) => onNote(a.id, e.target.value)}
+                name="note" maxLength={3000} defaultValue={notes[a.id] ?? ''}
               />
+              <button disabled={busy} className="mt-2 text-sm font-semibold text-pitch-dark">Save note</button>
+              </form>
             </div>
           ))}
         </div>

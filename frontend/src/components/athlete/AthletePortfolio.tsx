@@ -1,10 +1,9 @@
 import { Ruler, School } from 'lucide-react';
 import type { Athlete } from '@/lib/types';
-import { fullName } from '@/lib/utils';
 import { PortfolioHeader } from '@/components/athlete/PortfolioHeader';
 import { SportTabs } from '@/components/athlete/SportTabs';
 import { MilestoneTimeline } from '@/components/athlete/MilestoneTimeline';
-import { ActionBar } from '@/components/athlete/ActionBar';
+import { ActionBar, ShortlistButton } from '@/components/athlete/ActionBar';
 import { RoleGate } from '@/components/session/RoleGate';
 import { AthleteStatsSection } from '@/components/rankings/AthleteStatsSection';
 
@@ -69,7 +68,12 @@ export function AthletePortfolio({ athlete: a }: { athlete: Athlete }) {
         </aside>
       </div>
       <RoleGate allow={['SCOUT', 'ORG_ADMIN']}>
-        <ActionBar name={fullName(a)} slug={a.slug} selfManaged={a.selfManaged} />
+        <ActionBar athlete={a} />
+      </RoleGate>
+      <RoleGate allow={['COACH']}>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white p-3 lg:left-[var(--sidebar-w,0px)]">
+          <ShortlistButton athlete={a} />
+        </div>
       </RoleGate>
     </>
   );

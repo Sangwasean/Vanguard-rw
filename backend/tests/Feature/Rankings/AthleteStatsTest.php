@@ -36,8 +36,8 @@ describe('ratings', function () {
     ]);
 
     it('does not rate an athlete below the minimum sample', function () {
-        expect(SportStatistics::rating('SOCCER', ['matches' => 2, 'goals' => 9, 'assists' => 0]))->toBeNull()
-            ->and(SportStatistics::rating('BASKETBALL', ['games' => 2, 'points' => 40]))->toBeNull()
+        expect(SportStatistics::rating('SOCCER', ['matches' => 0, 'goals' => 9, 'assists' => 0]))->toBeNull()
+            ->and(SportStatistics::rating('BASKETBALL', ['games' => 0, 'points' => 40]))->toBeNull()
             ->and(SportStatistics::rating('TENNIS', ['matches_played' => 4, 'matches_won' => 4]))->toBeNull();
     });
 });

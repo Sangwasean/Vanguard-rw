@@ -42,7 +42,7 @@ it('shows a family their athlete\'s clubs, what is coming up, club news, games a
     ]);
     AthleteStatLine::factory()->for($kevin, 'athleteProfile')->create([
         'sport' => 'BASKETBALL', 'season' => RankingService::currentSeason(), 'source' => AthleteStatLine::SOURCE_GAME,
-        'metrics' => ['games' => 1, 'points' => 14, 'rebounds' => 5, 'assists' => 0], 'qualified' => false,
+        'metrics' => ['games' => 1, 'points' => 14, 'rebounds' => 5, 'assists' => 0],
     ]);
 
     OrganizationAnnouncement::factory()->for($club)->create(['body' => 'Training moves to 4pm on Thursday.']);
@@ -64,7 +64,8 @@ it('shows a family their athlete\'s clubs, what is coming up, club news, games a
     expect($response->json('data.games.0'))->toMatchArray(['title' => 'Last week', 'teamScore' => 60, 'opponentScore' => 52, 'result' => 'WIN'])
         ->and($response->json('data.games.0.stats.0'))->toMatchArray(['value' => 14]);
 
-    expect($response->json('data.rankings.0'))->toMatchArray(['sport' => 'BASKETBALL', 'played' => 1, 'needed' => 3, 'fromGameBoards' => true, 'rank' => null]);
+    expect($response->json('data.rankings.0'))->toMatchArray(['sport' => 'BASKETBALL', 'played' => 1, 'needed' => 1, 'fromGameBoards' => true])
+        ->and($response->json('data.rankings.0.rank.rank'))->toBe(1);
 });
 
 it('keeps an athlete\'s hub to their own family', function () {

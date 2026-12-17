@@ -8,6 +8,7 @@ use App\Models\EventGameBoard;
 use App\Models\EventLineupEntry;
 use App\Services\GameBoards\GameBoardPresenter;
 use App\Services\GameBoards\GameBoardRules;
+use App\Services\GameBoards\Rotation;
 use App\Services\Rankings\GameBoardRankingSync;
 use App\Services\Rankings\SportStatistics;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +38,60 @@ class EventGameBoardController extends Controller
         return $this->respond($event, $board);
     }
 
+    public function lineup(Request $request, Event $event): JsonResponse
+    {
+        Gate::authorize('manage', $event);
+        $this->assertSupportedMatch($event);
+        $data = $request->validate([
+            'starters' => ['sometimes', 'required', 'array'],
+            'starters.*' => ['integer', 'distinct'],
+            'out' => ['required_without:starters', 'integer'],
+            'in' => ['required_without:starters', 'integer', 'different:out'],
+            'version' => ['required', 'integer'],
+        ]);
+        $board = DB::transaction(function () use ($data, $event): EventGameBoard {
+            $board = $this->lockedBoard($event);
+            abort_if($board->isFinal() || ($board->rotation['version'] ?? 0) !== (int) $data['version'], 409, 'Refresh this lineup before editing.');
+            // Eloquent only() uses lineup row IDs. The board sends athlete profile IDs.
+            $entries = $event->lineupEntries->toBase()->keyBy('athlete_profile_id');
+            if (isset($data['starters'])) {
+                abort_unless(Rotation::editable($board), 409, 'The starting lineup is locked.');
+                $ids = array_map('intval', $data['starters']);
+                abort_if(array_diff($ids, $entries->keys()->all()), 422, 'Choose only lineup players.');
+                $selected = $entries->only($ids);
+                $limit = Rotation::LIMITS[$event->sport];
+                foreach (['home' => $event->organization_id, 'away' => $event->opponent_organization_id] as $side => $org) {
+                    $count = $selected->where('organization_id', $org)->count();
+                    abort_if($count < 1 || $count > $limit, 422, "Select 1 to {$limit} starters for the {$side} team. You selected {$count}.");
+                }
+                $active = array_fill_keys($ids, true);
+                $state = ['starters' => $active, 'active' => $active, 'seconds' => [], 'changes' => [], 'elapsed' => 0, 'sets' => $event->sport === 'VOLLEYBALL'];
+            } else {
+                Rotation::initialize($event, $board);
+                $out = (int) $data['out'];
+                $in = (int) $data['in'];
+                abort_unless(isset($entries[$out],$entries[$in]) && $entries[$out]->organization_id === $entries[$in]->organization_id, 422, 'Choose players on the same team.');
+                abort_unless(isset($board->rotation['active'][$out]) && ! isset($board->rotation['active'][$in]), 409, 'Choose an active player and a substitute.');
+                Rotation::checkpoint($board);
+                $state = $board->rotation;
+                unset($state['active'][$out]);
+                $state['active'][$in] = true;
+                $state['changes'][] = ['out' => (string) $out, 'in' => (string) $in, 'period' => $board->period, 'seconds' => $state['elapsed']];
+                if ($board->status === 'RUNNING') {
+                    $board->seconds_remaining = $board->remainingSeconds();
+                    $board->clock_started_at = now();
+                }
+            }
+            $state['version'] = (int) $data['version'] + 1;
+            $board->rotation = $state;
+            $board->save();
+
+            return $board;
+        });
+
+        return $this->respond($event, $board);
+    }
+
     public function action(Request $request, Event $event): JsonResponse
     {
         Gate::authorize('manage', $event);
@@ -62,6 +117,9 @@ class EventGameBoardController extends Controller
             $board = $this->lockedBoard($event);
             abort_if($board->isFinal(), 409, 'A final match cannot accept more plays.');
 
+            Rotation::initialize($event, $board);
+            abort_if($lineup && ! isset($board->rotation['active'][$lineup->athlete_profile_id]), 422, 'Substitute this player in before recording a play.');
+            $board->rotation = array_merge($board->rotation, ['locked' => true]);
             $teamSide = $data['organizationSlug'] === $event->organization?->slug ? 'home' : 'away';
             if ($lineup) {
                 $stats = $board->player_stats ?? [];
@@ -185,6 +243,8 @@ class EventGameBoardController extends Controller
                 $this->closeSetIfNeeded($event, $board, $data);
             }
 
+            Rotation::initialize($event, $board);
+            Rotation::checkpoint($board);
             $board->period = $data['period'];
             $board->seconds_remaining = $timed ? $data['secondsRemaining'] : 0;
             $board->status = $data['status'];
@@ -294,7 +354,7 @@ class EventGameBoardController extends Controller
             $stats[$key] = array_replace(GameBoardRules::emptyStats($event->sport), $stats[$key] ?? []);
             $conceded = $entry->organization_id === $event->organization_id ? $board->away_score : $board->home_score;
             $position = $entry->athlete?->sports->firstWhere('sport', 'SOCCER')?->position;
-            $stats[$key]['clean_sheets'] = $conceded === 0 && in_array($position, SportStatistics::CLEAN_SHEET_POSITIONS, true) ? 1 : 0;
+            $stats[$key]['clean_sheets'] = Rotation::played($board, (int) $key) && $conceded === 0 && in_array($position, SportStatistics::CLEAN_SHEET_POSITIONS, true) ? 1 : 0;
         }
         $board->player_stats = $stats;
     }

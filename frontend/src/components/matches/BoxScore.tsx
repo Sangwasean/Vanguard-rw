@@ -63,7 +63,7 @@ export function BoxScore({ board, linkProfiles = true }: { board: GameBoard; lin
                           {linkProfiles && player.profileSlug ? <Link href={`/athletes/${player.profileSlug}`} className="hover:text-pitch-dark hover:underline">{player.name}</Link> : player.name}
                         </td>
                         {board.rules.stats.map((stat, index) => {
-                          const value = player.stats[stat.key] ?? 0;
+                          const value = player.stats[stat.key] ?? '–';
                           return <td key={stat.key} className={cn('px-2 py-2 text-center tabular-nums', value === 0 ? 'text-mute/70' : index === 0 ? 'font-extrabold' : 'font-semibold')}>{value}</td>;
                         })}
                       </tr>

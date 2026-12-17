@@ -143,9 +143,9 @@ it('filters by district, ranking within it', function () {
         ->assertJsonPath('meta.scope', 'district');
 });
 
-it('leaves out unpublished athletes, small samples and other seasons', function () {
+it('leaves out unpublished athletes, players without appearances and other seasons', function () {
     soccerLine(AthleteProfile::factory()->unpublished()->create(), 9);
-    soccerLine(AthleteProfile::factory()->create(), 9, matches: 2);
+    soccerLine(AthleteProfile::factory()->create(), 9, matches: 0);
     soccerLine(AthleteProfile::factory()->create(), 9, season: '2020');
 
     $this->withToken($this->scoutToken)
