@@ -103,9 +103,9 @@ it('records, undoes and finalizes soccer plays without touching registrar-entere
     expect($manual->fresh()->metrics)->toBe(['matches' => 10, 'goals' => 7, 'assists' => 1])
         ->and($manual->fresh()->source)->toBe(AthleteStatLine::SOURCE_MANUAL);
     $game = AthleteStatLine::query()->where('athlete_profile_id', $striker->id)->where('season', $season)->where('source', AthleteStatLine::SOURCE_GAME)->sole();
-    // One finalized match is below the three-match minimum, so the game line is kept but not ranked yet.
+    // Soccer rankings start after one finalized match.
     expect($game->metrics)->toMatchArray(['matches' => 1, 'goals' => 1])
-        ->and($game->qualified)->toBeFalse();
+        ->and($game->qualified)->toBeTrue();
 });
 
 it('lets a registrar set the quarter length before the first quarter starts', function () {

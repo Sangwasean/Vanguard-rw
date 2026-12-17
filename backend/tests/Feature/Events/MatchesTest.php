@@ -114,7 +114,7 @@ it('records volleyball assists and digs as stats only, and marks errors as point
     $this->withToken(bearerFor($registrar));
     $this->postJson("/api/v1/events/{$event->id}/start")->assertOk();
 
-    // A board saved before assists and digs existed has no keys for them.
+    // A legacy board has no keys for the expanded volleyball stats.
     $event->gameBoard()->sole()->update(['player_stats' => [(string) $setter->id => ['kills' => 1, 'aces' => 0, 'blocks' => 0, 'errors' => 0]]]);
     $play = fn (Organization $team, AthleteProfile $athlete, string $action) => $this->postJson("/api/v1/events/{$event->id}/game-board/actions", [
         'organizationSlug' => $team->slug, 'athleteId' => $athlete->id, 'action' => $action,
@@ -123,9 +123,16 @@ it('records volleyball assists and digs as stats only, and marks errors as point
     $board = $this->getJson("/api/v1/events/{$event->id}/game-board")->assertOk();
     expect(collect($board->json('data.rules.actions'))->mapWithKeys(fn (array $action): array => [$action['key'] => [$action['points'], $action['pointTo']]])->all())
         ->toMatchArray(['KILL' => [1, 'own'], 'ASSIST' => [0, 'own'], 'DIG' => [0, 'own'], 'ERROR' => [1, 'opponent']])
-        ->and(collect($board->json('data.rules.stats'))->pluck('key')->all())->toBe(['kills', 'aces', 'blocks', 'assists', 'digs', 'errors'])
+        ->and(collect($board->json('data.rules.stats'))->pluck('key')->all())->toBe([
+            'kills', 'aces', 'blocks', 'assists', 'digs', 'errors', 'serves', 'attacks', 'receptions',
+            'kill_pct', 'ace_pct', 'minutes', 'rating',
+        ])
         ->and(collect($board->json('data.lineups'))->firstWhere('athleteId', (string) $setter->id)['stats'])
-        ->toBe(['kills' => 1, 'aces' => 0, 'blocks' => 0, 'assists' => 0, 'digs' => 0, 'errors' => 0]);
+        ->toBe([
+            'kills' => 1, 'aces' => 0, 'blocks' => 0, 'assists' => 0, 'digs' => 0, 'errors' => 0,
+            'serves' => 0, 'attacks' => 0, 'receptions' => 0,
+            'kill_pct' => null, 'ace_pct' => null, 'minutes' => null, 'rating' => null,
+        ]);
 
     $play($home, $setter, 'ASSIST')->assertOk()
         ->assertJsonPath('data.actions.0.label', 'Assist (set)')
