@@ -5,8 +5,8 @@ namespace App\Services\Athletes;
 use App\Http\Resources\Scout\AthleteSummary;
 use App\Models\AthleteProfile;
 use App\Models\AthleteStatLine;
-use App\Models\EventLineupEntry;
 use App\Services\GameBoards\GameBoardRules;
+use App\Services\GameBoards\GameLog;
 use App\Services\GameBoards\Performance;
 use App\Services\Rankings\SportStatistics;
 use Illuminate\Support\Collection;
@@ -142,15 +142,7 @@ final class PlayerComparison
      */
     private function gameBoardTotals(string $sport, AthleteProfile $athlete, array $countKeys, array $rates): array
     {
-        $games = EventLineupEntry::query()
-            ->where('athlete_profile_id', $athlete->id)
-            ->whereHas('event', fn ($events) => $events->where('sport', $sport)->whereHas('gameBoard', fn ($boards) => $boards->final()))
-            ->with(['event.gameBoard', 'event.organization', 'event.opponentOrganization'])
-            ->get()
-            ->map(fn (EventLineupEntry $entry): array => ['entry' => $entry, ...Performance::calculate($sport, $entry->event->gameBoard, $athlete->id)])
-            ->filter(fn (array $game): bool => $game['played'])
-            ->sortByDesc(fn (array $game): int => $game['entry']->event->starts_at?->getTimestamp() ?? 0)
-            ->values();
+        $games = GameLog::games($sport, [$athlete->id]);
 
         $totals = array_fill_keys($countKeys, 0);
         foreach ($games as $game) {
