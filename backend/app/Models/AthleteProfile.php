@@ -120,6 +120,12 @@ class AthleteProfile extends Model
         return $this->hasMany(PlayerEvaluation::class)->latest('evaluated_on')->latest('id');
     }
 
+    /** @return HasMany<DevelopmentPlan, $this> */
+    public function developmentPlans(): HasMany
+    {
+        return $this->hasMany(DevelopmentPlan::class)->orderByRaw("case when status = 'ACTIVE' then 0 else 1 end")->latest('starts_on')->latest('id');
+    }
+
     /** @return HasMany<AthleteSport, $this> */
     public function sports(): HasMany
     {

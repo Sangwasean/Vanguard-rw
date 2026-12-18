@@ -10,7 +10,7 @@ export type NotifKind =
   | 'NEW_MESSAGE' | 'MILESTONE_MENTION'
   | 'VERIFICATION_APPROVED' | 'VERIFICATION_REJECTED' | 'SCOUT_APPROVED' | 'SCOUT_REJECTED' | 'ID_QUEUE' | 'SCOUT_APPROVAL'
   | 'ATHLETE_CLAIM' | 'COACH_APPOINTED' | 'COACH_NOTE' | 'COACH_REQUEST' | 'COACH_REQUEST_DECLINED'
-  | 'RECRUITMENT_FOLLOW_UP' | 'PLAYER_EVALUATED' | 'SPOTLIGHT_APPROVAL' | 'SPOTLIGHT_PUBLISHED';
+  | 'RECRUITMENT_FOLLOW_UP' | 'PLAYER_EVALUATED' | 'SPOTLIGHT_APPROVAL' | 'SPOTLIGHT_PUBLISHED' | 'DEVELOPMENT_PLAN';
 
 export interface Notification {
   id: string;
@@ -39,6 +39,7 @@ export const KIND_CATEGORY: Record<NotifKind, NotifCategory> = {
   PLAYER_EVALUATED: 'messages',
   SPOTLIGHT_APPROVAL: 'requests',
   SPOTLIGHT_PUBLISHED: 'messages',
+  DEVELOPMENT_PLAN: 'messages',
 };
 
 export const CATEGORY_LABEL: Record<NotifCategory, { title: string; hint: string }> = {

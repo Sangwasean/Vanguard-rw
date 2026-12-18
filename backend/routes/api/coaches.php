@@ -4,6 +4,7 @@ use App\Http\Controllers\Coach\AthleteCoachNoteController;
 use App\Http\Controllers\Coach\CoachJoinRequestController;
 use App\Http\Controllers\Coach\CoachProfileController;
 use App\Http\Controllers\Coach\CoachSquadController;
+use App\Http\Controllers\Coach\DevelopmentController;
 use App\Http\Controllers\Coach\OrganizationCoachController;
 use App\Http\Controllers\Coach\OrganizationCoachRequestController;
 use App\Http\Controllers\Coach\PlayerEvaluationController;
@@ -44,6 +45,13 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:roster-invites');
     Route::patch('/evaluations/{evaluation}', [PlayerEvaluationController::class, 'update'])->whereNumber('evaluation');
     Route::delete('/evaluations/{evaluation}', [PlayerEvaluationController::class, 'destroy'])->whereNumber('evaluation');
+
+    Route::get('/athletes/{athlete}/development', [DevelopmentController::class, 'show']);
+    Route::post('/athletes/{athlete}/development-plans', [DevelopmentController::class, 'storePlan'])->middleware('throttle:roster-invites');
+    Route::patch('/development-plans/{plan}', [DevelopmentController::class, 'updatePlan'])->whereNumber('plan');
+    Route::post('/development-plans/{plan}/goals', [DevelopmentController::class, 'storeGoal'])->whereNumber('plan')->middleware('throttle:roster-invites');
+    Route::patch('/development-goals/{goal}', [DevelopmentController::class, 'updateGoal'])->whereNumber('goal');
+    Route::delete('/development-goals/{goal}', [DevelopmentController::class, 'destroyGoal'])->whereNumber('goal');
 
     Route::get('/coaches/{coach}', [CoachProfileController::class, 'show'])->whereNumber('coach');
     Route::put('/me/coach-profile', [CoachProfileController::class, 'update'])->middleware('throttle:scout-application');
