@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from '@/lib/session';
-import { AlertTriangle, BadgeCheck, Bell, CalendarCheck, CalendarPlus, Check, ClipboardPen, MessageCircle, NotebookPen, ShieldAlert, ShieldCheck, Ticket, UserCheck, UserPlus, UserX, Users, X, type LucideIcon } from 'lucide-react';
+import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarCheck, CalendarPlus, Check, ClipboardPen, MessageCircle, NotebookPen, ShieldAlert, ShieldCheck, Ticket, UserCheck, UserPlus, UserX, Users, X, type LucideIcon } from 'lucide-react';
 import { CATEGORY_LABEL, KIND_CATEGORY, dayKey, timeAgo, type NotifCategory, type NotifKind, type Notification } from '@/lib/notifications';
 import { useNotifications } from '@/lib/notifications-context';
 import { buttonClass } from '@/lib/ui';
@@ -24,6 +24,7 @@ const ICONS: Record<NotifKind, LucideIcon> = {
   COACH_NOTE: NotebookPen,
   COACH_REQUEST: UserPlus,
   COACH_REQUEST_DECLINED: UserX,
+  RECRUITMENT_FOLLOW_UP: AlarmClock,
 };
 
 function Item({ n, now }: { n: Notification; now: number }) {

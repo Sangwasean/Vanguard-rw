@@ -17,6 +17,7 @@ use App\Models\EventRegistration;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
+use App\Models\RecruitmentCase;
 use App\Models\ScoutApplication;
 use App\Models\User;
 use App\Notifications\AthleteClaimInvitation;
@@ -419,6 +420,21 @@ class Notifier
             "You can ask another club, or ask {$organization->name} again in ".CoachJoinRequest::ASK_AGAIN_AFTER_DECLINE_DAYS.' days.',
             '/coach',
             ['coach_join_request_id' => $request->id],
+        ));
+    }
+
+    /** A scout's follow-up date for an athlete in their pipeline has arrived. */
+    public function recruitmentFollowUpDue(RecruitmentCase $case): void
+    {
+        $athlete = $case->athleteProfile;
+        $note = $case->follow_up_note ? " {$case->follow_up_note}." : '';
+
+        $this->send($case->scout, new PlatformNotification(
+            NotificationKind::RecruitmentFollowUp,
+            "Follow up on {$athlete->first_name}",
+            "{$athlete->first_name} is at \"{$case->stage->label()}\" in your pipeline.{$note}",
+            '/scout/pipeline?case='.$case->id,
+            ['recruitment_case_id' => $case->id],
         ));
     }
 
