@@ -114,6 +114,12 @@ class AthleteProfile extends Model
         return $this->hasMany(AthleteCoachNote::class)->latest('id');
     }
 
+    /** @return HasMany<PlayerEvaluation, $this> */
+    public function evaluations(): HasMany
+    {
+        return $this->hasMany(PlayerEvaluation::class)->latest('evaluated_on')->latest('id');
+    }
+
     /** @return HasMany<AthleteSport, $this> */
     public function sports(): HasMany
     {
