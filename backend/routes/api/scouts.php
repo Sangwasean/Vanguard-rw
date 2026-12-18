@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\ScoutApplicationReviewController;
+use App\Http\Controllers\Scout\RecruitmentCaseController;
+use App\Http\Controllers\Scout\ScoutingReportController;
 use App\Http\Controllers\ScoutApplicationController;
 use App\Http\Controllers\ShortlistController;
 use Illuminate\Support\Facades\Route;
@@ -8,6 +10,16 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'throttle:discover'])->group(function (): void {
     Route::get('/me/shortlist', [ShortlistController::class, 'index']);
     Route::match(['put', 'patch', 'delete'], '/me/shortlist/{id}', [ShortlistController::class, 'update'])->whereNumber('id');
+});
+
+// The recruitment workspace: a private pipeline and scouting reports. Each controller checks talent access.
+Route::middleware(['auth:sanctum', 'throttle:discover'])->prefix('me')->group(function (): void {
+    Route::apiResource('recruitment', RecruitmentCaseController::class)
+        ->parameters(['recruitment' => 'recruitmentCase'])
+        ->whereNumber('recruitmentCase');
+    Route::apiResource('scouting-reports', ScoutingReportController::class)
+        ->parameters(['scouting-reports' => 'scoutingReport'])
+        ->whereNumber('scoutingReport');
 });
 
 /*

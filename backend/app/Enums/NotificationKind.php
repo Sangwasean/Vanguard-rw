@@ -32,13 +32,14 @@ enum NotificationKind: string
     case CoachRequest = 'COACH_REQUEST';
     case CoachRequestDeclined = 'COACH_REQUEST_DECLINED';
     case MilestoneMention = 'MILESTONE_MENTION';
+    case RecruitmentFollowUp = 'RECRUITMENT_FOLLOW_UP';
 
     public function category(): NotificationCategory
     {
         return match ($this) {
             self::ContactRequest, self::RequestApproved, self::RequestDenied, self::TrialInvite, self::TrialResponse,
             self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined,
-            self::AthleteClaim, self::CoachRequest, self::CoachRequestDeclined => NotificationCategory::Requests,
+            self::AthleteClaim, self::CoachRequest, self::CoachRequestDeclined, self::RecruitmentFollowUp => NotificationCategory::Requests,
             self::RegistrationConfirmed, self::RegistrationNew, self::EventFull => NotificationCategory::Events,
             self::NewMessage, self::CoachNote, self::MilestoneMention => NotificationCategory::Messages,
             self::VerificationApproved, self::VerificationRejected, self::ScoutApproved, self::ScoutRejected,

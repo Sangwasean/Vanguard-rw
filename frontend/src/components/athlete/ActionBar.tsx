@@ -10,6 +10,7 @@ import { fullName } from '@/lib/utils';
 import { useShortlist } from '@/lib/use-shortlist';
 import { buttonClass } from '@/lib/ui';
 import { OrganizationAthleteInvite } from './OrganizationAthleteInvite';
+import { RecruitActions } from '@/components/scout/RecruitActions';
 
 const MIN_MESSAGE = 10;
 const MAX_MESSAGE = 500;
@@ -61,6 +62,7 @@ export function ActionBar({ athlete }: { athlete: Athlete }) {
       )}
       <div className="container-page flex flex-wrap items-center gap-2 py-2">
         <ShortlistButton athlete={athlete} />
+        <RecruitActions athlete={athlete} />
         <button
           type="button"
           onClick={() => setComposer('contact')}

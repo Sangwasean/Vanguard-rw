@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Bookmark, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, ClipboardList, KanbanSquare, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react';
 import type { Athlete, SportKey } from '@/lib/types';
 import { SPORT_KEYS } from '@/lib/sports';
 import { activeFilterCount, emptyFilters, type Filters } from '@/lib/discover';
@@ -198,10 +198,20 @@ export function ScoutDashboard() {
         title="Discover talent"
         description="Filter by sport, position, age and place. Families approve every contact request."
         actions={
-          <button type="button" onClick={() => setDrawer(true)} className={buttonClass('outline', 'md')}>
-            <Bookmark className="h-4 w-4" aria-hidden="true" />
-            Shortlist ({shortlist.size})
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setDrawer(true)} className={buttonClass('outline', 'md')}>
+              <Bookmark className="h-4 w-4" aria-hidden="true" />
+              Shortlist ({shortlist.size})
+            </button>
+            <Link href="/scout/pipeline" className={buttonClass('outline', 'md')}>
+              <KanbanSquare className="h-4 w-4" aria-hidden="true" />
+              Pipeline
+            </Link>
+            <Link href="/scout/reports" className={buttonClass('outline', 'md')}>
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+              Reports
+            </Link>
+          </div>
         }
       />
 
