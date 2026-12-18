@@ -14,6 +14,23 @@ final class Performance
         'NETBALL' => ['goals' => .12, 'assists' => .15, 'feeds' => .05, 'rebounds' => .2, 'intercepts' => .35, 'deflections' => .2, 'penalties' => -.1, 'turnovers' => -.25, 'misses' => -.15],
     ];
 
+    /**
+     * Whether a higher or lower number is better for a statistic, from its weight in the match rating. Null when the
+     * statistic does not count towards the rating.
+     *
+     * @return 'higher'|'lower'|null
+     */
+    public static function better(string $sport, string $key): ?string
+    {
+        $weight = self::WEIGHTS[$sport][$key] ?? null;
+
+        return match (true) {
+            $weight === null => null,
+            $weight < 0 => 'lower',
+            default => 'higher',
+        };
+    }
+
     public static function calculate(string $sport, EventGameBoard $board, int $id): array
     {
         $stats = array_replace(GameBoardRules::emptyStats($sport), $board->player_stats[$id] ?? []);

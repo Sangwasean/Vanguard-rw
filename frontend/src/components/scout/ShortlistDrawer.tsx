@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { Columns3, X } from 'lucide-react';
+import { buttonClass } from '@/lib/ui';
 import type { Athlete } from '@/lib/types';
 import { fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
@@ -46,6 +47,12 @@ export function ShortlistDrawer({
           {busy && !error && <p role="status">Syncing shortlist…</p>}
           {!busy && !error && athletes.length === 0 && (
             <p className="text-sm text-mute">Nothing here yet. Use the bookmark on an athlete card to save them for later.</p>
+          )}
+          {athletes.length >= 2 && (
+            <Link href="/scout/compare" className={buttonClass('outline', 'md', 'w-full')}>
+              <Columns3 className="h-4 w-4" aria-hidden="true" />
+              Compare shortlisted players
+            </Link>
           )}
           {athletes.map((a) => (
             <div key={a.id} className="rounded-xl border border-line p-3">
