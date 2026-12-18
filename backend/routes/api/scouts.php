@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ScoutApplicationReviewController;
+use App\Http\Controllers\Scout\ComparePlayersController;
 use App\Http\Controllers\Scout\RecruitmentCaseController;
 use App\Http\Controllers\Scout\ScoutingReportController;
 use App\Http\Controllers\ScoutApplicationController;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'throttle:discover'])->group(function (): void {
     Route::get('/me/shortlist', [ShortlistController::class, 'index']);
     Route::match(['put', 'patch', 'delete'], '/me/shortlist/{id}', [ShortlistController::class, 'update'])->whereNumber('id');
+    Route::get('/compare', ComparePlayersController::class);
 });
 
 // The recruitment workspace: a private pipeline and scouting reports. Each controller checks talent access.

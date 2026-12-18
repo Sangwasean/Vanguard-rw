@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Bookmark, ClipboardList, KanbanSquare, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, ClipboardList, Columns3, KanbanSquare, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react';
 import type { Athlete, SportKey } from '@/lib/types';
 import { SPORT_KEYS } from '@/lib/sports';
 import { activeFilterCount, emptyFilters, type Filters } from '@/lib/discover';
@@ -210,6 +210,10 @@ export function ScoutDashboard() {
             <Link href="/scout/reports" className={buttonClass('outline', 'md')}>
               <ClipboardList className="h-4 w-4" aria-hidden="true" />
               Reports
+            </Link>
+            <Link href="/scout/compare" className={buttonClass('outline', 'md')}>
+              <Columns3 className="h-4 w-4" aria-hidden="true" />
+              Compare
             </Link>
           </div>
         }
