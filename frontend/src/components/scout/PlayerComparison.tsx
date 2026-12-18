@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Bookmark, Columns3, Info } from 'lucide-react';
-import { compareAthletes, MAX_COMPARED, type ComparedPlayer, type Comparison, type ComparisonRow, type RadarAxis } from '@/lib/api-compare';
+import { compareAthletes, MAX_COMPARED, type ComparedPlayer, type Comparison, type ComparisonRow } from '@/lib/api-compare';
 import { positionLabel, SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
 import { canViewTalent, useSession } from '@/lib/session';
 import { useShortlist } from '@/lib/use-shortlist';
@@ -12,14 +12,7 @@ import type { SportKey } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
 import { fullName } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/PageHeader';
-
-/** One colour and line style per compared player, so the radar does not rely on colour alone. */
-const SERIES = [
-  { color: '#1D6B45', dash: undefined, name: 'green, solid line' },
-  { color: '#1479B8', dash: '6 4', name: 'blue, dashed line' },
-  { color: '#9A6B00', dash: '2 3', name: 'amber, dotted line' },
-  { color: '#8E3B8F', dash: '10 3 2 3', name: 'purple, dash-dot line' },
-];
+import { RadarChart, SERIES } from '@/components/ui/RadarChart';
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -160,7 +153,7 @@ function ComparisonView({ comparison }: { comparison: Comparison }) {
         <section aria-labelledby="radar-title" className="panel p-5">
           <h2 id="radar-title" className="text-lg font-bold">Profile</h2>
           <p className="text-sm text-mute">Per-game averages, percentages and match rating. Each axis is scaled to the best player unless it has a fixed scale.</p>
-          <Radar axes={comparison.radar} players={players} />
+          <RadarChart axes={comparison.radar} series={players.map((player, index) => ({ id: player.id, name: fullName(player), values: comparison.radar.map(axis => axis.values[index]) }))} />
         </section>
       )}
 
@@ -267,60 +260,4 @@ function ResultBadge({ result }: { result: 'WIN' | 'DRAW' | 'LOSS' }) {
 
 function Swatch({ index }: { index: number }) {
   return <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SERIES[index].color }} />;
-}
-
-/** A radar (spider) chart drawn in SVG. Missing values sit at the centre. */
-function Radar({ axes, players }: { axes: RadarAxis[]; players: ComparedPlayer[] }) {
-  const size = 360;
-  const centre = size / 2;
-  const radius = 120;
-  const point = (axis: number, fraction: number) => {
-    const angle = -Math.PI / 2 + (2 * Math.PI * axis) / axes.length;
-    return [centre + Math.cos(angle) * radius * fraction, centre + Math.sin(angle) * radius * fraction] as const;
-  };
-  const scales = axes.map(axis => axis.max ?? Math.max(...axis.values.map(value => value ?? 0), 0));
-  const description = players.map((player, index) => `${fullName(player)} (${SERIES[index].name}): `
-    + axes.map(axis => `${axis.label} ${axis.values[index] ?? 'none'}`).join(', ')).join('. ');
-
-  return (
-    <div className="mt-4 flex flex-col items-center gap-4 md:flex-row md:justify-center md:gap-10">
-      <svg viewBox={`-80 -10 ${size + 160} ${size + 20}`} className="w-full max-w-[480px]" role="img" aria-label={`Radar chart. ${description}`}>
-        {[0.25, 0.5, 0.75, 1].map(ring => (
-          <polygon key={ring} points={axes.map((_, i) => point(i, ring).join(',')).join(' ')} fill="none" stroke="#D9E3DD" strokeWidth={1} />
-        ))}
-        {axes.map((axis, i) => {
-          const [x, y] = point(i, 1);
-          const [lx, ly] = point(i, 1.2);
-          const anchor = Math.abs(lx - centre) < 4 ? 'middle' : lx > centre ? 'start' : 'end';
-          return (
-            <g key={axis.key}>
-              <line x1={centre} y1={centre} x2={x} y2={y} stroke="#D9E3DD" strokeWidth={1} />
-              <text x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" fontSize={12} fill="#5B6E64">{axis.label}</text>
-            </g>
-          );
-        })}
-        {players.map((player, index) => {
-          const points = axes.map((axis, i) => {
-            const value = axis.values[index] ?? 0;
-            return point(i, scales[i] > 0 ? Math.min(1, value / scales[i]) : 0);
-          });
-          return (
-            <g key={player.id}>
-              <polygon points={points.map(p => p.join(',')).join(' ')} fill={SERIES[index].color} fillOpacity={0.1}
-                stroke={SERIES[index].color} strokeWidth={2.5} strokeDasharray={SERIES[index].dash} strokeLinejoin="round" />
-              {points.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={3} fill={SERIES[index].color} />)}
-            </g>
-          );
-        })}
-      </svg>
-      <ul className="space-y-2 text-sm">
-        {players.map((player, index) => (
-          <li key={player.id} className="flex items-center gap-2">
-            <svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke={SERIES[index].color} strokeWidth={2.5} strokeDasharray={SERIES[index].dash} /></svg>
-            {fullName(player)}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }

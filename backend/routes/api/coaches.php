@@ -6,6 +6,7 @@ use App\Http\Controllers\Coach\CoachProfileController;
 use App\Http\Controllers\Coach\CoachSquadController;
 use App\Http\Controllers\Coach\OrganizationCoachController;
 use App\Http\Controllers\Coach\OrganizationCoachRequestController;
+use App\Http\Controllers\Coach\PlayerEvaluationController;
 use App\Http\Controllers\Scout\ScoutProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/athletes/{athlete}/coach-notes', [AthleteCoachNoteController::class, 'store'])
         ->middleware('throttle:roster-invites');
     Route::delete('/coach-notes/{note}', [AthleteCoachNoteController::class, 'destroy']);
+
+    Route::get('/athletes/{athlete}/evaluations', [PlayerEvaluationController::class, 'index']);
+    Route::post('/athletes/{athlete}/evaluations', [PlayerEvaluationController::class, 'store'])
+        ->middleware('throttle:roster-invites');
+    Route::patch('/evaluations/{evaluation}', [PlayerEvaluationController::class, 'update'])->whereNumber('evaluation');
+    Route::delete('/evaluations/{evaluation}', [PlayerEvaluationController::class, 'destroy'])->whereNumber('evaluation');
 
     Route::get('/coaches/{coach}', [CoachProfileController::class, 'show'])->whereNumber('coach');
     Route::put('/me/coach-profile', [CoachProfileController::class, 'update'])->middleware('throttle:scout-application');
