@@ -12,6 +12,7 @@ use App\Models\AthleteProfile;
 use App\Models\AthleteVerification;
 use App\Models\CoachJoinRequest;
 use App\Models\ContactRequest;
+use App\Models\DevelopmentPlan;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\Message;
@@ -435,6 +436,19 @@ class Notifier
             "{$athlete->first_name} is featured in {$spotlight->category->label()}. You can take it down at any time.",
             '/me/spotlights',
             ['spotlight_id' => $spotlight->id],
+        ));
+    }
+
+    public function developmentPlanCreated(DevelopmentPlan $plan): void
+    {
+        $athlete = $plan->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::DevelopmentPlan,
+            "New development plan for {$athlete->first_name}",
+            "{$this->fullName($plan->author)} ({$plan->organization->name}) set a plan: {$plan->title}.",
+            "/athletes/{$athlete->slug}/development",
+            ['athlete_profile_id' => $athlete->id, 'development_plan_id' => $plan->id],
         ));
     }
 

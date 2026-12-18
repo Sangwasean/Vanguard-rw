@@ -36,6 +36,7 @@ enum NotificationKind: string
     case PlayerEvaluated = 'PLAYER_EVALUATED';
     case SpotlightApproval = 'SPOTLIGHT_APPROVAL';
     case SpotlightPublished = 'SPOTLIGHT_PUBLISHED';
+    case DevelopmentPlan = 'DEVELOPMENT_PLAN';
 
     public function category(): NotificationCategory
     {
@@ -44,7 +45,7 @@ enum NotificationKind: string
             self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined,
             self::AthleteClaim, self::CoachRequest, self::CoachRequestDeclined, self::RecruitmentFollowUp, self::SpotlightApproval => NotificationCategory::Requests,
             self::RegistrationConfirmed, self::RegistrationNew, self::EventFull => NotificationCategory::Events,
-            self::NewMessage, self::CoachNote, self::PlayerEvaluated, self::SpotlightPublished, self::MilestoneMention => NotificationCategory::Messages,
+            self::NewMessage, self::CoachNote, self::PlayerEvaluated, self::SpotlightPublished, self::DevelopmentPlan, self::MilestoneMention => NotificationCategory::Messages,
             self::VerificationApproved, self::VerificationRejected, self::ScoutApproved, self::ScoutRejected,
             self::IdQueue, self::ScoutApproval, self::CoachAppointed => NotificationCategory::Account,
         };
