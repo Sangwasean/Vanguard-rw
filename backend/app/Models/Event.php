@@ -84,6 +84,12 @@ class Event extends Model
         return $this->belongsTo(Organization::class, 'opponent_organization_id');
     }
 
+    /** @return BelongsTo<CompetitionSeason, $this> */
+    public function competitionSeason(): BelongsTo
+    {
+        return $this->belongsTo(CompetitionSeason::class);
+    }
+
     /** @return HasMany<EventRegistration, $this> */
     public function registrations(): HasMany
     {
