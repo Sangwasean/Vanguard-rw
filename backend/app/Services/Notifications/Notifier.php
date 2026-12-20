@@ -19,6 +19,7 @@ use App\Models\Message;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
 use App\Models\PlayerEvaluation;
+use App\Models\PlayerHighlight;
 use App\Models\RecruitmentCase;
 use App\Models\ScoutApplication;
 use App\Models\Spotlight;
@@ -449,6 +450,19 @@ class Notifier
             "{$this->fullName($plan->author)} ({$plan->organization->name}) set a plan: {$plan->title}.",
             "/athletes/{$athlete->slug}/development",
             ['athlete_profile_id' => $athlete->id, 'development_plan_id' => $plan->id],
+        ));
+    }
+
+    public function highlightAwaitingApproval(PlayerHighlight $highlight): void
+    {
+        $athlete = $highlight->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::HighlightApproval,
+            "New video for {$athlete->first_name} to approve",
+            "{$this->fullName($highlight->addedBy)} added \"{$highlight->title}\". It shows on the portfolio only after you approve it.",
+            "/athletes/{$athlete->slug}#highlights",
+            ['athlete_profile_id' => $athlete->id, 'player_highlight_id' => $highlight->id],
         ));
     }
 

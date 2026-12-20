@@ -13,6 +13,7 @@ import { AthleteHistory } from '@/components/registrar/AthleteHistory';
 import { EditAthleteModal } from './EditAthleteModal';
 import { CoachNotesPanel } from '@/components/coach/CoachNotesPanel';
 import { EvaluationsPanel } from '@/components/coach/EvaluationsPanel';
+import { HighlightsPanel } from './HighlightsPanel';
 import { MilestoneComposer } from '@/components/feed/MilestoneComposer';
 import { CheckCircle2, Pencil, TrendingUp } from 'lucide-react';
 
@@ -123,6 +124,7 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
               Development: rating trend, evaluations and plans
             </Link>
           )}
+          <HighlightsPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} sports={state.athlete.sports.map(s => s.sport)} />
           <EvaluationsPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} sports={state.athlete.sports} />
           {(state.athlete.isOwner || staff) && <CoachNotesPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} />}
           {state.athlete.isOwner && <AthleteHistory key={historyKey} token={accessToken} slug={state.athlete.slug} />}
