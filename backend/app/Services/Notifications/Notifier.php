@@ -21,6 +21,7 @@ use App\Models\OrganizationRosterEntry;
 use App\Models\PlayerEvaluation;
 use App\Models\PlayerHighlight;
 use App\Models\RecruitmentCase;
+use App\Models\SavedSearch;
 use App\Models\ScoutApplication;
 use App\Models\Spotlight;
 use App\Models\User;
@@ -463,6 +464,17 @@ class Notifier
             "{$this->fullName($highlight->addedBy)} added \"{$highlight->title}\". It shows on the portfolio only after you approve it.",
             "/athletes/{$athlete->slug}#highlights",
             ['athlete_profile_id' => $athlete->id, 'player_highlight_id' => $highlight->id],
+        ));
+    }
+
+    public function savedSearchMatched(SavedSearch $search, int $count): void
+    {
+        $this->send($search->user, new PlatformNotification(
+            NotificationKind::SavedSearchMatches,
+            $count === 1 ? "1 new athlete for \"{$search->name}\"" : "{$count} new athletes for \"{$search->name}\"",
+            'Newly published portfolios match your saved search.',
+            '/scout?saved='.$search->id,
+            ['saved_search_id' => $search->id],
         ));
     }
 

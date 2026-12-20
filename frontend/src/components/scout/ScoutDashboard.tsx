@@ -3,18 +3,19 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Bookmark, ClipboardList, Columns3, KanbanSquare, LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, ClipboardList, Columns3, KanbanSquare, LayoutGrid, Lightbulb, List, Search, SlidersHorizontal } from 'lucide-react';
 import type { Athlete, SportKey } from '@/lib/types';
 import { SPORT_KEYS } from '@/lib/sports';
 import { activeFilterCount, emptyFilters, type Filters } from '@/lib/discover';
 import { useShortlist } from '@/lib/use-shortlist';
 import { discoverAthletes } from '@/lib/api';
-import { apiRole, canSearchAthletes, ROLE_LABEL, useSession } from '@/lib/session';
+import { apiRole, canSearchAthletes, canViewTalent, ROLE_LABEL, useSession } from '@/lib/session';
 import { buttonClass } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 import { FilterBar } from './FilterBar';
 import { AthleteCard } from './AthleteCard';
 import { ShortlistDrawer } from './ShortlistDrawer';
+import { SavedSearches } from './SavedSearches';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 type Mode = 'loading' | 'live' | 'scout-unapproved' | 'not-permitted' | 'signed-out';
@@ -215,6 +216,12 @@ export function ScoutDashboard() {
               <Columns3 className="h-4 w-4" aria-hidden="true" />
               Compare
             </Link>
+            {canViewTalent(apiUser) && (
+              <Link href="/scout/recommended" className={buttonClass('outline', 'md')}>
+                <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                Recommended
+              </Link>
+            )}
           </div>
         }
       />
@@ -238,6 +245,7 @@ export function ScoutDashboard() {
         </div>
 
         <section aria-labelledby="results-heading" aria-busy={searching}>
+          {mode === 'live' && accessToken && <SavedSearches token={accessToken} filters={filters} onApply={updateFilters} initialId={params.get('saved')} />}
           <div className="mb-3 flex items-center justify-between">
             <h2 id="results-heading" className="text-sm font-medium text-mute" aria-live="polite">
               {mode === 'live' && searching && !live

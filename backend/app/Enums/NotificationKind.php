@@ -38,13 +38,14 @@ enum NotificationKind: string
     case SpotlightPublished = 'SPOTLIGHT_PUBLISHED';
     case DevelopmentPlan = 'DEVELOPMENT_PLAN';
     case HighlightApproval = 'HIGHLIGHT_APPROVAL';
+    case SavedSearchMatches = 'SAVED_SEARCH_MATCHES';
 
     public function category(): NotificationCategory
     {
         return match ($this) {
             self::ContactRequest, self::RequestApproved, self::RequestDenied, self::TrialInvite, self::TrialResponse,
             self::RosterInvite, self::RosterRequest, self::RosterConfirm, self::RosterDeclined,
-            self::AthleteClaim, self::CoachRequest, self::CoachRequestDeclined, self::RecruitmentFollowUp, self::SpotlightApproval, self::HighlightApproval => NotificationCategory::Requests,
+            self::AthleteClaim, self::CoachRequest, self::CoachRequestDeclined, self::RecruitmentFollowUp, self::SpotlightApproval, self::HighlightApproval, self::SavedSearchMatches => NotificationCategory::Requests,
             self::RegistrationConfirmed, self::RegistrationNew, self::EventFull => NotificationCategory::Events,
             self::NewMessage, self::CoachNote, self::PlayerEvaluated, self::SpotlightPublished, self::DevelopmentPlan, self::MilestoneMention => NotificationCategory::Messages,
             self::VerificationApproved, self::VerificationRejected, self::ScoutApproved, self::ScoutRejected,
