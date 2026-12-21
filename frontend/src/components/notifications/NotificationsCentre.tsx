@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from '@/lib/session';
-import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarCheck, CalendarPlus, Check, Clapperboard, ClipboardCheck, ClipboardPen, MessageCircle, NotebookPen, ShieldAlert, ShieldCheck, Sparkles, Target, Ticket, UserCheck, UserPlus, UserX, Users, X, type LucideIcon } from 'lucide-react';
+import { AlarmClock, AlertTriangle, BadgeCheck, Bell, CalendarCheck, CalendarPlus, Check, Clapperboard, ClipboardCheck, ClipboardPen, MessageCircle, NotebookPen, Search, ShieldAlert, ShieldCheck, Sparkles, Target, Ticket, UserCheck, UserPlus, UserX, Users, X, type LucideIcon } from 'lucide-react';
 import { CATEGORY_LABEL, KIND_CATEGORY, dayKey, timeAgo, type NotifCategory, type NotifKind, type Notification } from '@/lib/notifications';
 import { useNotifications } from '@/lib/notifications-context';
 import { buttonClass } from '@/lib/ui';
@@ -30,6 +30,7 @@ const ICONS: Record<NotifKind, LucideIcon> = {
   SPOTLIGHT_PUBLISHED: Sparkles,
   DEVELOPMENT_PLAN: Target,
   HIGHLIGHT_APPROVAL: Clapperboard,
+  SAVED_SEARCH_MATCHES: Search,
 };
 
 function Item({ n, now }: { n: Notification; now: number }) {
