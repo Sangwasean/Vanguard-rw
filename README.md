@@ -1,235 +1,119 @@
-🇷🇼 Vanguard
+<p align="center">
+  <img src="frontend/public/logo.svg" alt="Vanguard logo" width="120" />
+</p>
 
-Empowering the next generation of Rwandan sports talent.
-Find tryouts, showcase verified athletic metrics and highlight reels, and
-connect young athletes with certified scouts, clubs, and federations across
-all 30 districts of Rwanda.
+<h1 align="center">Vanguard</h1>
 
-📖 Overview
+<p align="center">
+  <strong>Empowering the next generation of Rwandan sports talent.</strong><br />
+  Tryouts, verified athlete profiles, and child-safe scouting across all 30 districts.
+</p>
 
-In many regions across Rwanda, talented young athletes play on community pitches
-and courts without ever being evaluated by certified scouts or registered
-academies. Vanguard bridges this gap through a mobile-first, offline-resilient
-Progressive Web App (PWA) designed specifically for Rwanda’s sports ecosystem.
+<p align="center">
+  <img src="https://img.shields.io/github/actions/workflow/status/Sangwasean/Vanguard-rw/checks.yml?branch=main&label=tests&logo=github" alt="tests" />
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
+  <img src="frontend/public/rwanda-flag.svg" alt="Rwanda" height="20" /><br />
+  <img src="https://img.shields.io/badge/Next.js-14-black?logo=nextdotjs&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Laravel-API-FF2D20?logo=laravel&logoColor=white" alt="Laravel" />
+  <img src="https://img.shields.io/badge/PWA-offline--first-5A0FC8?logo=pwa&logoColor=white" alt="PWA" />
+</p>
 
-Built with Next.js 14 (App Router), TypeScript, and Tailwind CSS, Vanguard
-provides:
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#getting-started">Getting Started</a> ·
+  <a href="#tech-stack">Tech Stack</a> ·
+  <a href="#safety-first">Safety</a> ·
+  <a href="#license">License</a>
+</p>
 
-  - Child-Safe Talent Scouting: Guardians own and manage profiles for athletes
-    under 18, approving all contact requests and monitoring conversations.
-  - Fair-Play Age & ID Verification: National IDs, birth certificates, and
-    school records are cross-checked by administrators to stop age falsification
-    in youth sports.
-  - Rwanda-Centric Geography: Native hierarchy covering all 5 provinces, 30
-    districts, sectors, and precise pitch/court coordinates via OpenStreetMap.
-  - Offline-First Resilience: Passes, QR tokens, and event check-in systems
-    operate seamlessly on low-bandwidth networks or in areas with intermittent
-    connectivity.
+---
 
-✨ Key Features by Role
+## Overview
 
-Vanguard includes a role-based session switcher (DemoRoleBar) allowing instant
-switching between user perspectives during testing:
+In many parts of Rwanda, talented young athletes play on community pitches and courts without ever being seen by a certified scout or registered academy. **Vanguard** closes that gap: a mobile-first, offline-ready web app where guardians build verified athlete profiles, scouts discover talent, and organizers run tryouts, with child safety built into every step.
 
-🏃 Athletes & Guardians (GUARDIAN)
+## Features
 
-  - 6-Step Profile Wizard: Step-by-step portfolio creation (Basics, Sports,
-    Position & Stats, Highlight Clips & Milestones, ID Verification, and Review)
-    with automatic local draft recovery.
-  - Multi-Sport Profiles: Showcase primary and secondary sports, custom metric
-    boards, position maps, and swimming personal best (PB) matrices.
-  - Offline QR Pass Wallet (/me/passes): Instant registration for tryouts and
-    camps, producing cryptographic QR passes with 6-character fallback codes
-    that render offline.
-  - Guardian Control: All scout contact requests and trial invites require
-    explicit guardian approval before any direct messaging can begin.
+- **Child-safe scouting:** guardians own profiles for under-18s and approve every contact request
+- **Age & ID verification:** admins cross-check national IDs and school records to stop age fraud
+- **Offline-first:** QR passes and event check-in keep working on weak or no connectivity
+- **Built for Rwanda:** 5 provinces, 30 districts, and pitch locations on OpenStreetMap
+- **7 sports:** soccer, basketball, volleyball, handball, tennis, swimming and netball, each with its own metrics
 
-🔍 Scouts & Coaches (SCOUT)
+### Who it's for
 
-  - Discovery Engine (/scout): Multidimensional filtering by sport, position
-    codes, age brackets, geographic location, height, vertical jump, and ID
-    verification status.
-  - Shortlist Drawer: Bookmarking system with private scouting notes stored per
-    athlete.
-  - Verified Communication: Formal contact requests and structured trial invites
-    with date, venue, and time details.
+| Role | What they do |
+| :-- | :-- |
+| **Guardians & athletes** | Build profiles, get QR passes for tryouts, approve scout contact |
+| **Scouts & coaches** | Filter athletes, keep shortlists, send trial invites |
+| **Academies & clubs** | Manage rosters and announce tryouts |
+| **Event organizers** | Create events and scan QR check-ins at the gate |
+| **Admins** | Verify IDs and moderate content |
 
-🏟️ Academies & Clubs (ORG_ADMIN)
+## Tech Stack
 
-  - Roster Management: Track affiliated youth players, age brackets,
-    verification badges, and guardian confirmation statuses.
-  - Team Announcements: Broadcast tryout announcements, schedule changes, and
-    club news directly to athlete followers.
+| Layer | Tools |
+| :-- | :-- |
+| **Frontend** | Next.js 14 (App Router) · TypeScript · Tailwind CSS |
+| **Backend** | Laravel API · PostgreSQL · Docker |
+| **Maps & QR** | Leaflet + OpenStreetMap · qrcode · jsQR |
+| **Offline** | Service Worker PWA |
 
-📋 Event Organizers (EVENT_ORGANIZER)
+## Getting Started
 
-  - Event Creator (/events/new): Interactive Leaflet map pin dropper, district
-    auto-centering, age-bracket validations, capacity tracking, and fee
-    configuration (in RWF).
-  - Gate Check-In & Scanner (/events/[id]/checkin):
-      - Live rear-camera QR code reader powered by jsQR.
-      - Manual 6-character backup code entry for damaged screens.
-      - Offline check-in caching in localStorage with automated syncing when
-        connectivity returns.
-      - One-click CSV attendance export.
+**Requirements:** Node.js 18.17+ (20 LTS recommended) and pnpm, npm or yarn.
 
-🛡️ Platform Administrators (SUPER_ADMIN)
+```bash
+git clone https://github.com/Sangwasean/Vanguard-rw.git
+cd Vanguard-rw/frontend
+pnpm install
+cp .env.example .env.local
+pnpm dev
+```
 
-  - Verification Queue (/admin/verifications): Visual discrepancy detection
-    comparing claimed profile dates of birth against uploaded official
-    documents.
-  - Safety Moderation: Review flagged posts, abusive messages, and unauthorized
-    scout credential applications.
+Open [http://localhost:3000](http://localhost:3000). The app runs out of the box with mock data, and the role switcher at the top lets you explore each user's view.
 
-🏅 Supported Sports
+<details>
+<summary><strong>Connect the Laravel backend</strong></summary>
 
-Vanguard features a centralized configuration engine (src/lib/sports.ts &
-src/lib/sport-fields.ts) covering 7 core sports:
+<br />
 
-| Sport            | Dominant Side             | Position System                           | Specialized Metric Tracking                                           |
-| :--------------- | :------------------------ | :---------------------------------------- | :-------------------------------------------------------------------- |
-| **⚽ Soccer**     | Preferred Foot (L/R/Both) | GK, CB, LB, RB, CDM, CM, CAM, LW, RW, ST  | Pace Rating, Pass Accuracy %, Tackles/Game, Goals                     |
-| **🏀 Basketball** | —                         | PG, SG, SF, PF, C                         | Wingspan (cm), Vertical Jump (cm), FG %, 3PT %, PPG                   |
-| **🏐 Volleyball** | —                         | Setter, Outside, Middle, Opposite, Libero | Spike Reach (cm), Block Reach (cm), Serve %, Reception %              |
-| **🤾 Handball**   | Throwing Arm (L/R)        | GK, Wing, Pivot, Back                     | Jump Height (cm), Penalty Conversion %, Goals/Game                    |
-| **🎾 Tennis**     | Dominant Hand (L/R)       | —                                         | Backhand Type (1H/2H), Serve Speed (km/h), UTR Rating                 |
-| **🏊 Swimming**   | —                         | —                                         | Stroke, Pool Length (25m/50m), PB Matrix (50m, 100m, 200m)            |
-| **🏐 Netball**    | —                         | GS, GA, WA, C, WD, GD, GK                 | Circle Shooting %, Vertical Jump (cm), Interceptions/Game, Feeds/Game |
+Start the API from `backend/` using its PostgreSQL Docker Compose stack, then set this in `frontend/.env.local`:
 
-🛠️ Tech Stack
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
 
-  - Framework: Next.js 14 (App Router, Server Components & Client Components)
-  - Language: TypeScript (Strict Mode)
-  - Styling: Tailwind CSS with a Rwanda-inspired athletic palette:
-      - pitch (#1D6B45): Rwandan athletic green
-      - sun (#F5B700): Sun gold
-      - lake (#1479B8): Lake Kivu blue
-      - ink (#12241B) & chalk (#F5F8F6): High-contrast layout base
-  - Typography: Bricolage Grotesque (Headings & Display), Figtree (UI & Body)
-  - Maps & Geo: Leaflet + React-Leaflet with OpenStreetMap tiles (dynamically
-    loaded on client)
-  - Barcode & QR: qrcode for token generation and jsQR for in-browser camera
-    scanning
-  - PWA / Offline: Service Worker (sw.js) caching core app shell, web manifest,
-    and pass routes
-  - Icons: Lucide React
+Authentication already uses the API. Product data still comes from mock data in `frontend/src/lib/api.ts`.
 
-📂 Project Structure
+</details>
 
-frontend/
-├── public/
-│   ├── manifest.webmanifest   # PWA application manifest
-│   ├── sw.js                  # Service Worker for offline shell and pass caching
-│   └── logo.svg               # Vanguard SVG brandmark
-├── src/
-│   ├── app/                   # Next.js App Router pages
-│   │   ├── admin/             # Verification queue and admin tools
-│   │   ├── athletes/          # Athlete public portfolio & creation wizard
-│   │   ├── dashboard/         # Role-based dashboard router
-│   │   ├── events/            # Events explorer, creation, and check-in scanner
-│   │   ├── feed/              # Athletic community feed & clip sharing
-│   │   ├── inbox/             # Guardian-monitored trial messaging
-│   │   ├── me/passes/         # Offline QR pass wallet
-│   │   ├── notifications/     # Notifications centre & preferences
-│   │   └── (auth)/            # Login & Register views
-│   ├── components/            # Isolated, reusable UI modules
-│   │   ├── admin/             # VerificationQueue components
-│   │   ├── athlete/           # PortfolioHeader, SportTabs, StatGrid, PositionMap, SwimPBTable
-│   │   ├── checkin/           # Live Scanner (jsQR) and attendee check-in management
-│   │   ├── dashboard/         # Specific dashboards (Guardian, Scout, Club, Admin)
-│   │   ├── events/            # EventsExplorer, Leaflet EventsMap, LocationMapPicker
-│   │   ├── geo/               # Province -> District -> Sector cascade pickers
-│   │   ├── layout/            # Header, BottomNav, NotificationBell, Footer
-│   │   ├── scout/             # FilterBar, AthleteCard, ShortlistDrawer
-│   │   ├── session/           # DemoRoleBar and RoleGate components
-│   │   └── wizard/            # 6-step Profile creation wizard steps
-│   └── lib/                   # Data layers and business logic
-│       ├── api.ts             # Central data access layer (Mock -> Backend bridge)
-│       ├── checkin.ts         # QR token verification, fallback codes, sync logic
-│       ├── discover.ts        # Client/Server scout filtering engine
-│       ├── event-form.ts      # Event validation rules & district coordinates
-│       ├── geo.ts             # Rwanda 5-province & 30-district administrative dataset
-│       ├── mock-data.ts       # Fictional Rwandan youth athletes, events, and feeds
-│       ├── sports.ts          # Master configuration for all 7 sports
-│       ├── sport-fields.ts    # Sport-specific input schemas and validations
-│       └── wizard.ts          # Profile validation logic and payload transformer
+Run checks with `pnpm typecheck`. Backend docs live in [`docs/backend-docs`](docs/backend-docs/exceptions).
 
-🚀 Getting Started
+### Run the full application
 
-Prerequisites
+For the complete local stack, follow the [Docker Compose setup guide](backend/DOCKER.md). It includes first-run instructions for Windows, macOS, and Linux, along with troubleshooting guidance.
 
-  - Node.js: 18.17+ (Node 20 LTS recommended)
-  - Package Manager: pnpm, npm, or yarn
+Once the stack is running, open:
 
-Installation
+- Web app: [http://localhost:3000](http://localhost:3000)
+- API documentation: [http://localhost:8000/docs/api](http://localhost:8000/docs/api)
+- API health check: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- Local email inbox: [http://localhost:8025](http://localhost:8025)
 
-1.  Clone the repository:
+## Safety First
 
-    git clone https://github.com/your-org/vanguard-rw.git
-    cd vanguard-rw/frontend
+- **No direct contact with minors:** scouts message guardians, never children
+- **Guardian visibility:** guardians can see every conversation about their athlete
+- **Private details:** dates of birth, phone numbers and schools never appear on public pages
 
-2.  Install dependencies:
+## Roadmap
 
-    pnpm install
-    # or: npm install
+- [ ] Video highlights with Cloudinary or Mux
+- [ ] Server-signed QR passes (HMAC-SHA256)
+- [ ] Full sector and cell data for all of Rwanda
 
-3.  Configure environment variables:
+## License
 
-    cp .env.example .env.local
-
-    (The application functions completely out of the box with mock data if left
-    empty).
-
-4.  Start development server:
-
-    pnpm dev
-
-    Open http://localhost:3000 in your browser.
-
-5.  Typecheck & Lint:
-
-    pnpm typecheck
-
-🔌 Connecting to a Production Backend
-
-The frontend keeps mock product data in `frontend/src/lib/api.ts`. Authentication
-is connected separately through `frontend/src/lib/auth.ts` to the Laravel API.
-Start that API with the PostgreSQL Docker Compose stack in `backend/` and set
-`NEXT_PUBLIC_API_URL=http://localhost:8000` in the frontend environment.
-
-// src/lib/api.ts
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-export async function getEvents(): Promise<EventItem[]> {
-  const res = await fetch(`${BASE_URL}/api/v1/events`, { next: { revalidate: 60 } });
-  if (!res.ok) throw new Error('Failed to fetch events');
-  return res.json();
-}
-
-Remaining Integration Roadmap
-
-1.  Video & Highlights (Cloudinary / Mux): Request upload signatures via POST
-    /media/upload-signature in StepMedia.tsx and store HLS playback URLs.
-2.  Pass Signing: Replace makePassToken in src/lib/events.ts with server-signed
-    HMAC-SHA256 tokens.
-3.  Geo Expansion: Connect LocationPicker to query all 416 sectors and 2,148
-    cells from your database.
-
-🔒 Safety & Child Protection Architecture
-
-Vanguard was designed from the ground up under strict child safeguarding
-principles:
-
-  - No Direct Minor Contact: Scouts cannot message athletes directly. All
-    contact requests route to the guardian with clear organization credentials
-    and purpose.
-  - Guardian Visibility: Chat threads display a persistent alert indicating the
-    guardian has complete visibility over the conversation.
-  - Private Identifiers: Dates of birth, contact numbers, and school names are
-    never exposed publicly on discovery pages.
-  - ID Verification: Prevents category age fraud through strict verification
-    queues that flag age mismatches prior to badge issuance.
-
-📄 License
-
-Distributed under the MIT License. See LICENSE for more information.
+Released under the [MIT License](LICENSE).
