@@ -12,13 +12,18 @@ use App\Models\AthleteProfile;
 use App\Models\AthleteVerification;
 use App\Models\CoachJoinRequest;
 use App\Models\ContactRequest;
+use App\Models\DevelopmentPlan;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
+use App\Models\PlayerEvaluation;
+use App\Models\PlayerHighlight;
 use App\Models\RecruitmentCase;
+use App\Models\SavedSearch;
 use App\Models\ScoutApplication;
+use App\Models\Spotlight;
 use App\Models\User;
 use App\Notifications\AthleteClaimInvitation;
 use App\Notifications\PlatformNotification;
@@ -394,6 +399,82 @@ class Notifier
             "{$this->fullName($note->author)} ({$note->organization->name}) added a note to {$athlete->first_name}'s profile.",
             "/athletes/{$athlete->slug}#coach-notes",
             ['athlete_profile_id' => $athlete->id, 'coach_note_id' => $note->id],
+        ));
+    }
+
+    public function playerEvaluated(PlayerEvaluation $evaluation): void
+    {
+        $athlete = $evaluation->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::PlayerEvaluated,
+            "New evaluation for {$athlete->first_name}",
+            "{$this->fullName($evaluation->author)} ({$evaluation->organization->name}) evaluated {$athlete->first_name}: {$evaluation->overall} out of 10.",
+            "/athletes/{$athlete->slug}#evaluations",
+            ['athlete_profile_id' => $athlete->id, 'player_evaluation_id' => $evaluation->id],
+        ));
+    }
+
+    public function spotlightNeedsApproval(Spotlight $spotlight): void
+    {
+        $athlete = $spotlight->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::SpotlightApproval,
+            "{$athlete->first_name} was picked for {$spotlight->category->label()}",
+            "Approve it to show {$athlete->first_name} on the public spotlight page, with their last initial only. Nothing is shown until you approve.",
+            '/me/spotlights',
+            ['spotlight_id' => $spotlight->id],
+        ));
+    }
+
+    public function spotlightPublished(Spotlight $spotlight): void
+    {
+        $athlete = $spotlight->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::SpotlightPublished,
+            "{$athlete->first_name} is in the spotlight",
+            "{$athlete->first_name} is featured in {$spotlight->category->label()}. You can take it down at any time.",
+            '/me/spotlights',
+            ['spotlight_id' => $spotlight->id],
+        ));
+    }
+
+    public function developmentPlanCreated(DevelopmentPlan $plan): void
+    {
+        $athlete = $plan->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::DevelopmentPlan,
+            "New development plan for {$athlete->first_name}",
+            "{$this->fullName($plan->author)} ({$plan->organization->name}) set a plan: {$plan->title}.",
+            "/athletes/{$athlete->slug}/development",
+            ['athlete_profile_id' => $athlete->id, 'development_plan_id' => $plan->id],
+        ));
+    }
+
+    public function highlightAwaitingApproval(PlayerHighlight $highlight): void
+    {
+        $athlete = $highlight->athleteProfile;
+
+        $this->send($athlete->owner, new PlatformNotification(
+            NotificationKind::HighlightApproval,
+            "New video for {$athlete->first_name} to approve",
+            "{$this->fullName($highlight->addedBy)} added \"{$highlight->title}\". It shows on the portfolio only after you approve it.",
+            "/athletes/{$athlete->slug}#highlights",
+            ['athlete_profile_id' => $athlete->id, 'player_highlight_id' => $highlight->id],
+        ));
+    }
+
+    public function savedSearchMatched(SavedSearch $search, int $count): void
+    {
+        $this->send($search->user, new PlatformNotification(
+            NotificationKind::SavedSearchMatches,
+            $count === 1 ? "1 new athlete for \"{$search->name}\"" : "{$count} new athletes for \"{$search->name}\"",
+            'Newly published portfolios match your saved search.',
+            '/scout?saved='.$search->id,
+            ['saved_search_id' => $search->id],
         ));
     }
 

@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Admin\ScoutApplicationReviewController;
 use App\Http\Controllers\Scout\ComparePlayersController;
+use App\Http\Controllers\Scout\RecommendationController;
 use App\Http\Controllers\Scout\RecruitmentCaseController;
+use App\Http\Controllers\Scout\SavedSearchController;
 use App\Http\Controllers\Scout\ScoutingReportController;
 use App\Http\Controllers\ScoutApplicationController;
 use App\Http\Controllers\ShortlistController;
@@ -12,6 +14,8 @@ Route::middleware(['auth:sanctum', 'throttle:discover'])->group(function (): voi
     Route::get('/me/shortlist', [ShortlistController::class, 'index']);
     Route::match(['put', 'patch', 'delete'], '/me/shortlist/{id}', [ShortlistController::class, 'update'])->whereNumber('id');
     Route::get('/compare', ComparePlayersController::class);
+    Route::get('/me/recommendations', RecommendationController::class);
+    Route::apiResource('/me/saved-searches', SavedSearchController::class)->except('show')->parameters(['saved-searches' => 'savedSearch']);
 });
 
 // The recruitment workspace: a private pipeline and scouting reports. Each controller checks talent access.

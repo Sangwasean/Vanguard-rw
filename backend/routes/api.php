@@ -48,7 +48,7 @@ Route::prefix('v1')->group(function () {
         ->whereNumber('milestone')->whereIn('media', ['cover', 'video'])->middleware('signed')->name('milestone.media');
 
     // Feature route files
-    foreach (['scouts', 'events', 'messaging', 'organizations', 'verifications', 'admin', 'public', 'account', 'registrars', 'rankings', 'coaches', 'organizers', 'search'] as $featureRoutes) {
+    foreach (['scouts', 'events', 'messaging', 'organizations', 'verifications', 'admin', 'public', 'account', 'registrars', 'rankings', 'coaches', 'organizers', 'search', 'spotlights', 'competitions', 'highlights'] as $featureRoutes) {
         require __DIR__."/api/{$featureRoutes}.php";
     }
 

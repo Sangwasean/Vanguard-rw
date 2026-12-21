@@ -12,8 +12,10 @@ import { VerifyAthletePanel } from './VerifyAthletePanel';
 import { AthleteHistory } from '@/components/registrar/AthleteHistory';
 import { EditAthleteModal } from './EditAthleteModal';
 import { CoachNotesPanel } from '@/components/coach/CoachNotesPanel';
+import { EvaluationsPanel } from '@/components/coach/EvaluationsPanel';
+import { HighlightsPanel } from './HighlightsPanel';
 import { MilestoneComposer } from '@/components/feed/MilestoneComposer';
-import { CheckCircle2, Pencil } from 'lucide-react';
+import { CheckCircle2, Pencil, TrendingUp } from 'lucide-react';
 
 type State =
   | { status: 'loading' }
@@ -115,12 +117,18 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
           <div className="container-page mt-4"><MilestoneComposer token={accessToken} athlete={state.athlete} /></div>
         )}
         <AthletePortfolio athlete={state.athlete} />
-        {(state.athlete.isOwner || staff) && (
-          <div className="container-page -mt-24 space-y-6 pb-32">
-            <CoachNotesPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} />
-            {state.athlete.isOwner && <AthleteHistory key={historyKey} token={accessToken} slug={state.athlete.slug} />}
-          </div>
-        )}
+        <div className="container-page -mt-24 space-y-6 pb-32">
+          {(state.athlete.isOwner || staff || role === 'REGISTRAR') && (
+            <Link href={`/athletes/${state.athlete.slug}/development`} className={buttonClass('outline', 'md')}>
+              <TrendingUp className="size-4" aria-hidden="true" />
+              Development: rating trend, evaluations and plans
+            </Link>
+          )}
+          <HighlightsPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} sports={state.athlete.sports.map(s => s.sport)} />
+          <EvaluationsPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} sports={state.athlete.sports} />
+          {(state.athlete.isOwner || staff) && <CoachNotesPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} />}
+          {state.athlete.isOwner && <AthleteHistory key={historyKey} token={accessToken} slug={state.athlete.slug} />}
+        </div>
       </>
     );
   }

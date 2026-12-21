@@ -243,6 +243,12 @@ class User extends Authenticatable
             ->values();
     }
 
+    /** @return HasMany<SavedSearch, $this> */
+    public function savedSearches(): HasMany
+    {
+        return $this->hasMany(SavedSearch::class);
+    }
+
     /** @return HasOne<ScoutApplication, $this> */
     public function scoutApplication(): HasOne
     {

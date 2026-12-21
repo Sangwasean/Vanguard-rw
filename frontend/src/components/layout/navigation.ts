@@ -18,6 +18,8 @@ import {
   UsersRound,
   Contact,
   Settings2,
+  Sparkles,
+  Medal,
   type LucideIcon,
 } from 'lucide-react';
 import { apiRole, canSearchAthletes, canViewTalent } from '@/lib/session';
@@ -44,6 +46,8 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
         items: [
           { href: '/events', label: 'Events & tryouts', icon: CalendarDays },
           { href: '/orgs', label: 'Clubs & academies', icon: Building2 },
+          { href: '/competitions', label: 'Competitions', icon: Medal },
+          { href: '/spotlight', label: 'Spotlight', icon: Sparkles },
         ],
       },
     ];
@@ -77,7 +81,10 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
     { href: '/matches', label: 'Matches', icon: Swords },
     { href: '/events', label: 'Events & tryouts', icon: CalendarDays },
     { href: '/orgs', label: 'Clubs & academies', icon: Building2 },
+    { href: '/competitions', label: 'Competitions', icon: Medal },
+    { href: '/spotlight', label: 'Spotlight', icon: Sparkles },
     ...(owner ? [{ href: '/me/passes', label: 'My passes', icon: Ticket }] : []),
+    ...(owner ? [{ href: '/me/spotlights', label: 'My spotlights', icon: Sparkles }] : []),
   ];
 
   const manage: NavItem[] = [
@@ -103,6 +110,7 @@ export function navigationFor(apiUser: AuthUser | null): NavGroup[] {
         { href: '/admin/scouts', label: 'Scout approvals', icon: ShieldCheck },
         { href: '/admin/verifications', label: 'ID verifications', icon: IdCard },
         { href: '/admin/organizations', label: 'Organisations', icon: Building2 },
+        { href: '/admin/spotlights', label: 'Talent spotlight', icon: Sparkles },
       ]
     : [];
 

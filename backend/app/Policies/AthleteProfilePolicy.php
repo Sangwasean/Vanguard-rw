@@ -54,6 +54,15 @@ class AthleteProfilePolicy
     }
 
     /**
+     * Evaluations: everyone who reads coach notes, plus scouts and clubs for published athletes (who only see the
+     * evaluations a coach shared).
+     */
+    public function viewEvaluations(User $user, AthleteProfile $profile): bool
+    {
+        return $this->viewCoachNotes($user, $profile) || ($profile->isPublished() && $user->canViewTalent());
+    }
+
+    /**
      * Only the athlete's own coaches write notes.
      */
     public function addCoachNote(User $user, AthleteProfile $profile): bool
