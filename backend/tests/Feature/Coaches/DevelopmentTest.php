@@ -2,10 +2,13 @@
 
 use App\Enums\Role;
 use App\Models\AthleteProfile;
+use App\Models\Conversation;
 use App\Models\DevelopmentGoal;
 use App\Models\DevelopmentPlan;
 use App\Models\Event;
 use App\Models\EventGameBoard;
+use App\Models\EventInvitation;
+use App\Models\Message;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
 use App\Models\PlayerEvaluation;
@@ -42,6 +45,23 @@ function developingAthlete(): array
 
     return [$club, $coach, $athlete];
 }
+
+it('shows upcoming invitations and trials only to the athlete’s confirmed owner', function () {
+    [, $coach, $athlete] = developingAthlete();
+    $event = Event::factory()->create(['sport' => 'SOCCER', 'starts_at' => now()->addWeek(), 'published_at' => now()]);
+    EventInvitation::create(['event_id' => $event->id, 'athlete_profile_id' => $athlete->id, 'status' => EventInvitation::PENDING]);
+    $conversation = Conversation::factory()->create(['athlete_profile_id' => $athlete->id, 'guardian_id' => $athlete->owner_id]);
+    Message::factory()->create([
+        'conversation_id' => $conversation->id, 'sender_id' => $conversation->requester_id,
+        'trial_event_title' => 'Upcoming trial', 'trial_starts_at' => now()->addWeek(), 'trial_venue' => 'Training pitch',
+    ]);
+    $url = "/api/v1/athletes/{$athlete->slug}/development";
+    $this->withToken(bearerFor($athlete->owner))->getJson($url)->assertOk()
+        ->assertJsonPath('data.opportunities.events.0.id', (string) $event->id)
+        ->assertJsonPath('data.opportunities.trials.0.title', 'Upcoming trial');
+    resetAuth();
+    $this->withToken(bearerFor($coach))->getJson($url)->assertOk()->assertJsonPath('data.opportunities', null);
+});
 
 it('shows the rating trend, recent form and how evaluations moved', function () {
     [$club, $coach, $athlete] = developingAthlete();

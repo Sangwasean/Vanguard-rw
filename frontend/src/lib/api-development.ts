@@ -1,5 +1,5 @@
 import { API_BASE_URL, request } from './auth';
-import type { ReportAttribute } from './api-recruitment';
+import type { EvaluationAttribute } from './api-evaluations';
 import type { SportKey } from './types';
 
 /* The athlete development dashboard: match rating trend, form, evaluation progress and development plans. */
@@ -41,13 +41,19 @@ export interface DevelopmentPlan {
 }
 
 export interface Development {
+  rankingHistory: { month: string; national_rank: number; district_rank: number | null; rating: number }[];
+  achievements: { title: string; context: string; href: string }[];
   sport: SportKey;
   sports: SportKey[];
   hasGameBoards: boolean;
   games: number;
+  opportunities: {
+    events: { id: string; title: string; startsAt: string; venue: string }[];
+    trials: { id: string; title: string; startsAt: string; venue: string; status: 'ACCEPTED' | null }[];
+  } | null;
   ratingTrend: { eventId: string; playedAt: string | null; opponent: string; rating: number | null }[];
   form: { games: number; averageRating: number | null; previousAverageRating: number | null; change: number | null };
-  evaluations: { trend: { date: string; overall: number }[]; attributes: { key: ReportAttribute; first: number; latest: number }[] };
+  evaluations: { trend: { date: string; overall: number }[]; attributes: { key: EvaluationAttribute; first: number; latest: number }[] };
   plans: DevelopmentPlan[];
   goalStats: { key: string; label: string; better: 'higher' | 'lower' }[];
 }

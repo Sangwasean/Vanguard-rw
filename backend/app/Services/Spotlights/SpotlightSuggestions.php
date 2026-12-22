@@ -5,6 +5,8 @@ namespace App\Services\Spotlights;
 use App\Enums\SpotlightCategory;
 use App\Http\Resources\Scout\AthleteSummary;
 use App\Models\AthleteProfile;
+use App\Models\Event;
+use App\Models\Organization;
 use App\Models\Spotlight;
 use App\Services\GameBoards\GameLog;
 use Carbon\CarbonImmutable;
@@ -39,6 +41,9 @@ class SpotlightSuggestions
         if (! $category->appliesTo($sport)) {
             return [...$period, 'suggestions' => []];
         }
+        if ($category === SpotlightCategory::TeamOfTheWeek) {
+            return [...$period, 'suggestions' => $this->teams($sport, $start, $end)];
+        }
 
         $games = GameLog::games($sport, $athleteId === null ? null : [$athleteId], $start, $end)->groupBy('athleteId');
         $before = $category === SpotlightCategory::MostImproved
@@ -49,13 +54,32 @@ class SpotlightSuggestions
         $shortlisted = $category === SpotlightCategory::HiddenGem
             ? DB::table('shortlist_entries')->whereIn('athlete_profile_id', $athletes->keys())->groupBy('athlete_profile_id')->pluck(DB::raw('count(*)'), 'athlete_profile_id')
             : collect();
+        $scoutViews = $category === SpotlightCategory::HiddenGem
+            ? DB::table('profile_views')->whereIn('athlete_profile_id', $athletes->keys())
+                ->whereBetween('viewed_on', [$end->subDays(29)->toDateString(), $end->toDateString()])
+                ->groupBy('athlete_profile_id')->pluck(DB::raw('count(distinct viewer_id)'), 'athlete_profile_id')
+            : collect();
         $featured = Spotlight::query()->where('category', $category)->whereDate('period_start', $start)->pluck('athlete_profile_id')->all();
 
         $suggestions = $games
             ->filter(fn (Collection $played, int $id): bool => $athletes->has($id))
-            ->map(fn (Collection $played, int $id): ?array => $this->score($category, $sport, $athletes[$id], $played, $before->get($id, collect()), (int) ($shortlisted[$id] ?? 0)))
+            ->map(fn (Collection $played, int $id): ?array => $this->score(
+                $category, $sport, $athletes[$id], $played, $before->get($id, collect()), (int) ($shortlisted[$id] ?? 0), (int) ($scoutViews[$id] ?? 0),
+            ))
             ->filter()
-            ->sortByDesc('score')
+            ->sortByDesc('score');
+
+        if ($category === SpotlightCategory::HiddenGem && $athleteId === null) {
+            $districtRanks = [];
+            $suggestions = $suggestions->sortBy(function (array $suggestion, int $id) use ($athletes, &$districtRanks): int {
+                $district = $athletes[$id]->district ?? '';
+                $districtRanks[$district] = ($districtRanks[$district] ?? 0) + 1;
+
+                return $districtRanks[$district];
+            });
+        }
+
+        $suggestions = $suggestions
             ->take(self::LIMIT)
             ->map(fn (array $suggestion, int $id): array => [
                 'athlete' => AthleteSummary::of($athletes[$id]),
@@ -70,6 +94,38 @@ class SpotlightSuggestions
         return [...$period, 'suggestions' => $suggestions];
     }
 
+    private function teams(string $sport, CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $matches = Event::query()->publicMatches()->where('sport', $sport)
+            ->whereBetween('starts_at', [$start, $end])->whereNotNull('organization_id')->whereNotNull('opponent_organization_id')
+            ->whereHas('gameBoard', fn ($query) => $query->final())->with('gameBoard')->get();
+        $records = [];
+        foreach ($matches as $match) {
+            $board = $match->gameBoard;
+            foreach ([[$match->organization_id, $board->home_score, $board->away_score],
+                [$match->opponent_organization_id, $board->away_score, $board->home_score]] as [$id, $scored, $allowed]) {
+                $records[$id] ??= ['games' => 0, 'wins' => 0, 'draws' => 0, 'difference' => 0];
+                $records[$id]['games']++;
+                $records[$id]['wins'] += (int) ($scored > $allowed);
+                $records[$id]['draws'] += (int) ($scored === $allowed);
+                $records[$id]['difference'] += $scored - $allowed;
+            }
+        }
+        $teams = Organization::query()->whereKey(array_keys($records))->get()->keyBy('id');
+        $featured = Spotlight::query()->where('category', SpotlightCategory::TeamOfTheWeek)
+            ->where('sport', $sport)->whereDate('period_start', $start)->pluck('organization_id');
+
+        return collect($records)->filter(fn (array $record): bool => $record['wins'] > 0)
+            ->sortBy([['wins', 'desc'], ['difference', 'desc']])->take(self::LIMIT)
+            ->map(fn (array $record, int $id): array => [
+                'team' => ['id' => (string) $id, 'name' => $teams[$id]->name, 'slug' => $teams[$id]->slug, 'district' => $teams[$id]->district],
+                'headline' => 'Team of the week',
+                'reason' => "Won {$record['wins']} of {$record['games']} finalized matches this week.",
+                'stats' => $record,
+                'alreadyFeatured' => $featured->contains($id),
+            ])->values()->all();
+    }
+
     /**
      * The athlete's score for the category, or null when they do not qualify.
      *
@@ -77,7 +133,7 @@ class SpotlightSuggestions
      * @param  Collection<int, array{stats: array<string, mixed>}>  $before
      * @return array{score: float, headline: string, reason: string, stats: array<string, int|float>}|null
      */
-    private function score(SpotlightCategory $category, string $sport, AthleteProfile $athlete, Collection $played, Collection $before, int $shortlisted): ?array
+    private function score(SpotlightCategory $category, string $sport, AthleteProfile $athlete, Collection $played, Collection $before, int $shortlisted, int $scoutViews): ?array
     {
         $count = $played->count();
         $rating = $this->averageRating($played);
@@ -86,7 +142,8 @@ class SpotlightSuggestions
         $base = ['games' => $count, 'averageRating' => $rating];
 
         return match ($category) {
-            SpotlightCategory::PlayerOfTheWeek, SpotlightCategory::TeamOfTheWeek => $rating === null ? null
+            SpotlightCategory::TeamOfTheWeek => null,
+            SpotlightCategory::PlayerOfTheWeek => $rating === null ? null
                 : $this->result($rating, $category->label(), "Averaged a {$rating} match rating across {$matches} this week.", $base),
             SpotlightCategory::PlayerOfTheMonth => $rating === null || $count < 2 ? null
                 : $this->result($rating, $category->label(), "Averaged a {$rating} match rating across {$matches} this month.", $base),
@@ -99,7 +156,7 @@ class SpotlightSuggestions
             SpotlightCategory::BestGoalkeeper => $this->goalkeeper($sport, $sum('saves'), $sum('clean_sheets'), $matches, $base),
             SpotlightCategory::TopBasketballPerformer => $this->basketball($played, $matches, $base),
             SpotlightCategory::HiddenGem => $rating === null || $count < 2 || $rating < self::HIDDEN_GEM_MIN_RATING ? null
-                : $this->result($rating - $shortlisted / 2, 'Hidden gem', "Averaging {$rating} across {$matches}, and on few scouts' shortlists so far.", $base),
+                : $this->result($rating - $shortlisted / 2 - $scoutViews / 4, 'Hidden gem', "Averaging {$rating} across {$matches}. Suggestions favour athletes with less recent scouting attention.", $base),
         };
     }
 

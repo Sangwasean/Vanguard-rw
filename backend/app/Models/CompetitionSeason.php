@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * One edition of a competition, with its teams and matches. The table is worked out from its finalized matches.
  */
-#[Fillable(['competition_id', 'name', 'starts_on', 'ends_on', 'points_for_win', 'points_for_draw'])]
+#[Fillable(['competition_id', 'name', 'starts_on', 'ends_on', 'points_for_win', 'points_for_draw', 'parent_season_id', 'division'])]
 class CompetitionSeason extends Model
 {
     /** @use HasFactory<CompetitionSeasonFactory> */
@@ -31,6 +31,8 @@ class CompetitionSeason extends Model
             'ends_on' => 'date',
             'points_for_win' => 'integer',
             'points_for_draw' => 'integer',
+            'schedule' => 'array',
+            'awards' => 'array',
         ];
     }
 

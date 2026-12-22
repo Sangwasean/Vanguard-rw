@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/scout/videos', [PlayerHighlightController::class, 'library']);
+    Route::get('/athletes/{athlete}/highlight-matches', [PlayerHighlightController::class, 'matches']);
     Route::get('/athletes/{athlete}/highlights', [PlayerHighlightController::class, 'index']);
     Route::post('/athletes/{athlete}/highlights', [PlayerHighlightController::class, 'store'])->middleware('throttle:roster-invites');
     Route::post('/highlights/{highlight}/approve', [PlayerHighlightController::class, 'approve'])->whereNumber('highlight');

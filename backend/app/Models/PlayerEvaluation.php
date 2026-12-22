@@ -21,7 +21,7 @@ class PlayerEvaluation extends Model
     use HasFactory;
 
     /** The same attributes scouts rate, so a coach's and a scout's view of a player line up. */
-    public const ATTRIBUTES = ScoutingReport::ATTRIBUTES;
+    public const ATTRIBUTES = [...ScoutingReport::ATTRIBUTES, 'communication', 'leadership', 'training_attendance'];
 
     /** An evaluation rates at least this many attributes, so the radar chart has a shape. */
     public const MIN_RATED = 3;

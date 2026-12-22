@@ -30,10 +30,10 @@ class SpotlightController extends Controller
         $spotlights = Spotlight::query()
             ->published()
             ->where('published_at', '>=', now()->subDays(self::SHOWN_FOR_DAYS))
-            ->whereHas('athleteProfile', fn ($athletes) => $athletes->published())
+            ->where(fn ($query) => $query->whereNotNull('organization_id')->orWhereHas('athleteProfile', fn ($athletes) => $athletes->published()))
             ->when($validated['category'] ?? null, fn ($query, string $category) => $query->where('category', $category))
             ->when($validated['sport'] ?? null, fn ($query, string $sport) => $query->where('sport', $sport))
-            ->with('athleteProfile.sports')
+            ->with(['athleteProfile.sports', 'organization'])
             ->latest('published_at')
             ->limit(100)
             ->get();
@@ -82,7 +82,7 @@ class SpotlightController extends Controller
     private function authorizeFamily(Request $request, Spotlight $spotlight, SpotlightStatus $from): void
     {
         $athlete = $spotlight->athleteProfile;
-        abort_unless($athlete->owner_id === $request->user()->id && $athlete->owner_confirmed_at !== null, 403, 'Only the athlete’s family can decide on this spotlight.');
+        abort_unless($athlete && $athlete->owner_id === $request->user()->id && $athlete->owner_confirmed_at !== null, 403, 'Only the athlete’s family can decide on this spotlight.');
         abort_unless($spotlight->status === $from, 422, 'This spotlight has already been decided.');
     }
 }

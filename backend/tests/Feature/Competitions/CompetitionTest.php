@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\CompetitionFormat;
 use App\Enums\Role;
 use App\Models\AthleteProfile;
 use App\Models\Competition;
@@ -50,6 +51,59 @@ function leagueWithTeams(): array
 
     return [$competition, $season, $admin, $teams];
 }
+
+it('creates a division within a season and generates timed fixtures at the organizer’s venue', function () {
+    [$competition, $parent, $admin, $teams] = leagueWithTeams();
+    $this->withToken(bearerFor($admin));
+    $id = $this->postJson("/api/v1/competitions/{$competition->slug}/seasons", [
+        'name' => 'Junior group', 'division' => 'U16', 'parent_season_id' => $parent->id,
+    ])->assertCreated()->json('data.id');
+    foreach ($teams as $team) {
+        $this->postJson("/api/v1/competition-seasons/{$id}/teams", ['organization' => $team->slug])->assertNoContent();
+    }
+    $this->postJson("/api/v1/competition-seasons/{$id}/schedule", [
+        'first_kickoff' => $parent->starts_on->toDateString().'T10:00',
+        'venue' => 'Kigali Community Pitch', 'round_interval_days' => 2,
+    ])->assertNoContent();
+    $this->getJson("/api/v1/competitions/{$competition->slug}?season={$id}")
+        ->assertOk()->assertJsonPath('data.season.division', 'U16')
+        ->assertJsonPath('data.season.fixtures.0.venue', 'Kigali Community Pitch')
+        ->assertJsonPath('data.season.fixtures.0.startsAt', $parent->starts_on->toDateString().'T10:00:00+02:00')
+        ->assertJsonPath('data.season.fixtures.1.startsAt', $parent->starts_on->copy()->addDays(2)->toDateString().'T10:00:00+02:00');
+    expect($parent->fresh()->schedule)->toBeNull();
+});
+
+it('generates one round-robin fixture for each pair and preserves the schedule on retry', function () {
+    [$competition, $season, $admin, [$apr, $rayon]] = leagueWithTeams();
+    $schedule = "/api/v1/competition-seasons/{$season->id}/schedule";
+    $this->withToken(bearerFor($admin))->postJson($schedule)->assertNoContent();
+    $this->postJson($schedule)->assertConflict();
+    $this->deleteJson("/api/v1/competition-seasons/{$season->id}/teams/{$apr->slug}")->assertConflict();
+    $player = AthleteProfile::factory()->create();
+    leagueMatch($apr, $rayon, 2, 1, [$player->id => ['goals' => 2]], season: $season);
+    $this->postJson("/api/v1/competition-seasons/{$season->id}/awards", ['label' => 'Golden Boot', 'athlete' => $player->slug])->assertNoContent();
+    $this->getJson("/api/v1/competitions/{$competition->slug}")
+        ->assertJsonCount(3, 'data.season.fixtures')
+        ->assertJsonPath('data.season.awards.0.slug', $player->slug)
+        ->assertJsonPath('data.season.rankings.0.slug', $player->slug);
+    $this->getJson("/api/v1/competitions/{$competition->slug}/team-history/{$apr->slug}")
+        ->assertOk()->assertJsonPath('data.0.standing.won', 1);
+});
+
+it('advances a bye and lets a manager resolve a tied knockout match', function () {
+    [$competition, $season, $admin, [$apr, $rayon, $kiyovu]] = leagueWithTeams();
+    $competition->update(['format' => CompetitionFormat::Cup]);
+    $schedule = "/api/v1/competition-seasons/{$season->id}/schedule";
+    $this->withToken(bearerFor($admin))->postJson($schedule)->assertNoContent();
+    $event = leagueMatch($rayon, $kiyovu, 1, 1, season: $season);
+    $this->patchJson("$schedule/2", ['winner_id' => $apr->id, 'event_id' => $event->id])->assertUnprocessable();
+    $this->patchJson("$schedule/2", ['winner_id' => $kiyovu->id, 'event_id' => $event->id])->assertNoContent();
+    $this->getJson("/api/v1/competitions/{$competition->slug}")
+        ->assertOk()
+        ->assertJsonPath('data.season.fixtures.0.bye', true)
+        ->assertJsonPath('data.season.fixtures.2.home', $apr->name)
+        ->assertJsonPath('data.season.fixtures.2.away', $kiyovu->name);
+});
 
 it('works out the table, results and top scorers from finalized matches', function () {
     [, $season, , [$apr, $rayon, $kiyovu]] = leagueWithTeams();

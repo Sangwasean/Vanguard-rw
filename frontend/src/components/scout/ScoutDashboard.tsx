@@ -212,15 +212,20 @@ export function ScoutDashboard() {
               <ClipboardList className="h-4 w-4" aria-hidden="true" />
               Reports
             </Link>
+            <Link href="/scout/videos" className={buttonClass('outline', 'md')}>Video scouting</Link>
             <Link href="/scout/compare" className={buttonClass('outline', 'md')}>
               <Columns3 className="h-4 w-4" aria-hidden="true" />
               Compare
             </Link>
             {canViewTalent(apiUser) && (
+              <>
+              <Link href="/scout/pipeline?monitoring=1" className={buttonClass('outline', 'md')}>Players being monitored</Link>
+              <Link href="/matches?tab=upcoming" className={buttonClass('outline', 'md')}>Upcoming matches</Link>
               <Link href="/scout/recommended" className={buttonClass('outline', 'md')}>
                 <Lightbulb className="h-4 w-4" aria-hidden="true" />
                 Recommended
               </Link>
+              </>
             )}
           </div>
         }
@@ -294,6 +299,7 @@ export function ScoutDashboard() {
 
       {!drawer && listError && <p role="alert" className="fixed bottom-4 right-4 z-50 rounded-xl bg-white p-4 text-danger shadow">{listError}</p>}
       <ShortlistDrawer
+        token={accessToken}
         open={drawer}
         onClose={() => setDrawer(false)}
         athletes={entries.map(row => row.athlete)}

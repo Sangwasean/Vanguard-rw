@@ -27,7 +27,7 @@ const FOOTER_COLUMNS = [
       { href: '/contact', label: 'Contact us' },
       { href: '/contact?topic=club', label: 'Club onboarding' },
       { href: '/contact?topic=event', label: 'List a tryout or camp' },
-      { href: '/contact?topic=support', label: 'Report an issue' },
+      { href: '/reports', label: 'Report abuse or dispute stats' },
     ],
   },
 ];

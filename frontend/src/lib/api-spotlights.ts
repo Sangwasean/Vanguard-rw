@@ -35,6 +35,7 @@ export const STAT_LABEL: Record<string, string> = {
   games: 'Matches', averageRating: 'Avg rating', goals: 'Goals', saves: 'Saves', cleanSheets: 'Clean sheets',
   previousRating: 'Rating before', improvement: 'Improvement',
   pointsPerGame: 'Points / game', reboundsPerGame: 'Rebounds / game', assistsPerGame: 'Assists / game',
+  wins: 'Wins', draws: 'Draws', difference: 'Score difference',
 };
 
 export interface Spotlight {
@@ -49,11 +50,13 @@ export interface Spotlight {
   stats: Record<string, number>;
   status: SpotlightStatus;
   publishedAt: string | null;
-  athlete: { slug: string; name: string; district: string; position: string | null };
+  athlete: { slug: string; name: string; district: string; position: string | null } | null;
+  team: { slug: string; name: string; district: string | null } | null;
 }
 
 export interface SpotlightSuggestion {
-  athlete: AthleteSummary;
+  athlete?: AthleteSummary;
+  team?: { id: string; slug: string; name: string; district: string | null };
   headline: string;
   reason: string;
   stats: Record<string, number>;
@@ -88,7 +91,7 @@ export async function getSuggestions(token: string, category: SpotlightCategory,
   return data;
 }
 
-export async function createSpotlight(token: string, input: { category: SpotlightCategory; sport: SportKey; athlete_profile_id: string; headline?: string; reason?: string }): Promise<Spotlight> {
+export async function createSpotlight(token: string, input: { category: SpotlightCategory; sport: SportKey; athlete_profile_id?: string; organization_id?: string; headline?: string; reason?: string }): Promise<Spotlight> {
   const { data } = await request<{ data: Spotlight }>(`${V1}/admin/spotlights`, input, token);
   return data;
 }

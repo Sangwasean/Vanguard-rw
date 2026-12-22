@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Target, TrendingDown, TrendingUp } from 'lucide-react';
-import { REPORT_ATTRIBUTES } from '@/lib/api-recruitment';
+import { EVALUATION_ATTRIBUTES } from '@/lib/api-evaluations';
 import { addGoal, createPlan, getDevelopment, updateGoal, updatePlan, type Development, type DevelopmentGoal, type DevelopmentPlan, type GoalStatus } from '@/lib/api-development';
 import { AuthApiError } from '@/lib/auth';
 import { useSession } from '@/lib/session';
@@ -25,7 +25,7 @@ export function DevelopmentDashboard({ slug }: { slug: string }) {
   const [sport, setSport] = useState<SportKey | undefined>();
   const [state, setState] = useState<{ key: string; development: Development; canManage: boolean } | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string; forbidden: boolean } | null>(null);
-  const key = `${slug}:${sport ?? ''}`;
+  const key = `${slug}:${sport ?? ''}:${accessToken ?? ''}`;
 
   useEffect(() => {
     if (!accessToken) return;
@@ -71,6 +71,42 @@ export function DevelopmentDashboard({ slug }: { slug: string }) {
         ) : undefined}
       />
 
+      <Section id="development-ranking-history" title="Monthly ranking history">
+        {!development.rankingHistory?.length ? <Empty>No monthly rankings recorded yet.</Empty> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead><tr><th>Month</th><th>National rank</th><th>District rank</th><th>Rating</th></tr></thead>
+              <tbody>{development.rankingHistory.map(row => <tr key={row.month} className="border-t border-line">
+                <td className="py-2">{row.month.slice(0, 7)}</td><td>{row.national_rank}</td><td>{row.district_rank ?? '—'}</td><td>{row.rating}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+      <Section id="development-achievements" title="Achievements">
+        {!development.achievements?.length ? <Empty>No competition awards or spotlights yet.</Empty> : (
+          <ul className="divide-y divide-line text-sm">
+            {development.achievements.map((award, index) => <li key={index} className="py-2">
+              <Link href={award.href} className="font-semibold hover:underline">{award.title}</Link>
+              <p className="text-mute">{award.context}</p>
+            </li>)}
+          </ul>
+        )}
+      </Section>
+      {development.opportunities && <Section id="development-opportunities" title="Trials and opportunities">
+        {development.opportunities.events.length === 0 && development.opportunities.trials.length === 0 && <Empty>No upcoming event invitations or trials.</Empty>}
+        <ul className="divide-y divide-line text-sm">
+          {development.opportunities.events.map(event => <li key={event.id} className="flex flex-wrap justify-between gap-2 py-2">
+            <div><p className="font-semibold">{event.title}</p><p className="text-mute">{formatDate(event.startsAt)} · {event.venue}</p></div>
+            <Link href={`/events/${event.id}`} className={buttonClass('outline', 'sm')}>View invitation</Link>
+          </li>)}
+          {development.opportunities.trials.map(trial => <li key={`trial-${trial.id}`} className="flex flex-wrap justify-between gap-2 py-2">
+            <div><p className="font-semibold">{trial.title}</p><p className="text-mute">{formatDate(trial.startsAt)} · {trial.venue} · {trial.status === 'ACCEPTED' ? 'Accepted' : 'Awaiting reply'}</p></div>
+            <Link href="/inbox" className={buttonClass('outline', 'sm')}>Open messages</Link>
+          </li>)}
+        </ul>
+      </Section>}
+
       <Section id="trend-title" title="Match rating" description={development.hasGameBoards ? `Last ${development.ratingTrend.length} of ${development.games} verified matches, out of 10.` : 'This sport has no match game boards yet.'}>
         {development.ratingTrend.length === 0 ? <Empty>No finished matches yet.</Empty> : (
           <>
@@ -88,7 +124,7 @@ export function DevelopmentDashboard({ slug }: { slug: string }) {
               {development.evaluations.attributes.map(attribute => (
                 <li key={attribute.key}>
                   <div className="mb-1 flex justify-between text-sm">
-                    <span className="font-medium">{REPORT_ATTRIBUTES.find(a => a.key === attribute.key)?.label ?? attribute.key}</span>
+                    <span className="font-medium">{EVALUATION_ATTRIBUTES.find(a => a.key === attribute.key)?.label ?? attribute.key}</span>
                     <span className="tabular-nums">{attribute.first} → <strong>{attribute.latest}</strong>/10{attribute.latest !== attribute.first && <span className={attribute.latest > attribute.first ? 'text-pitch-dark' : 'text-danger'}> ({attribute.latest > attribute.first ? '+' : ''}{attribute.latest - attribute.first})</span>}</span>
                   </div>
                   <ProgressBar pct={attribute.latest * 10} label={`${attribute.key} ${attribute.latest} out of 10`} />

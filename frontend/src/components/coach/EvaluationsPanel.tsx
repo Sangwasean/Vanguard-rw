@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { ClipboardCheck, Plus, Trash2 } from 'lucide-react';
-import { REPORT_ATTRIBUTES, type ReportAttribute } from '@/lib/api-recruitment';
+import { EVALUATION_ATTRIBUTES, type EvaluationAttribute } from '@/lib/api-evaluations';
 import { addEvaluation, deleteEvaluation, getEvaluations, MIN_RATED, type EvaluationInput, type PlayerEvaluation } from '@/lib/api-evaluations';
 import { AuthApiError } from '@/lib/auth';
 import { positionLabel, SPORT_CONFIG } from '@/lib/sports';
@@ -12,13 +12,13 @@ import { formatDate } from '@/lib/utils';
 import { Empty, Section } from '@/components/dashboard/parts';
 import { RadarChart } from '@/components/ui/RadarChart';
 
-const attributeLabel = (key: string) => REPORT_ATTRIBUTES.find(a => a.key === key)?.label ?? key;
+const attributeLabel = (key: string) => EVALUATION_ATTRIBUTES.find(a => a.key === key)?.label ?? key;
 
 /**
  * Coach evaluations on an athlete's portfolio. The family and club see all of them; scouts see the ones coaches
  * shared. Hidden entirely for anyone the API does not let read them.
  */
-export function EvaluationsPanel({ token, slug, firstName, sports }: { token: string; slug: string; firstName: string; sports: { sport: SportKey; position?: string }[] }) {
+export function EvaluationsPanel({ token, slug, firstName, sports, onChanged }: { token: string; slug: string; firstName: string; sports: { sport: SportKey; position?: string }[]; onChanged?: () => void }) {
   const [state, setState] = useState<{ evaluations: PlayerEvaluation[]; canWrite: boolean } | 'hidden' | 'failed' | null>(null);
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState('');
@@ -40,6 +40,7 @@ export function EvaluationsPanel({ token, slug, firstName, sports }: { token: st
     try {
       await deleteEvaluation(token, evaluation.id);
       setState({ ...state, evaluations: state.evaluations.filter(item => item.id !== evaluation.id) });
+      onChanged?.();
     } catch {
       setError('Could not delete the evaluation.');
     }
@@ -72,7 +73,7 @@ export function EvaluationsPanel({ token, slug, firstName, sports }: { token: st
             slug={slug}
             sports={sports}
             onCancel={() => setWriting(false)}
-            onSaved={evaluation => { setState({ ...state, evaluations: [evaluation, ...state.evaluations] }); setWriting(false); }}
+            onSaved={evaluation => { setState({ ...state, evaluations: [evaluation, ...state.evaluations] }); setWriting(false); onChanged?.(); }}
           />
         )}
 
@@ -150,12 +151,12 @@ function EvaluationForm({ token, slug, sports, onCancel, onSaved }: {
   onSaved: (evaluation: PlayerEvaluation) => void;
 }) {
   const [sport, setSport] = useState<SportKey>(sports[0]?.sport ?? 'SOCCER');
-  const [scores, setScores] = useState<Partial<Record<ReportAttribute, { score: number; evidence: string }>>>({});
+  const [scores, setScores] = useState<Partial<Record<EvaluationAttribute, { score: number; evidence: string }>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const today = new Date().toISOString().slice(0, 10);
 
-  function setScore(key: ReportAttribute, score: number | null) {
+  function setScore(key: EvaluationAttribute, score: number | null) {
     setScores(current => {
       const next = { ...current };
       if (score === null) delete next[key];
@@ -215,7 +216,7 @@ function EvaluationForm({ token, slug, sports, onCancel, onSaved }: {
       <fieldset>
         <legend className="label">Scores (rate at least {MIN_RATED}, with the evidence for each)</legend>
         <div className="space-y-2">
-          {REPORT_ATTRIBUTES.map(attribute => {
+          {EVALUATION_ATTRIBUTES.map(attribute => {
             const value = scores[attribute.key];
             return (
               <div key={attribute.key} className="rounded-lg bg-white p-3">

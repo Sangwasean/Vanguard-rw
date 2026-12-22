@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * An athlete featured on the public spotlight page, such as "Player of the week". The stats are a snapshot of the
  * verified match numbers that earned it.
  */
-#[Fillable(['category', 'athlete_profile_id', 'sport', 'period_start', 'period_end', 'headline', 'reason', 'stats', 'status', 'created_by_id', 'decided_by_id', 'decided_at', 'published_at'])]
+#[Fillable(['category', 'athlete_profile_id', 'organization_id', 'sport', 'period_start', 'period_end', 'headline', 'reason', 'stats', 'status', 'created_by_id', 'decided_by_id', 'decided_at', 'published_at'])]
 class Spotlight extends Model
 {
     /** @use HasFactory<SpotlightFactory> */
@@ -59,6 +59,12 @@ class Spotlight extends Model
     public function athleteProfile(): BelongsTo
     {
         return $this->belongsTo(AthleteProfile::class);
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
     }
 
     /** @return BelongsTo<User, $this> */

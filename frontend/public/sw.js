@@ -1,6 +1,6 @@
 // Minimal offline support: cache the app shell, pages the user visits, and static assets.
 // Same-origin only (OpenStreetMap tiles are intentionally not cached to avoid unbounded storage).
-const CACHE = 'vanguard-v1';
+const CACHE = 'vanguard-v2';
 const SHELL = ['/', '/events', '/me/passes', '/offline'];
 
 self.addEventListener('install', (e) => {

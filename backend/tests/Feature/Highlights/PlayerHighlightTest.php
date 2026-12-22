@@ -2,12 +2,15 @@
 
 use App\Enums\Role;
 use App\Models\AthleteProfile;
+use App\Models\Event;
+use App\Models\EventGameBoard;
 use App\Models\Organization;
 use App\Models\OrganizationRosterEntry;
 use App\Models\PlayerHighlight;
 use App\Models\User;
 use App\Notifications\PlatformNotification;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 /** @return array{0: User, 1: AthleteProfile} */
 function highlightCoach(): array
@@ -21,6 +24,29 @@ function highlightCoach(): array
 
     return [$coach, $athlete];
 }
+
+it('links verified clips to the athlete’s recorded play and lists only approved clips for scouts', function () {
+    $athlete = AthleteProfile::factory()->playing('SOCCER', 'ST')->create();
+    $event = Event::factory()->create(['type' => 'MATCH', 'sport' => 'SOCCER', 'visibility' => 'PUBLIC', 'published_at' => now()]);
+    $event->lineupEntries()->create(['organization_id' => Organization::factory()->create()->id, 'athlete_profile_id' => $athlete->id, 'jersey_number' => 9]);
+    $action = (string) Str::uuid();
+    EventGameBoard::openFor($event)->update([
+        'status' => EventGameBoard::STATUS_FINAL,
+        'finalized_at' => now(),
+        'action_log' => [['id' => $action, 'athleteId' => $athlete->id, 'action' => 'GOAL']],
+    ]);
+    $payload = ['url' => 'https://youtu.be/dQw4w9WgXcQ?t=42', 'title' => 'Verified goal', 'sport' => 'SOCCER', 'category' => 'VERIFIED', 'position' => 'ST', 'event_id' => $event->id, 'start_seconds' => 0];
+    $endpoint = "/api/v1/athletes/{$athlete->slug}/highlights";
+    $this->withToken(bearerFor($athlete->owner))->postJson($endpoint, $payload)->assertUnprocessable()->assertJsonValidationErrors('action_id');
+    $this->postJson($endpoint, [...$payload, 'action_id' => $action])->assertCreated()
+        ->assertJsonPath('data.startSeconds', 0)->assertJsonPath('data.play.id', $action);
+    PlayerHighlight::factory()->for($athlete, 'athleteProfile')->create(['category' => 'VERIFIED', 'status' => 'AWAITING_FAMILY']);
+    resetAuth();
+    $this->withToken(bearerFor(User::factory()->approvedScout()->create()))->getJson('/api/v1/scout/videos?category=VERIFIED&position=ST')
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.play.id', $action);
+    resetAuth();
+    $this->withToken(bearerFor($athlete->owner))->getJson('/api/v1/scout/videos')->assertForbidden();
+});
 
 it('reads only YouTube and Vimeo links', function (string $url, ?array $expected) {
     expect(PlayerHighlight::parseUrl($url))->toBe($expected);

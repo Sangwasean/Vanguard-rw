@@ -50,12 +50,15 @@ export interface RecruitmentCase {
   followUpOn: string | null;
   followUpNote: string;
   followUpDue: boolean;
+  canAssign: boolean;
+  assignee: string | null;
   createdAt: string;
   athlete: AthleteSummary;
   history?: StageChange[];
 }
 
 export interface CaseChanges {
+  assignee_email?: string | null;
   stage?: RecruitmentStage;
   stage_note?: string;
   notes?: string | null;

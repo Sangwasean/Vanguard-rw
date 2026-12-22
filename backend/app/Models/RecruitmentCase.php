@@ -66,6 +66,12 @@ class RecruitmentCase extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /** @return BelongsTo<User, $this> */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to_id');
+    }
+
     /** @return BelongsTo<AthleteProfile, $this> */
     public function athleteProfile(): BelongsTo
     {

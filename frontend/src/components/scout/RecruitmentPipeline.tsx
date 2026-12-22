@@ -37,6 +37,7 @@ export function RecruitmentPipeline() {
   const router = useRouter();
   const pathname = usePathname();
   const openId = params.get('case');
+  const monitoring = params.get('monitoring') === '1';
 
   const [cases, setCases] = useState<RecruitmentCase[] | null>(null);
   const [error, setError] = useState('');
@@ -104,15 +105,18 @@ export function RecruitmentPipeline() {
 
   const due = cases?.filter(item => item.followUpDue).length ?? 0;
   const selected = cases?.find(item => item.id === openId) ?? null;
+  const visibleStages = monitoring ? STAGES.filter(stage => stage.value === 'OBSERVING') : STAGES;
+  const visibleCases = monitoring ? cases?.filter(item => item.stage === 'OBSERVING') : cases;
 
   return (
     <div className="container-page py-8">
       <PageHeader
         icon={KanbanSquare}
-        title="Recruitment pipeline"
-        description="Track each athlete from first sighting to a decision. Only you can see your pipeline."
+        title={monitoring ? 'Players being monitored' : 'Recruitment pipeline'}
+        description="Track athletes from first sighting to a decision. Assigned scouts can see the cases shared with them."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Link href={monitoring ? '/scout/pipeline' : '/scout/pipeline?monitoring=1'} className={buttonClass('outline', 'md')}>{monitoring ? 'All stages' : 'Under observation'}</Link>
             <Link href="/scout" className={buttonClass('outline', 'md')}><Search className="h-4 w-4" aria-hidden="true" />Discover athletes</Link>
             <Link href="/scout/reports" className={buttonClass('outline', 'md')}><ClipboardList className="h-4 w-4" aria-hidden="true" />Scouting reports</Link>
           </div>
@@ -129,16 +133,16 @@ export function RecruitmentPipeline() {
 
       {cases === null && !error ? (
         <p className="text-mute" role="status">Loading your pipeline…</p>
-      ) : cases && cases.length === 0 ? (
+      ) : visibleCases && visibleCases.length === 0 ? (
         <div className="panel p-8 text-center">
-          <p className="font-semibold">Your pipeline is empty.</p>
+          <p className="font-semibold">{monitoring ? 'No players are under observation.' : 'Your pipeline is empty.'}</p>
           <p className="mt-1 text-sm text-mute">Open an athlete&apos;s portfolio and choose &ldquo;Add to pipeline&rdquo; to start tracking them.</p>
           <Link href="/scout" className={buttonClass('primary', 'md', 'mt-4')}>Discover athletes</Link>
         </div>
       ) : (
         <div className="-mx-4 overflow-x-auto px-4 pb-4">
-          <div className="grid min-w-[1100px] grid-cols-7 gap-3">
-            {STAGES.map(stage => {
+          <div className={monitoring ? 'grid max-w-xl gap-3' : 'grid min-w-[1100px] grid-cols-7 gap-3'}>
+            {visibleStages.map(stage => {
               const column = cases?.filter(item => item.stage === stage.value) ?? [];
               return (
                 <section key={stage.value} aria-labelledby={`stage-${stage.value}`} className="rounded-2xl bg-pitch-soft/60 p-2">
@@ -282,6 +286,24 @@ function CasePanel({ token, id, summary, busy, onClose, onChange, onRemove }: {
               <p className="text-xs text-mute">In this stage since {formatDate(item.stageChangedAt)}.</p>
             </fieldset>
 
+            <section className="mt-6 space-y-2">
+              <h3 className="text-sm font-bold">Responsible scout</h3>
+              <p className="text-sm text-mute">{item.assignee ?? 'Case owner'}</p>
+              {item.canAssign && <>
+                <form className="flex items-end gap-2" onSubmit={event => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  const email = String(new FormData(form).get('email')).trim();
+                  if (email) void save({ assignee_email: email });
+                }}>
+                  <label className="label flex-1">Scout’s account email<input type="email" name="email" className="field" required maxLength={254} /></label>
+                  <button disabled={busy} className={buttonClass('outline', 'sm')}>Assign</button>
+                </form>
+                <p className="text-xs text-mute">The assigned scout can read the case and update its stage, notes and follow-up.</p>
+                {item.assignee && <button type="button" disabled={busy} className="text-sm text-danger" onClick={() => void save({ assignee_email: null })}>Remove assignment</button>}
+              </>}
+            </section>
+
             <form
               className="mt-6 space-y-3"
               onSubmit={event => {
@@ -303,7 +325,7 @@ function CasePanel({ token, id, summary, busy, onClose, onChange, onRemove }: {
                   <input value={followUpNote} onChange={event => setFollowUpNote(event.target.value)} maxLength={200} placeholder="e.g. Watch the next home match" className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm font-normal" />
                 </label>
               </div>
-              <p className="text-xs text-mute">We will send you a notification on the follow-up date.</p>
+              <p className="text-xs text-mute">The responsible scout gets the reminder on the follow-up date.</p>
               <div className="flex items-center gap-3">
                 <button type="submit" disabled={busy} className={buttonClass('primary', 'md')}>{busy ? 'Saving…' : 'Save'}</button>
                 {saved && <span role="status" className="text-sm text-mute">Saved.</span>}
@@ -325,7 +347,7 @@ function CasePanel({ token, id, summary, busy, onClose, onChange, onRemove }: {
               </section>
             )}
 
-            <div className="mt-8 border-t border-line pt-4">
+            {item.canAssign && <div className="mt-8 border-t border-line pt-4">
               {confirmRemove ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm">Remove {item.athlete.firstName} and their history from your pipeline?</span>
@@ -335,7 +357,7 @@ function CasePanel({ token, id, summary, busy, onClose, onChange, onRemove }: {
               ) : (
                 <button type="button" onClick={() => setConfirmRemove(true)} className="text-sm font-medium text-danger hover:underline">Remove from pipeline</button>
               )}
-            </div>
+            </div>}
           </>
         )}
       </div>

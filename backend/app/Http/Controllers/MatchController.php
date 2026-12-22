@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\HighlightStatus;
 use App\Http\Requests\SaveAthleteDraftRequest;
 use App\Http\Resources\MatchResource;
 use App\Models\Event;
 use App\Models\EventGameBoard;
+use App\Models\PlayerHighlight;
 use App\Services\GameBoards\GameBoardPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -55,12 +57,22 @@ class MatchController extends Controller
 
         $event->load(['organization', 'opponentOrganization', 'gameBoard', 'lineupEntries.athlete', 'lineupEntries.organization']);
         $board = $event->gameBoard;
+        $clips = $event->isPublicMatch() && $board?->isFinal() && $request->user()->canViewTalent()
+            ? PlayerHighlight::query()->where('event_id', $event->id)->where('status', HighlightStatus::Published)
+                ->whereIn('action_id', collect($board->action_log ?? [])->pluck('id')->filter())
+                ->whereHas('athleteProfile', fn ($athletes) => $athletes->published())
+                ->orderBy('id')->get()->groupBy('action_id')
+                ->map(fn ($items) => $items->map(fn (PlayerHighlight $clip): array => [
+                    'id' => (string) $clip->id, 'title' => $clip->title, 'embedUrl' => $clip->embedUrl(),
+                ]))
+            : collect();
 
         return response()->json([
             'data' => [
                 ...(new MatchResource($event))->resolve($request),
                 'description' => $event->description,
                 'board' => $board ? $presenter->present($event, $board) : null,
+                'playClips' => (object) $clips->all(),
             ],
         ])->header('Cache-Control', 'private, no-store');
     }

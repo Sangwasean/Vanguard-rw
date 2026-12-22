@@ -16,7 +16,7 @@ class GameLog
      * Played games, newest first, optionally only for some athletes and a date window.
      *
      * @param  list<int>|null  $athleteIds
-     * @return Collection<int, array{athleteId: int, entry: EventLineupEntry, stats: array<string, mixed>, playedAt: CarbonInterface|null}>
+     * @return Collection<int, array{athleteId: int, entry: EventLineupEntry, stats: array<string, mixed>, ratingParts: object, playedAt: CarbonInterface|null}>
      */
     public static function games(string $sport, ?array $athleteIds = null, ?CarbonInterface $from = null, ?CarbonInterface $to = null): Collection
     {
@@ -42,6 +42,6 @@ class GameLog
             ->filter(fn (array $game): bool => $game['played'])
             ->sortByDesc(fn (array $game): int => $game['playedAt']?->getTimestamp() ?? 0)
             ->values()
-            ->map(fn (array $game): array => ['athleteId' => $game['athleteId'], 'entry' => $game['entry'], 'stats' => $game['stats'], 'playedAt' => $game['playedAt']]);
+            ->map(fn (array $game): array => ['athleteId' => $game['athleteId'], 'entry' => $game['entry'], 'stats' => $game['stats'], 'ratingParts' => $game['ratingParts'], 'playedAt' => $game['playedAt']]);
     }
 }

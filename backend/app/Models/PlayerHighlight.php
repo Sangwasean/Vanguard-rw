@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A video highlight on an athlete's portfolio. Only the video's provider and id are stored, never a free URL, so the
  * player only ever embeds YouTube (privacy-enhanced mode) or Vimeo.
  */
-#[Fillable(['athlete_profile_id', 'event_id', 'added_by_id', 'sport', 'title', 'description', 'provider', 'video_id', 'start_seconds', 'status', 'decided_at'])]
+#[Fillable(['athlete_profile_id', 'event_id', 'added_by_id', 'sport', 'title', 'description', 'provider', 'video_id', 'start_seconds', 'status', 'decided_at', 'category', 'position', 'action_id'])]
 class PlayerHighlight extends Model
 {
     /** @use HasFactory<PlayerHighlightFactory> */
@@ -22,6 +22,8 @@ class PlayerHighlight extends Model
     public const YOUTUBE = 'YOUTUBE';
 
     public const VIMEO = 'VIMEO';
+
+    public const CATEGORIES = ['REEL', 'MATCH', 'FULL_MATCH', 'TRAINING', 'VERIFIED'];
 
     /**
      * Get the attributes that should be cast.

@@ -32,12 +32,15 @@ class SpotlightResource extends JsonResource
             'stats' => (object) ($this->stats ?? []),
             'status' => $this->status->value,
             'publishedAt' => $this->published_at?->toIso8601String(),
-            'athlete' => [
+            'team' => $this->organization_id ? [
+                'name' => $this->organization->name, 'slug' => $this->organization->slug, 'district' => $this->organization->district,
+            ] : null,
+            'athlete' => $athlete ? [
                 'slug' => $athlete->slug,
                 'name' => $athlete->publicName(),
                 'district' => $athlete->district,
                 'position' => $athlete->sports->firstWhere('sport', $this->sport)?->position,
-            ],
+            ] : null,
         ];
     }
 }

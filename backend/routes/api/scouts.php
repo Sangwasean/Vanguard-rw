@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ScoutApplicationReviewController;
+use App\Http\Controllers\PlatformReviewController;
 use App\Http\Controllers\Scout\ComparePlayersController;
 use App\Http\Controllers\Scout\RecommendationController;
 use App\Http\Controllers\Scout\RecruitmentCaseController;
@@ -11,7 +12,13 @@ use App\Http\Controllers\ShortlistController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'throttle:discover'])->group(function (): void {
+    Route::get('/review-cases', [PlatformReviewController::class, 'index']);
+    Route::post('/review-cases', [PlatformReviewController::class, 'store'])->middleware('throttle:roster-invites');
+    Route::patch('/review-cases/{id}', [PlatformReviewController::class, 'resolve'])->whereNumber('id');
     Route::get('/me/shortlist', [ShortlistController::class, 'index']);
+    Route::get('/me/named-shortlists', [ShortlistController::class, 'named']);
+    Route::post('/me/named-shortlists', [ShortlistController::class, 'storeNamed']);
+    Route::match(['put', 'delete'], '/me/named-shortlists/{list}/athletes/{id}', [ShortlistController::class, 'updateNamed'])->whereNumber(['list', 'id']);
     Route::match(['put', 'patch', 'delete'], '/me/shortlist/{id}', [ShortlistController::class, 'update'])->whereNumber('id');
     Route::get('/compare', ComparePlayersController::class);
     Route::get('/me/recommendations', RecommendationController::class);

@@ -83,7 +83,7 @@ export async function deleteSavedSearch(token: string, id: string): Promise<void
   await request(`${V1}/saved-searches/${encodeURIComponent(id)}`, undefined, token, 'DELETE');
 }
 
-export async function getRecommendations(token: string): Promise<Recommendation[]> {
-  const { data } = await request<{ data: Recommendation[] }>(`${V1}/recommendations`, undefined, token);
+export async function getRecommendations(token: string, query = ''): Promise<Recommendation[]> {
+  const { data } = await request<{ data: Recommendation[] }>(`${V1}/recommendations${query ? '?' + query : ''}`, undefined, token);
   return data;
 }

@@ -87,6 +87,46 @@ describe('saved searches', function () {
 });
 
 describe('recommendations', function () {
+    it('filters by save percentage using only reconciled goalkeeper totals', function () {
+        $scout = User::factory()->approvedScout()->create();
+        $keeper = AthleteProfile::factory()->playing('SOCCER', 'GK')->create();
+        $incomplete = AthleteProfile::factory()->playing('SOCCER', 'GK')->create();
+        recommendationMatch([$keeper->id => ['saves' => 4, 'keeper_goals_allowed' => 1]]);
+        recommendationMatch([$incomplete->id => ['saves' => 8]]);
+        Event::query()->update(['visibility' => 'PUBLIC', 'published_at' => now()]);
+        EventGameBoard::query()->update(['away_score' => 1]);
+        $this->withToken(bearerFor($scout))
+            ->getJson('/api/v1/me/recommendations?sport=SOCCER&min_save_percentage=80')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.athlete.id', (string) $keeper->id);
+        $this->getJson('/api/v1/me/recommendations?sport=SOCCER&min_save_percentage=81')->assertOk()->assertJsonCount(0, 'data');
+    });
+
+    it('filters on sport, position, age and verified appearances', function () {
+        $scout = User::factory()->approvedScout()->create();
+        $keeper = AthleteProfile::factory()->aged(16)->playing('SOCCER', 'GK')->create();
+        AthleteProfile::factory()->aged(16)->playing('SOCCER', 'GK')->create();
+        recommendationMatch([$keeper->id => ['saves' => 3]]);
+        Event::query()->update(['visibility' => 'PUBLIC', 'published_at' => now()]);
+
+        $this->withToken(bearerFor($scout))
+            ->getJson('/api/v1/me/recommendations?sport=SOCCER&positions[]=GK&age_min=15&age_max=17&min_appearances=1')
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.athlete.id', (string) $keeper->id);
+    });
+
+    it('keeps named shortlist members private and editable by their owner', function () {
+        $scout = User::factory()->approvedScout()->create();
+        $other = User::factory()->approvedScout()->create();
+        $athlete = AthleteProfile::factory()->playing('SOCCER', 'GK')->create();
+        $url = '/api/v1/me/named-shortlists';
+        $id = $this->withToken(bearerFor($scout))->postJson($url, ['name' => 'Keepers'])->assertCreated()->json('data.id');
+        $this->putJson("$url/$id/athletes/{$athlete->id}")->assertOk();
+        $this->getJson($url)->assertJsonPath('data.0.athletes.0.id', (string) $athlete->id);
+        resetAuth();
+        $this->withToken(bearerFor($other))->getJson($url)->assertJsonCount(0, 'data');
+        $this->deleteJson("$url/$id/athletes/{$athlete->id}")->assertNotFound();
+    });
+
     it('recommends similar, in-form and saved-search athletes with the reasons, never ones already followed', function () {
         $scout = User::factory()->approvedScout()->create();
         $followed = AthleteProfile::factory()->playing('SOCCER', 'CM')->create();
