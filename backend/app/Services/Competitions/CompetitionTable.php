@@ -6,6 +6,8 @@ use App\Models\AthleteProfile;
 use App\Models\CompetitionSeason;
 use App\Models\Event;
 use App\Models\Organization;
+use App\Services\GameBoards\GameBoardRules;
+use App\Services\GameBoards\Performance;
 use Illuminate\Support\Collection;
 
 /**
@@ -13,21 +15,38 @@ use Illuminate\Support\Collection;
  */
 class CompetitionTable
 {
+    public function __construct(private readonly CompetitionSchedule $schedule) {}
+
     public const TOP_SCORERS = 10;
 
     /** The statistic each sport's scoring chart counts. */
     public const SCORING_STAT = ['SOCCER' => 'goals', 'HANDBALL' => 'goals', 'NETBALL' => 'goals', 'BASKETBALL' => 'points', 'VOLLEYBALL' => 'kills'];
 
-    /**
-     * @return array{standings: list<array<string, mixed>>, matches: list<array<string, mixed>>, topScorers: array{stat: string|null, players: list<array<string, mixed>>}}
-     */
-    public function for(CompetitionSeason $season): array
+    /** @return array<string, mixed> */
+    public function for(CompetitionSeason $season, bool $canManage = false): array
     {
         $teams = $season->teams;
         $matches = $season->matches()->with(['gameBoard', 'organization', 'opponentOrganization'])->get();
-        $finals = $matches->filter(fn (Event $match): bool => (bool) $match->gameBoard?->isFinal() && $match->opponent_organization_id !== null);
+        $finals = $matches->filter(fn (Event $match): bool => (bool) $match->gameBoard?->isFinal() && ! $match->isCancelled() && $match->opponent_organization_id !== null);
+        $awards = collect($season->awards ?? []);
+        $recipients = AthleteProfile::query()->published()->whereIn('id', $awards->pluck('athleteId'))->get()->keyBy('id');
+        $finals->load('lineupEntries');
+        $players = AthleteProfile::query()->published()->whereIn('id', $finals->flatMap->lineupEntries->pluck('athlete_profile_id'))
+            ->orderBy('first_name')->orderBy('id')->get()->keyBy('id');
 
         return [
+            'fixtures' => $this->schedule->resolve($season, $matches),
+            'rankings' => $this->rankings($season->competition->sport, $finals, $players),
+            ...($canManage ? ['awardCandidates' => $players->map(fn (AthleteProfile $player): array => [
+                'slug' => $player->slug,
+                'name' => $player->publicName(),
+            ])->values()->all()] : []),
+            'awards' => $awards->filter(fn (array $award): bool => $recipients->has($award['athleteId']))
+                ->map(fn (array $award): array => [
+                    'label' => $award['label'],
+                    'name' => $recipients[$award['athleteId']]->publicName(),
+                    'slug' => $recipients[$award['athleteId']]->slug,
+                ])->values()->all(),
             'standings' => $this->standings($season, $teams, $finals),
             'matches' => $matches->map(fn (Event $match): array => [
                 'id' => (string) $match->id,
@@ -41,6 +60,43 @@ class CompetitionTable
             ])->values()->all(),
             'topScorers' => $this->topScorers($season->competition->sport, $finals),
         ];
+    }
+
+    private function rankings(string $sport, Collection $finals, Collection $players): array
+    {
+        if (! GameBoardRules::supports($sport)) {
+            return [];
+        }
+        $ratings = [];
+        foreach ($finals as $match) {
+            foreach ($match->lineupEntries as $entry) {
+                $id = (int) $entry->athlete_profile_id;
+                if (! $players->has($id)) {
+                    continue;
+                }
+                $performance = Performance::calculate($sport, $match->gameBoard, $id);
+                if ($performance['played'] && isset($performance['stats']['rating'])) {
+                    $ratings[$id][] = $performance['stats']['rating'];
+                }
+            }
+        }
+
+        return collect($ratings)->map(fn (array $scores, int $id): array => [
+            'slug' => $players[$id]->slug,
+            'name' => $players[$id]->publicName(),
+            'games' => count($scores),
+            'rating' => round(array_sum($scores) / count($scores), 2),
+        ])->sortBy([['rating', 'desc'], ['games', 'desc'], ['slug', 'asc']])->take(25)->values()->all();
+    }
+
+    public function teamHistory(Collection $seasons, Organization $organization): array
+    {
+        return $seasons->map(function (CompetitionSeason $season) use ($organization): array {
+            $finals = $season->matches->filter(fn (Event $match): bool => ! $match->isCancelled() && $match->gameBoard?->isFinal());
+            $standing = collect($this->standings($season, $season->teams, $finals))->firstWhere('organization.slug', $organization->slug);
+
+            return ['seasonId' => (string) $season->id, 'season' => $season->name, 'standing' => $standing];
+        })->values()->all();
     }
 
     /**

@@ -7,12 +7,14 @@ import { buttonClass } from '@/lib/ui';
 import type { Athlete } from '@/lib/types';
 import { fullName } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
+import { NamedShortlists } from './NamedShortlists';
 
 export function ShortlistDrawer({
-  open, onClose, athletes, notes, onNote, onRemove, busy, error,
+  open, onClose, athletes, notes, onNote, onRemove, busy, error, token,
 }: {
   busy: boolean;
   error: string;
+  token?: string | null;
   open: boolean;
   onClose: () => void;
   athletes: Athlete[];
@@ -43,6 +45,7 @@ export function ShortlistDrawer({
           </button>
         </header>
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          {token && <NamedShortlists token={token} athletes={athletes} />}
           {error && <p role="alert" className="text-danger">{error}</p>}
           {busy && !error && <p role="status">Syncing shortlist…</p>}
           {!busy && !error && athletes.length === 0 && (

@@ -28,6 +28,9 @@ class RecruitmentCaseResource extends JsonResource
             'followUpDue' => $this->follow_up_on !== null && $this->follow_up_on->isBefore(now()->addDay()->startOfDay()),
             'createdAt' => $this->created_at->toIso8601String(),
             'athlete' => AthleteSummary::of($this->athleteProfile),
+            'canAssign' => $this->user_id === $request->user()?->id,
+            'assignee' => $this->whenLoaded('assignee', fn () => $this->assignee
+                ? trim("{$this->assignee->first_name} {$this->assignee->last_name}") : null, null),
             'history' => $this->whenLoaded('history', fn (): array => $this->history->map(fn (RecruitmentStageChange $change): array => [
                 'from' => $change->from_stage?->value,
                 'to' => $change->to_stage->value,

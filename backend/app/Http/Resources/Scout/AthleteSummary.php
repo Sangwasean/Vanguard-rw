@@ -12,10 +12,11 @@ use App\Models\AthleteSport;
 final class AthleteSummary
 {
     /** @return array<string, mixed> */
-    public static function of(AthleteProfile $athlete): array
+    public static function of(AthleteProfile $athlete, ?string $preferredSport = null): array
     {
         /** @var AthleteSport|null $sport */
-        $sport = $athlete->sports->firstWhere('is_primary', true) ?? $athlete->sports->first();
+        $sport = ($preferredSport ? $athlete->sports->firstWhere('sport', $preferredSport) : null)
+            ?? $athlete->sports->firstWhere('is_primary', true) ?? $athlete->sports->first();
 
         return [
             'id' => (string) $athlete->id,

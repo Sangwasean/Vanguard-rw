@@ -1,6 +1,8 @@
 x-app-environment: &app-environment
   APP_NAME: Vanguard
   APP_ENV: local
+  APP_PACKAGES_CACHE: /tmp/vanguard-packages.php
+  APP_SERVICES_CACHE: /tmp/vanguard-services.php
   APP_DEBUG: "true"
   APP_KEY: ${APP_KEY:-}
   APP_URL: http://localhost:8000
@@ -72,6 +74,21 @@ services:
       context: .
       dockerfile: Dockerfile
     command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90"]
+    environment: *app-environment
+    volumes:
+      - .:/var/www/html
+      - vanguard_vendor:/var/www/html/vendor
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: backend-app
+    command: ["php", "artisan", "schedule:work"]
     environment: *app-environment
     volumes:
       - .:/var/www/html

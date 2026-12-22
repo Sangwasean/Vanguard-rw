@@ -40,6 +40,22 @@ function spotlightAdmin(): User
 }
 
 describe('suggestions', function () {
+    it('publishes Team of the Week from finalized team wins without exposing player details', function () {
+        $match = spotlightMatch('SOCCER', []);
+        $match->update(['visibility' => 'PUBLIC']);
+        $match->forceFill(['published_at' => now()])->save();
+        $team = $match->organization;
+        $this->withToken(bearerFor(spotlightAdmin()))
+            ->getJson('/api/v1/admin/spotlights/suggestions?category=TEAM_OF_THE_WEEK&sport=SOCCER')
+            ->assertOk()->assertJsonPath('data.suggestions.0.team.id', (string) $team->id);
+        $this->postJson('/api/v1/admin/spotlights', [
+            'category' => 'TEAM_OF_THE_WEEK', 'sport' => 'SOCCER', 'organization_id' => $team->id,
+        ])->assertCreated()->assertJsonPath('data.athlete', null)->assertJsonPath('data.status', 'PUBLISHED');
+        resetAuth();
+        $this->getJson('/api/v1/spotlights?category=TEAM_OF_THE_WEEK')
+            ->assertOk()->assertJsonPath('data.0.team.slug', $team->slug)->assertJsonPath('data.0.stats.wins', 1);
+    });
+
     it('ranks this week’s players by verified match rating, with the reason', function () {
         $star = AthleteProfile::factory()->aged(15)->playing('SOCCER', 'ST')->create(['first_name' => 'Aline']);
         $solid = AthleteProfile::factory()->aged(16)->playing('SOCCER', 'CM')->create();

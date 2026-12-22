@@ -31,7 +31,7 @@ class SpotlightAdminController extends Controller
 
         return SpotlightResource::collection(Spotlight::query()
             ->when($status, fn ($query, string $value) => $query->where('status', $value))
-            ->with('athleteProfile.sports')
+            ->with(['athleteProfile.sports', 'organization'])
             ->latest('id')
             ->limit(200)
             ->get());
@@ -52,11 +52,30 @@ class SpotlightAdminController extends Controller
         $validated = $request->validate([
             'category' => ['required', Rule::enum(SpotlightCategory::class)],
             'sport' => ['required', Rule::in(array_keys(SaveAthleteDraftRequest::POSITIONS))],
-            'athlete_profile_id' => ['required', 'integer'],
+            'athlete_profile_id' => ['required_unless:category,TEAM_OF_THE_WEEK', 'prohibited_if:category,TEAM_OF_THE_WEEK', 'integer'],
+            'organization_id' => ['required_if:category,TEAM_OF_THE_WEEK', 'prohibited_unless:category,TEAM_OF_THE_WEEK', 'integer'],
             'headline' => ['nullable', 'string', 'max:120'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
         $category = SpotlightCategory::from($validated['category']);
+        if ($category === SpotlightCategory::TeamOfTheWeek) {
+            $result = $this->suggestions->for($category, $validated['sport']);
+            $team = collect($result['suggestions'])->firstWhere('team.id', (string) $validated['organization_id']);
+            if (! $team || $team['alreadyFeatured']) {
+                throw ValidationException::withMessages(['organization_id' => 'Choose an eligible team that has not been featured this period.']);
+            }
+            $spotlight = Spotlight::createOrFirst([
+                'category' => $category, 'organization_id' => $validated['organization_id'],
+                'sport' => $validated['sport'], 'period_start' => $result['periodStart'],
+            ], [
+                'period_end' => $result['periodEnd'], 'headline' => $validated['headline'] ?? $team['headline'],
+                'reason' => $validated['reason'] ?? $team['reason'], 'stats' => $team['stats'],
+                'status' => SpotlightStatus::Published, 'published_at' => now(), 'created_by_id' => $request->user()->id,
+            ]);
+            abort_unless($spotlight->wasRecentlyCreated, 409, 'This team has already been featured this period.');
+
+            return (new SpotlightResource($spotlight->load('organization')))->response()->setStatusCode(201);
+        }
         $athlete = AthleteProfile::query()->published()->find($validated['athlete_profile_id']);
         if (! $athlete) {
             throw ValidationException::withMessages(['athlete_profile_id' => 'This athlete is not available.']);
@@ -102,6 +121,6 @@ class SpotlightAdminController extends Controller
         abort_if(in_array($spotlight->status, [SpotlightStatus::Declined, SpotlightStatus::Withdrawn], true), 422, 'This spotlight is not live.');
         $spotlight->update(['status' => SpotlightStatus::Withdrawn, 'decided_by_id' => $request->user()->id, 'decided_at' => now()]);
 
-        return new SpotlightResource($spotlight->load('athleteProfile.sports'));
+        return new SpotlightResource($spotlight->load(['athleteProfile.sports', 'organization']));
     }
 }

@@ -43,15 +43,16 @@ export function AdminSpotlights() {
   }, [accessToken]);
 
   async function feature(suggestion: SpotlightSuggestion) {
-    if (!accessToken) return;
-    setBusy(suggestion.athlete.id);
+    const id = suggestion.team?.id ?? suggestion.athlete?.id;
+    if (!accessToken || !id) return;
+    setBusy(id);
     setError('');
     try {
-      const created = await createSpotlight(accessToken, { category, sport, athlete_profile_id: suggestion.athlete.id });
+      const created = await createSpotlight(accessToken, { category, sport, athlete_profile_id: suggestion.athlete?.id, organization_id: suggestion.team?.id });
       setSpotlights(current => [created, ...(current ?? [])]);
-      setSuggestions(current => current && { ...current, items: current.items.map(item => item.athlete.id === suggestion.athlete.id ? { ...item, alreadyFeatured: true } : item) });
+      setSuggestions(current => current && { ...current, items: current.items.map(item => (item.team?.id ?? item.athlete?.id) === id ? { ...item, alreadyFeatured: true } : item) });
     } catch (cause) {
-      setError(cause instanceof AuthApiError ? cause.message : 'Could not feature this athlete.');
+      setError(cause instanceof AuthApiError ? cause.message : 'Could not publish this spotlight.');
     } finally {
       setBusy(null);
     }
@@ -91,20 +92,23 @@ export function AdminSpotlights() {
         </div>
         {error && <p role="alert" className="mt-3 text-sm font-medium text-danger">{error}</p>}
         {!current && !error && <p role="status" className="mt-4 text-sm text-mute">Loading suggestions…</p>}
-        {current?.items.length === 0 && <p className="mt-4 text-sm text-mute">No athlete meets this rule yet. Suggestions need finalized matches in this period.</p>}
+        {current?.items.length === 0 && <p className="mt-4 text-sm text-mute">No eligible results. Suggestions need finalized matches in this period.</p>}
         <ol className="mt-4 space-y-2">
           {current?.items.map((suggestion, index) => (
-            <li key={suggestion.athlete.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
+            <li key={suggestion.team?.id ?? suggestion.athlete?.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
               <span className="w-6 text-center font-bold text-mute">{index + 1}</span>
               <div className="min-w-0 flex-1">
-                <Link href={`/athletes/${suggestion.athlete.slug}`} className="font-semibold hover:underline">{suggestion.athlete.firstName} {suggestion.athlete.lastName}</Link>
-                <span className="text-sm text-mute"> · {suggestion.athlete.age} yrs · {suggestion.athlete.district}</span>
+                {suggestion.team && <Link href={`/orgs/${suggestion.team.slug}`} className="font-semibold hover:underline">{suggestion.team.name}</Link>}
+                {suggestion.athlete && <>
+                  <Link href={`/athletes/${suggestion.athlete.slug}`} className="font-semibold hover:underline">{suggestion.athlete.firstName} {suggestion.athlete.lastName}</Link>
+                  <span className="text-sm text-mute"> · {suggestion.athlete.age} yrs · {suggestion.athlete.district}</span>
+                </>}
                 <p className="text-sm">{suggestion.reason}</p>
                 <p className="text-xs text-mute">{Object.entries(suggestion.stats).map(([k, v]) => `${STAT_LABEL[k] ?? k} ${numberFormat.format(v)}`).join(' · ')}</p>
               </div>
               {suggestion.alreadyFeatured
                 ? <span className="text-sm font-semibold text-pitch-dark">Featured</span>
-                : <button type="button" disabled={busy === suggestion.athlete.id} onClick={() => void feature(suggestion)} className={buttonClass('primary', 'sm')}>Feature</button>}
+                : <button type="button" disabled={busy === (suggestion.team?.id ?? suggestion.athlete?.id)} onClick={() => void feature(suggestion)} className={buttonClass('primary', 'sm')}>Feature</button>}
             </li>
           ))}
         </ol>
@@ -119,7 +123,7 @@ export function AdminSpotlights() {
             <tbody>
               {spotlights.map(spotlight => (
                 <tr key={spotlight.id} className="border-b border-line/60 last:border-0">
-                  <td className="py-2 font-medium">{spotlight.athlete.name}</td>
+                  <td className="py-2 font-medium">{spotlight.team?.name ?? spotlight.athlete?.name}</td>
                   <td>{spotlight.categoryLabel} · {SPORT_CONFIG[spotlight.sport]?.label}</td>
                   <td>{formatDate(spotlight.periodStart)} – {formatDate(spotlight.periodEnd)}</td>
                   <td>{STATUS_LABEL[spotlight.status]}</td>

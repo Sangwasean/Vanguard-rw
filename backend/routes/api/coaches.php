@@ -41,6 +41,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/coach-notes/{note}', [AthleteCoachNoteController::class, 'destroy']);
 
     Route::get('/athletes/{athlete}/evaluations', [PlayerEvaluationController::class, 'index']);
+    Route::get('/athletes/{athlete}/evaluation-profile', [PlayerEvaluationController::class, 'profile']);
     Route::post('/athletes/{athlete}/evaluations', [PlayerEvaluationController::class, 'store'])
         ->middleware('throttle:roster-invites');
     Route::patch('/evaluations/{evaluation}', [PlayerEvaluationController::class, 'update'])->whereNumber('evaluation');

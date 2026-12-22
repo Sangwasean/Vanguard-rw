@@ -7,13 +7,19 @@ use App\Enums\DevelopmentPlanStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveAthleteDraftRequest;
 use App\Models\AthleteProfile;
+use App\Models\CompetitionSeason;
 use App\Models\DevelopmentGoal;
 use App\Models\DevelopmentPlan;
+use App\Models\Event;
+use App\Models\EventInvitation;
+use App\Models\Message;
+use App\Models\Spotlight;
 use App\Services\Athletes\AthleteDevelopment;
 use App\Services\Notifications\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -30,11 +36,62 @@ class DevelopmentController extends Controller
         Gate::authorize('viewCoachNotes', $athlete);
         $sports = $athlete->sports()->pluck('sport')->all();
         $sport = $request->validate(['sport' => ['nullable', Rule::in($sports)]])['sport'] ?? ($sports[0] ?? 'SOCCER');
+        $owner = $request->user()->id === $athlete->owner_id && $athlete->owner_confirmed_at !== null;
 
         return response()->json([
-            'data' => [...$this->development->dashboard($athlete, $sport), 'sports' => $sports],
+            'data' => [...$this->development->dashboard($athlete, $sport), 'sports' => $sports,
+                'opportunities' => $owner ? $this->opportunities($athlete, $sport) : null,
+                'achievements' => $this->achievements($athlete, $sport),
+                'rankingHistory' => DB::table('monthly_athlete_rankings')->where('athlete_profile_id', $athlete->id)
+                    ->where('sport', $sport)->latest('month')->limit(12)->get()->reverse()->values()],
             'meta' => ['canManage' => $request->user()->isCoachFor($athlete)],
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function achievements(AthleteProfile $athlete, string $sport): array
+    {
+        $awards = CompetitionSeason::query()->whereNotNull('awards')
+            ->whereHas('competition', fn ($query) => $query->where('sport', $sport))
+            ->with('competition')->latest('starts_on')->get()
+            ->flatMap(fn (CompetitionSeason $season) => collect($season->awards)
+                ->where('athleteId', $athlete->id)
+                ->map(fn (array $award): array => [
+                    'title' => $award['label'],
+                    'context' => $season->competition->name.' · '.$season->name,
+                    'href' => '/competitions/'.$season->competition->slug,
+                ]));
+
+        return $awards->concat(Spotlight::query()->published()->whereBelongsTo($athlete, 'athleteProfile')
+            ->where('sport', $sport)->latest('published_at')->limit(30)->get()
+            ->map(fn (Spotlight $spotlight): array => [
+                'title' => $spotlight->headline,
+                'context' => $spotlight->category->label(),
+                'href' => '/spotlight',
+            ]))->values()->all();
+    }
+
+    private function opportunities(AthleteProfile $athlete, string $sport): array
+    {
+        $events = Event::query()->where('sport', $sport)->whereNotNull('published_at')->whereNull('cancelled_at')
+            ->where('starts_at', '>=', now())->whereIn('id', EventInvitation::query()->select('event_id')
+            ->where('athlete_profile_id', $athlete->id)->where('status', EventInvitation::PENDING))
+            ->orderBy('starts_at')->limit(12)->get();
+        $trials = Message::query()->whereNotNull('trial_event_title')->where('trial_starts_at', '>=', now())
+            ->where(fn ($messages) => $messages->whereNull('trial_response')->orWhere('trial_response', Message::TRIAL_ACCEPTED))
+            ->where('sender_id', '!=', $athlete->owner_id)
+            ->whereHas('conversation', fn ($conversations) => $conversations
+                ->where('athlete_profile_id', $athlete->id)->where('guardian_id', $athlete->owner_id)->whereNull('closed_at'))
+            ->orderBy('trial_starts_at')->limit(12)->get();
+
+        return [
+            'events' => $events->map(fn (Event $event): array => [
+                'id' => (string) $event->id, 'title' => $event->title, 'startsAt' => $event->starts_at->toIso8601String(), 'venue' => $event->venue_name,
+            ]),
+            'trials' => $trials->map(fn (Message $message): array => [
+                'id' => (string) $message->id, 'title' => $message->trial_event_title,
+                'startsAt' => $message->trial_starts_at->toIso8601String(), 'venue' => $message->trial_venue, 'status' => $message->trial_response,
+            ]),
+        ];
     }
 
     public function storePlan(Request $request, AthleteProfile $athlete): JsonResponse

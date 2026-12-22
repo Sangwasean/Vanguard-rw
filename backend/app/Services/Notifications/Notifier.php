@@ -510,7 +510,8 @@ class Notifier
         $athlete = $case->athleteProfile;
         $note = $case->follow_up_note ? " {$case->follow_up_note}." : '';
 
-        $this->send($case->scout, new PlatformNotification(
+        $recipient = $case->assignee?->canViewTalent() ? $case->assignee : $case->scout;
+        $this->send($recipient, new PlatformNotification(
             NotificationKind::RecruitmentFollowUp,
             "Follow up on {$athlete->first_name}",
             "{$athlete->first_name} is at \"{$case->stage->label()}\" in your pipeline.{$note}",

@@ -7,14 +7,14 @@ const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 }
 
 /** One featured athlete: who, why, and the verified numbers behind it. */
 export function SpotlightCard({ spotlight, children }: { spotlight: Spotlight; children?: React.ReactNode }) {
-  const position = spotlight.athlete.position ? positionLabel(spotlight.sport, spotlight.athlete.position) : null;
+  const position = spotlight.athlete?.position ? positionLabel(spotlight.sport, spotlight.athlete.position) : null;
   return (
     <article className="panel flex flex-col p-5">
       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-pitch-dark">
         <Sparkles className="size-3.5" aria-hidden="true" />{spotlight.categoryLabel}
       </p>
-      <h3 className="mt-2 text-lg font-extrabold">{spotlight.athlete.name}</h3>
-      <p className="text-sm text-mute">{[SPORT_CONFIG[spotlight.sport]?.label, position, spotlight.athlete.district].filter(Boolean).join(' · ')}</p>
+      <h3 className="mt-2 text-lg font-extrabold">{spotlight.team?.name ?? spotlight.athlete?.name}</h3>
+      <p className="text-sm text-mute">{[SPORT_CONFIG[spotlight.sport]?.label, position, spotlight.team?.district ?? spotlight.athlete?.district].filter(Boolean).join(' · ')}</p>
       {spotlight.headline !== spotlight.categoryLabel && <p className="mt-3 font-semibold">{spotlight.headline}</p>}
       <p className="mt-1 text-sm">{spotlight.reason}</p>
       {Object.keys(spotlight.stats).length > 0 && (

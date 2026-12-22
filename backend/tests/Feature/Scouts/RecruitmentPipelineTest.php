@@ -20,6 +20,23 @@ describe('access', function () {
 });
 
 describe('the pipeline', function () {
+    it('shares a case with the assigned scout and revokes access when cleared', function () {
+        $case = RecruitmentCase::factory()->create();
+        $assignee = User::factory()->approvedScout()->create();
+        $path = "/api/v1/me/recruitment/{$case->id}";
+        $this->withToken(bearerFor($case->scout))->patchJson($path, ['assignee_email' => $assignee->email])->assertOk();
+        resetAuth();
+        $this->withToken(bearerFor($assignee))->getJson('/api/v1/me/recruitment')
+            ->assertJsonPath('data.0.id', (string) $case->id)->assertJsonPath('data.0.canAssign', false);
+        $this->patchJson($path, ['notes' => 'Shared observations'])->assertJsonPath('data.notes', 'Shared observations');
+        $this->patchJson($path, ['assignee_email' => null])->assertNotFound();
+        $this->deleteJson($path)->assertNotFound();
+        resetAuth();
+        $this->withToken(bearerFor($case->scout))->patchJson($path, ['assignee_email' => null])->assertOk();
+        resetAuth();
+        $this->withToken(bearerFor($assignee))->getJson($path)->assertNotFound();
+    });
+
     it('adds an athlete at the discovered stage and records it', function () {
         $scout = User::factory()->approvedScout()->create();
         $athlete = AthleteProfile::factory()->playing('SOCCER', 'CM')->create(['first_name' => 'Eric']);

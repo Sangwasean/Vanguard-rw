@@ -13,6 +13,7 @@ import { AthleteHistory } from '@/components/registrar/AthleteHistory';
 import { EditAthleteModal } from './EditAthleteModal';
 import { CoachNotesPanel } from '@/components/coach/CoachNotesPanel';
 import { EvaluationsPanel } from '@/components/coach/EvaluationsPanel';
+import { CombinedEvaluation } from '@/components/coach/CombinedEvaluation';
 import { HighlightsPanel } from './HighlightsPanel';
 import { MilestoneComposer } from '@/components/feed/MilestoneComposer';
 import { CheckCircle2, Pencil, TrendingUp } from 'lucide-react';
@@ -32,6 +33,7 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
   const [editing, setEditing] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  const [evaluationRevision, setEvaluationRevision] = useState(0);
   // Show the loading state again whenever a different portfolio (or viewer) is requested.
   const requestKey = `${slug}|${accessToken ?? ''}`;
   const [loadedKey, setLoadedKey] = useState(requestKey);
@@ -125,7 +127,8 @@ export function LiveAthletePortfolio({ slug }: { slug: string }) {
             </Link>
           )}
           <HighlightsPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} sports={state.athlete.sports.map(s => s.sport)} />
-          <EvaluationsPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} sports={state.athlete.sports} />
+          <CombinedEvaluation token={accessToken} slug={state.athlete.slug} sports={state.athlete.sports.map(s => s.sport)} revision={evaluationRevision} />
+          <EvaluationsPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} sports={state.athlete.sports} onChanged={() => setEvaluationRevision(value => value + 1)} />
           {(state.athlete.isOwner || staff) && <CoachNotesPanel token={accessToken} slug={state.athlete.slug} firstName={state.athlete.firstName} />}
           {state.athlete.isOwner && <AthleteHistory key={historyKey} token={accessToken} slug={state.athlete.slug} />}
         </div>

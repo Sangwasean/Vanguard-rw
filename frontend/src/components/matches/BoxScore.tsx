@@ -80,19 +80,24 @@ export function BoxScore({ board, linkProfiles = true }: { board: GameBoard; lin
 }
 
 /** The plays as they happened, newest first. */
-export function PlayByPlay({ board }: { board: GameBoard }) {
+export function PlayByPlay({ board, clips }: { board: GameBoard; clips?: Record<string, { id: string; title: string; embedUrl: string }[]> }) {
   if (board.actions.length === 0) return <p className="text-sm text-mute">No plays were recorded.</p>;
 
   return (
     <ol className="divide-y divide-line">
       {board.actions.map((play) => (
-        <li key={play.id} className="flex items-start gap-3 py-2.5 text-sm">
+        <li id={`play-${play.id}`} key={play.id} className="flex scroll-mt-24 items-start gap-3 py-2.5 text-sm target:rounded-lg target:bg-sun-soft">
           <span className="w-16 shrink-0 font-mono text-xs text-mute">{periodTag(board.rules, play.period)}{play.secondsRemaining !== null && ` ${clockLabel(play.secondsRemaining)}`}</span>
-          <span className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1">
             <span className="font-semibold">{play.label}</span>
             {play.athleteName && <> · {play.jerseyNumber !== null && `#${play.jerseyNumber} `}{play.athleteName}</>}
             <span className="block truncate text-xs text-mute">{play.organizationName}</span>
-          </span>
+            {clips?.[play.id]?.map(clip => (
+              <a key={clip.id} href={clip.embedUrl} target="_blank" rel="noreferrer" className="mt-1 block font-semibold text-pitch-dark underline">
+                Watch clip · {clip.title}
+              </a>
+            ))}
+          </div>
           {play.points > 0 && play.side && <span className="shrink-0 rounded-full bg-pitch-soft px-2 py-0.5 text-xs font-bold text-pitch-dark">+{play.points} {board[play.side].name}</span>}
         </li>
       ))}

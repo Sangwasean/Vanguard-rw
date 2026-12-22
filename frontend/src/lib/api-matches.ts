@@ -44,6 +44,7 @@ export interface MatchSummary {
 }
 
 export interface MatchDetail extends MatchSummary {
+  playClips?: Record<string, { id: string; title: string; embedUrl: string }[]>;
   description: string | null;
   board: GameBoard | null;
 }

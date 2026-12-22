@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -50,9 +51,18 @@ class AthleteProfileController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(AthleteProfile $athlete): JsonResponse
+    public function show(Request $request, AthleteProfile $athlete): JsonResponse
     {
         Gate::authorize('view', $athlete);
+        $viewer = $request->user();
+        if ($athlete->isPublished() && $viewer->id !== $athlete->owner_id
+            && $viewer->hasRole(Role::Scout) && $viewer->canViewTalent()) {
+            DB::table('profile_views')->insertOrIgnore([
+                'athlete_profile_id' => $athlete->id,
+                'viewer_id' => $viewer->id,
+                'viewed_on' => today(AthleteProfile::TIMEZONE)->toDateString(),
+            ]);
+        }
 
         $athlete->load(['sports', 'milestones', 'owner']);
 

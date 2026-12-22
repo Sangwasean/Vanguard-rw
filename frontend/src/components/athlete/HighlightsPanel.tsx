@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { Clapperboard, Plus, Trash2 } from 'lucide-react';
-import { addHighlight, decideHighlight, deleteHighlight, getHighlights, isTrustedEmbed, type Highlight } from '@/lib/api-highlights';
+import { addHighlight, CLIP_CATEGORIES, decideHighlight, deleteHighlight, getHighlights, highlightMatches, isTrustedEmbed, type Highlight, type HighlightInput, type HighlightMatch } from '@/lib/api-highlights';
 import { AuthApiError } from '@/lib/auth';
-import { SPORT_CONFIG } from '@/lib/sports';
+import { positionLabel, SPORT_CONFIG } from '@/lib/sports';
+import { clockLabel } from '@/lib/game-clock';
 import type { SportKey } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
 import { formatDate } from '@/lib/utils';
@@ -36,8 +38,10 @@ export function HighlightsPanel({ token, slug, firstName, sports }: { token: str
     try {
       const update = await action();
       setState(current => (typeof current === 'object' && current ? update(current) : current));
+      return true;
     } catch (cause) {
       setError(cause instanceof AuthApiError ? cause.message : 'Could not save. Try again.');
+      return false;
     }
   }
 
@@ -59,14 +63,16 @@ export function HighlightsPanel({ token, slug, firstName, sports }: { token: str
         {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
         {adding && (
           <AddClip
+            token={token}
+            slug={slug}
             sports={sports}
             onCancel={() => setAdding(false)}
             onSubmit={async input => {
-              await run(async () => {
+              const saved = await run(async () => {
                 const created = await addHighlight(token, slug, input);
                 return current => ({ ...current, highlights: [created, ...current.highlights] });
               });
-              setAdding(false);
+              if (saved) setAdding(false);
             }}
           />
         )}
@@ -74,26 +80,14 @@ export function HighlightsPanel({ token, slug, firstName, sports }: { token: str
         <ul className="grid gap-5 md:grid-cols-2">
           {typeof state === 'object' && state?.highlights.map(highlight => (
             <li key={highlight.id} className="rounded-xl border border-line p-3">
-              {isTrustedEmbed(highlight.embedUrl) && (
-                <div className="aspect-video overflow-hidden rounded-lg bg-ink">
-                  <iframe
-                    src={highlight.embedUrl}
-                    title={highlight.title}
-                    className="size-full"
-                    loading="lazy"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-                    allow="encrypted-media; picture-in-picture; fullscreen"
-                    allowFullScreen
-                  />
-                </div>
-              )}
+              <HighlightVideo highlight={highlight} />
               <div className="mt-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">{highlight.title}</p>
                   <p className="text-xs text-mute">
                     {SPORT_CONFIG[highlight.sport]?.label} · {formatDate(highlight.createdAt)}{highlight.addedBy && ` · added by ${highlight.addedBy}`}
                   </p>
+                  <HighlightTags highlight={highlight} />
                   {highlight.description && <p className="mt-1 text-sm">{highlight.description}</p>}
                 </div>
                 {highlight.canDelete && (
@@ -123,18 +117,59 @@ export function HighlightsPanel({ token, slug, firstName, sports }: { token: str
   );
 }
 
-function AddClip({ sports, onCancel, onSubmit }: { sports: SportKey[]; onCancel: () => void; onSubmit: (input: { url: string; title: string; description?: string; sport: SportKey }) => Promise<void> }) {
+export function HighlightVideo({ highlight }: { highlight: Highlight }) {
+  if (!isTrustedEmbed(highlight.embedUrl)) return null;
+  return <div className="aspect-video overflow-hidden rounded-lg bg-ink">
+    <iframe src={highlight.embedUrl} title={highlight.title} className="size-full" loading="lazy"
+      referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+      allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+  </div>;
+}
+
+export function HighlightTags({ highlight }: { highlight: Highlight }) {
+  return <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-mute">
+    {highlight.category && <span>{CLIP_CATEGORIES[highlight.category]}</span>}
+    {highlight.position && <span>{positionLabel(highlight.sport, highlight.position)}</span>}
+    {highlight.startSeconds !== null && <span>Starts at {clockLabel(highlight.startSeconds)}</span>}
+    {highlight.competition && <Link className="underline" href={`/competitions/${highlight.competition.slug}`}>{highlight.competition.name}</Link>}
+    {highlight.event && <Link className="underline" href={`/matches/${highlight.event.id}${highlight.play ? '#play-' + highlight.play.id : ''}`}>
+      {highlight.play ? `Recorded play · ${highlight.play.type.replaceAll('_', ' ').toLowerCase()}` : highlight.event.title}
+    </Link>}
+  </div>;
+}
+
+function AddClip({ token, slug, sports, onCancel, onSubmit }: { token: string; slug: string; sports: SportKey[]; onCancel: () => void; onSubmit: (input: HighlightInput) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
+  const [sport, setSport] = useState(sports[0]);
+  const [category, setCategory] = useState<keyof typeof CLIP_CATEGORIES>('MATCH');
+  const [eventId, setEventId] = useState('');
+  const [options, setOptions] = useState<HighlightMatch[]>();
+  const [matchError, setMatchError] = useState(false);
+  const selectedMatch = options?.find(match => match.id === eventId && match.sport === sport);
+
+  useEffect(() => {
+    let active = true;
+    highlightMatches(token, slug)
+      .then(matches => { if (active) setOptions(matches); })
+      .catch(() => { if (active) setMatchError(true); });
+    return () => { active = false; };
+  }, [token, slug]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const start = String(form.get('start') ?? '');
     setBusy(true);
     await onSubmit({
       url: String(form.get('url')).trim(),
       title: String(form.get('title')).trim(),
       description: String(form.get('description') ?? '').trim() || undefined,
-      sport: String(form.get('sport')) as SportKey,
+      sport,
+      category,
+      position: String(form.get('position') ?? '') || undefined,
+      event_id: eventId || undefined,
+      action_id: String(form.get('action') ?? '') || undefined,
+      start_seconds: start === '' ? undefined : Number(start),
     });
     setBusy(false);
   }
@@ -151,8 +186,41 @@ function AddClip({ sports, onCancel, onSubmit }: { sports: SportKey[]; onCancel:
       </div>
       <div>
         <label htmlFor="clip-sport" className="label">Sport</label>
-        <select id="clip-sport" name="sport" className="field">{sports.map(s => <option key={s} value={s}>{SPORT_CONFIG[s]?.label ?? s}</option>)}</select>
+        <select id="clip-sport" name="sport" className="field" value={sport} onChange={event => { setSport(event.target.value as SportKey); setEventId(''); }}>{sports.map(s => <option key={s} value={s}>{SPORT_CONFIG[s]?.label ?? s}</option>)}</select>
       </div>
+      <div>
+        <label htmlFor="clip-category" className="label">Category</label>
+        <select id="clip-category" className="field" value={category} onChange={event => setCategory(event.target.value as keyof typeof CLIP_CATEGORIES)}>
+          {Object.entries(CLIP_CATEGORIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="clip-position" className="label">Position</label>
+        <select key={sport} id="clip-position" name="position" className="field">
+          <option value="">No position tag</option>
+          {SPORT_CONFIG[sport]?.positions.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="clip-start" className="label">Video start (seconds)</label>
+        <input id="clip-start" name="start" type="number" min={0} max={86400} className="field" placeholder="Use the link’s timestamp" />
+      </div>
+      <div>
+        <label htmlFor="clip-match" className="label">Match</label>
+        <select id="clip-match" className="field" value={eventId} onChange={event => setEventId(event.target.value)} required={category === 'VERIFIED'}>
+          <option value="">{matchError ? 'Could not load matches' : options ? 'Select a finalized match' : 'Loading matches…'}</option>
+          {options?.filter(match => match.sport === sport).map(match => <option key={match.id} value={match.id}>{match.title} · {match.date}</option>)}
+        </select>
+      </div>
+      {selectedMatch && <div>
+        <label htmlFor="clip-action" className="label">Recorded play</label>
+        <select key={eventId} id="clip-action" name="action" className="field" required={category === 'VERIFIED'}>
+          <option value="">Choose a play</option>
+          {selectedMatch.actions.map(play => <option key={play.id} value={play.id}>
+            {play.type.replaceAll('_', ' ')} · Period {play.period}{play.secondsRemaining === null ? '' : ' · ' + clockLabel(play.secondsRemaining)}
+          </option>)}
+        </select>
+      </div>}
       <div className="sm:col-span-2">
         <label htmlFor="clip-description" className="label">Description <span className="font-normal text-mute">(optional)</span></label>
         <input id="clip-description" name="description" className="field" maxLength={500} />

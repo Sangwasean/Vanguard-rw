@@ -1,12 +1,20 @@
 import { API_BASE_URL, request } from './auth';
-import type { ReportAttribute } from './api-recruitment';
+import { REPORT_ATTRIBUTES } from './api-recruitment';
+
+export const EVALUATION_ATTRIBUTES = [
+  ...REPORT_ATTRIBUTES,
+  { key: 'communication', label: 'Communication' },
+  { key: 'leadership', label: 'Leadership' },
+  { key: 'training_attendance', label: 'Training attendance' },
+] as const;
+export type EvaluationAttribute = (typeof EVALUATION_ATTRIBUTES)[number]['key'];
 import type { SportKey } from './types';
 
 /* Coach evaluations: 1 to 10 scores with the evidence behind each one. */
 
 const V1 = `${API_BASE_URL}/api/v1`;
 
-export interface EvaluationRating { key: ReportAttribute; score: number; evidence: string }
+export interface EvaluationRating { key: EvaluationAttribute; score: number; evidence: string }
 
 export interface PlayerEvaluation {
   id: string;
@@ -32,7 +40,7 @@ export interface EvaluationInput {
   position?: string | null;
   evaluated_on: string;
   period?: string | null;
-  ratings: Partial<Record<ReportAttribute, { score: number; evidence: string }>>;
+  ratings: Partial<Record<EvaluationAttribute, { score: number; evidence: string }>>;
   strengths?: string | null;
   areas_to_improve?: string | null;
   summary: string;

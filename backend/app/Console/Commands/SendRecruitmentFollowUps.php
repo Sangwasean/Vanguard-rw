@@ -21,7 +21,7 @@ class SendRecruitmentFollowUps extends Command
             ->whereDate('follow_up_on', '<=', today())
             ->whereNull('reminded_at')
             ->whereHas('athleteProfile', fn ($athletes) => $athletes->published())
-            ->with(['scout', 'athleteProfile'])
+            ->with(['scout', 'assignee', 'athleteProfile'])
             ->chunkById(100, function ($cases) use ($notifier, &$sent): void {
                 foreach ($cases as $case) {
                     $notifier->recruitmentFollowUpDue($case);

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Check, Lightbulb } from 'lucide-react';
 import { getRecommendations, type Recommendation } from '@/lib/api-saved-searches';
 import { canViewTalent, useSession } from '@/lib/session';
-import { positionLabel, SPORT_CONFIG } from '@/lib/sports';
+import { positionLabel, SPORT_CONFIG, SPORT_KEYS } from '@/lib/sports';
+import type { SportKey } from '@/lib/types';
 import { buttonClass } from '@/lib/ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 
@@ -15,15 +16,30 @@ export function Recommendations() {
   const allowed = canViewTalent(apiUser);
   const [items, setItems] = useState<Recommendation[] | null>(null);
   const [error, setError] = useState('');
+  const [sport, setSport] = useState<SportKey | ''>('');
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     if (!accessToken || !allowed) return;
     let active = true;
-    getRecommendations(accessToken)
+    getRecommendations(accessToken, query)
       .then(data => { if (active) setItems(data); })
       .catch(() => { if (active) setError('Could not load recommendations.'); });
     return () => { active = false; };
-  }, [accessToken, allowed]);
+  }, [accessToken, allowed, query]);
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = new URLSearchParams();
+    for (const [name, value] of new FormData(event.currentTarget)) {
+      if (typeof value === 'string' && value.trim()) next.set(name, value.trim());
+    }
+    const encoded = next.toString();
+    if (encoded === query) return;
+    setItems(null);
+    setError('');
+    setQuery(encoded);
+  }
 
   if (!ready) return <div className="container-page py-10 text-mute" role="status">Loading your account…</div>;
   if (!accessToken || !allowed) {
@@ -45,12 +61,29 @@ export function Recommendations() {
         description="Athletes you are not following yet, picked by clear rules: similar to your shortlist and pipeline, matching your saved searches, in form in verified matches, ID verified, or rated highly by their coach."
         actions={<Link href="/scout" className={buttonClass('outline', 'md')}>Discover</Link>}
       />
+      <form onSubmit={search} className="panel mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="label">Sport<select name="sport" className="field" value={sport} onChange={event => setSport(event.target.value as SportKey | '')}>
+          <option value="">Any sport</option>
+          {SPORT_KEYS.map(item => <option key={item} value={item}>{SPORT_CONFIG[item].label}</option>)}
+        </select></label>
+        <label className="label">Position<select name="positions[]" key={sport} className="field" disabled={!sport}>
+          <option value="">Any position</option>
+          {sport && SPORT_CONFIG[sport].positions.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
+        </select></label>
+        <label className="label">District<input name="district" className="field" maxLength={80} placeholder="Any district" /></label>
+        <label className="label">Minimum verified appearances<input name="min_appearances" type="number" min={1} max={100} disabled={!sport} className="field" /></label>
+        <label className="label">Minimum goalkeeper save %<input name="min_save_percentage" type="number" min={0} max={100} step="0.1" disabled={sport !== 'SOCCER' && sport !== 'HANDBALL'} className="field" /></label>
+        <label className="label">Minimum age<input name="age_min" type="number" min={8} max={99} className="field" /></label>
+        <label className="label">Maximum age<input name="age_max" type="number" min={8} max={99} className="field" /></label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input name="verified" type="checkbox" value="1" /> ID verified only</label>
+        <button className={buttonClass('primary', 'md')}>Find athletes</button>
+      </form>
       {error && <p role="alert" className="text-danger">{error}</p>}
       {!items && !error && <p role="status" className="text-mute">Finding athletes…</p>}
       {items?.length === 0 && (
         <div className="panel p-8 text-center">
           <p className="font-semibold">No recommendations yet.</p>
-          <p className="mt-1 text-sm text-mute">Shortlist a few athletes or save a search, and we&apos;ll suggest similar ones.</p>
+          <p className="mt-1 text-sm text-mute">{query ? 'Try changing your criteria.' : 'Shortlist a few athletes or save a search to get suggestions.'}</p>
         </div>
       )}
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

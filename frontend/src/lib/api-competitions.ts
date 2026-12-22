@@ -44,8 +44,28 @@ export interface CompetitionMatch {
   hasMatchCentre: boolean;
 }
 
+export interface CompetitionFixture {
+  venue: string | null;
+  id: number;
+  round: number;
+  home: string | null;
+  away: string | null;
+  homeId: number | null;
+  awayId: number | null;
+  homeFrom: number | null;
+  awayFrom: number | null;
+  eventId: string | null;
+  startsAt: string | null;
+  homeScore: number | null;
+  awayScore: number | null;
+  hasMatchCentre: boolean;
+  winner: string | null;
+  bye: boolean;
+  tied: boolean;
+}
+
 export interface CompetitionDetail extends CompetitionSummary {
-  seasons: { id: string; name: string }[];
+  seasons: { id: string; name: string; parentSeasonId?: number | null; division?: string | null }[];
   season: {
     id: string;
     name: string;
@@ -56,6 +76,10 @@ export interface CompetitionDetail extends CompetitionSummary {
     teams: { id: string; slug: string; name: string }[];
     standings: StandingRow[];
     matches: CompetitionMatch[];
+    fixtures: CompetitionFixture[];
+    awards: { label: string; name: string; slug: string }[];
+    rankings: { slug: string; name: string; games: number; rating: number }[];
+    awardCandidates?: { slug: string; name: string }[];
     topScorers: { stat: string | null; players: { slug: string; name: string; total: number; games: number }[] };
   } | null;
 }
@@ -77,7 +101,7 @@ export async function createCompetition(token: string, input: { name: string; sp
   return data;
 }
 
-export async function createSeason(token: string, slug: string, input: { name: string; starts_on: string; ends_on?: string }): Promise<{ id: string; name: string }> {
+export async function createSeason(token: string, slug: string, input: { name: string; starts_on: string; ends_on?: string; parent_season_id?: string; division?: string }): Promise<{ id: string; name: string }> {
   const { data } = await request<{ data: { id: string; name: string } }>(`${V1}/competitions/${encodeURIComponent(slug)}/seasons`, input, token);
   return data;
 }
@@ -97,4 +121,21 @@ export async function candidateMatches(token: string, seasonId: string): Promise
 
 export async function setMatchInSeason(token: string, seasonId: string, eventId: string, counts: boolean): Promise<void> {
   await request(`${V1}/competition-seasons/${seasonId}/matches/${eventId}`, counts ? {} : undefined, token, counts ? 'PUT' : 'DELETE');
+}
+
+export async function generateSchedule(token: string, seasonId: string, timing: { first_kickoff?: string; venue?: string; round_interval_days?: number } = {}): Promise<void> {
+  await request(`${V1}/competition-seasons/${seasonId}/schedule`, timing, token);
+}
+
+export async function recordTieBreaker(token: string, seasonId: string, fixture: CompetitionFixture, winner: number): Promise<void> {
+  await request(`${V1}/competition-seasons/${seasonId}/schedule/${fixture.id}`, { winner_id: winner, event_id: fixture.eventId }, token, 'PATCH');
+}
+
+export async function storeAward(token: string, seasonId: string, label: string, athlete: string): Promise<void> {
+  await request(`${V1}/competition-seasons/${seasonId}/awards`, { label, athlete }, token);
+}
+
+export async function competitionTeamHistory(slug: string, team: string): Promise<{ seasonId: string; season: string; standing: StandingRow }[]> {
+  const { data } = await request<{ data: { seasonId: string; season: string; standing: StandingRow }[] }>(`${V1}/competitions/${encodeURIComponent(slug)}/team-history/${encodeURIComponent(team)}`);
+  return data;
 }

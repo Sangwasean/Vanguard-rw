@@ -41,6 +41,12 @@ export function MatchDetailClient({ id }: { id: string }) {
   }, [accessToken, id, setMatch]);
 
   const isLive = match?.status === 'LIVE';
+  const hasBoard = Boolean(match?.board);
+  useEffect(() => {
+    if (hasBoard && window.location.hash.startsWith('#play-')) {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'center' });
+    }
+  }, [hasBoard, id]);
   useEffect(() => {
     if (!accessToken || !isLive) return;
     const timer = window.setInterval(() => {
@@ -120,7 +126,7 @@ export function MatchDetailClient({ id }: { id: string }) {
 
           <section aria-labelledby="plays-heading" className="panel p-4 sm:p-5">
             <h2 id="plays-heading" className="mb-2 font-bold">Play-by-play</h2>
-            <PlayByPlay board={board} />
+            <PlayByPlay board={board} clips={match.playClips} />
           </section>
         </>
       )}
